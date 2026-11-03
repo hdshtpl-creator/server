@@ -44,7 +44,7 @@ NUM_CTX="$(docker exec -i "${PG_CONTAINER:-hds-postgres}" psql -U hds -d hdsai -
 MODEL="$(docker exec -i "${PG_CONTAINER:-hds-postgres}" psql -U hds -d hdsai -tA \
   -c "SELECT value FROM app_settings WHERE key='llm_model'" 2>/dev/null | tr -d '\r')"
 [ -n "$MODEL" ] || MODEL="$(grep -E '^LLM_MODEL=' hds-ai/.env 2>/dev/null | cut -d= -f2)"
-[ -n "$MODEL" ] || MODEL="qwen3:14b"
+[ -n "$MODEL" ] || MODEL="hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL"
 echo "   Model: $MODEL — num_ctx: $NUM_CTX"
 RES="$(curl -s "$OLLAMA_URL/api/generate" -d "{
   \"model\": \"$MODEL\", \"prompt\": \"Viết một đoạn 5 câu về hợp đồng lao động.\",

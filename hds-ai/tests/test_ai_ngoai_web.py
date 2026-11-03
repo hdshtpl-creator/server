@@ -166,6 +166,7 @@ class GeminiStreamTests(unittest.TestCase):
         ]
         phan_hoi = [_PhanHoiGia(400, json.dumps({"error": {"message": "Unknown name thinkingConfig"}})),
                     _PhanHoiGia(200, lines=dong)]
+        luong = phan_hoi[1]
 
         def post(url, headers=None, json=None, timeout=None, stream=None):
             self.gui.append((url, headers, json))
@@ -177,6 +178,8 @@ class GeminiStreamTests(unittest.TestCase):
             "Câu hỏi mới", "hệ thống", "gemini:gemini-3.8-flash", stats, effort="medium",
             tim_web=True, lich_su=[("user", "hỏi cũ"), ("assistant", "đáp cũ")]))
         self.assertEqual(text, "Ngưỡng là 01 tỷ.")
+        # Google không ghi charset → phải ép UTF-8, không thì "Hiá»n nay" (13/10/2026).
+        self.assertEqual(getattr(luong, "encoding", None), "utf-8")
         url, headers, body = self.gui[0]
         self.assertIn("models/gemini-3.8-flash:streamGenerateContent?alt=sse", url)
         self.assertEqual(headers["x-goog-api-key"], "g-gia")

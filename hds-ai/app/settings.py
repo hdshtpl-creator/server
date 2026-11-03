@@ -275,11 +275,13 @@ DEFAULTS = {
     # 'true' = khoá tải lên / tạo thư mục trong ngăn Hồ sơ khách hàng từ web
     # (API tích hợp vẫn ghi được). Ổ mạng Samba phải đặt chỉ đọc riêng.
     "kho_khach_chi_doc": "false",
-    # Model sinh câu trả lời (Ollama). Chính sách 20/08/2026: chạy FULL
-    # qwen3:14b cho mọi câu — không tự hạ xuống model nhỏ. Admin đổi trên web
-    # nếu máy không kham nổi. KHÔNG áp cho model tạo vector (bge-m3): mọi đoạn
-    # đã lưu đều theo model đó, đổi là hỏng tra cứu.
-    "llm_model": "qwen3:14b",
+    # Model sinh câu trả lời (Ollama). Chính sách 20/08/2026: chạy FULL một
+    # model cho mọi câu — không tự hạ xuống model nhỏ. 01/11/2026 đổi qwen3:14b
+    # → Qwen3.8 27B bản 3-bit (13 GB, vừa GPU 16 GB): chấm mù 36 câu mẫu, 28
+    # Đúng / 0 Sai so với 16 / 8. Admin đổi trên web nếu máy không kham nổi.
+    # KHÔNG áp cho model tạo vector (bge-m3): mọi đoạn đã lưu đều theo model
+    # đó, đổi là hỏng tra cứu.
+    "llm_model": "hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL",
     # ---- NHÁNH GỌI API NGOÀI (Claude / Qwen qua API) --------------------
     # Mặc định TẮT. Bật là dữ liệu rời khỏi máy chủ HDS, nên đây phải là một
     # động tác có chủ ý của admin, không phải trạng thái mặc định.

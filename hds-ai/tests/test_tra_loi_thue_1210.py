@@ -307,6 +307,40 @@ class TuGanNguonKhongLac(unittest.TestCase):
         self.assertTrue(ra.rstrip().endswith("[Nguồn 2]"), ra)
 
 
+class TrichDanNhieuSoTests(unittest.TestCase):
+    """13/10/2026: Gemini viết "[Nguồn 1, 2]" ở mọi câu → cả bài bị chặn vì
+    "không có trích dẫn hợp lệ"; Qwen cũng từng viết "[Nguồn 1, 2, 8]"."""
+
+    def test_tach_thanh_tung_so(self):
+        f = rag.tach_trich_dan_nhieu_so
+        self.assertEqual(f("A [Nguồn 1, 2]."), "A [Nguồn 1] [Nguồn 2].")
+        self.assertEqual(f("B [Nguồn 3–5]"), "B [Nguồn 3] [Nguồn 4] [Nguồn 5]")
+        self.assertEqual(f("C [Nguồn 1; Nguồn 8]"), "C [Nguồn 1] [Nguồn 8]")
+        self.assertEqual(f("D [nguồn 2 và 2]"), "D [Nguồn 2]")
+        self.assertEqual(f("E [Nguồn 7]"), "E [Nguồn 7]")
+        self.assertEqual(f("F [Nguồn 2-90]"), "F [Nguồn 2] [Nguồn 90]", "khoảng quá rộng thì không bung")
+
+    def test_cau_tra_loi_chi_co_trich_nhieu_so_khong_bi_chan(self):
+        nguon = [dict(TuGanNguonKhongLac.ND293, chunk_id=1), dict(TuGanNguonKhongLac.ND293, chunk_id=2)]
+        p = {"chunks": nguon, "answer_mode": "grounded", "strict_grounding": True}
+        with mock.patch.object(rag, "_canh_bao_so_hieu", side_effect=lambda t, c: t), \
+                mock.patch.object(rag, "_canh_bao_hieu_luc", side_effect=lambda t, c: t):
+            text, gs = rag.hoan_thien_cau_tra_loi(
+                "Mức lương tối thiểu vùng I là 5.310.000 đồng/tháng [Nguồn 1, 2].", p, "internal")
+        self.assertEqual(gs, "verified")
+        self.assertIn("[Nguồn 1]", text)
+        self.assertIn("[Nguồn 2]", text)
+        self.assertNotIn("[Nguồn 1, 2]", text)
+
+    def test_khoi_hoi_lai_khong_bi_gan_nguon(self):
+        tl = ("**Cần bổ sung để kết luận chắc chắn:**\n- Hộ của bạn kinh doanh ngành gì?\n"
+              "- Tổng doanh thu năm 2026 dự kiến bao nhiêu?\n- Đang tính thuế theo doanh thu hay thu nhập?")
+        nguon = [{"content": "hộ kinh doanh doanh thu năm ngành nghề tính thuế theo doanh thu "
+                             "hay theo thu nhập dự kiến tổng doanh thu bổ sung kết luận"}]
+        ra, _n = rag.autocite(tl, nguon, min_coverage=0.3)
+        self.assertNotIn("[Nguồn", ra)
+
+
 class BanHopNhatChetTheoVanBanGoc(unittest.TestCase):
     """"Lương tối thiểu vùng hiện nay": kho chỉ có bản hợp nhất 02/VBHN-BNV của
     Nghị định 74/2024 (mức 2025), quan hệ "293/2025/NĐ-CP thay thế 74/2024/NĐ-CP"

@@ -1648,6 +1648,122 @@ def _context_char_cap(num_ctx: int, budget_cfg: int) -> int:
     return budget_cfg
 
 
+# Phần cửa sổ chừa cho CÂU TRẢ LỜI. Prompt vừa khít cửa sổ thì không bị cắt
+# nhưng model hết chỗ viết: KB1.2 (01/11/2026) — prompt 31.552 token trong cửa
+# sổ 32.000, câu trả lời dừng ở 448 token, done_reason=length. Câu dài nhất đo
+# hôm đó ~2.800 token. Phần chừa này cũng là biên an toàn cho phép ước lượng.
+TOKEN_CHUA_CHO_TRA_LOI = 4096
+# Ước lượng token từ ký tự. Đếm thiếu là Ollama lặng lẽ cắt PHẦN ĐẦU prompt
+# (giữ n_ctx/2 token CUỐI — mất dữ liệu công ty lẫn các nguồn xếp đầu); đếm
+# dư chỉ bớt vài nguồn cuối bảng. Đo 01/11/2026 trên 36 prompt thật: văn bản
+# luật + hướng dẫn 2,46–2,97 ký tự/token với qwen3:14b, 2,63–3,20 với Qwen3.8;
+# khối DỮ LIỆU CÔNG TY có bảng tính nhân sự, mã số, chữ OCR đặc hơn hẳn — prompt
+# 382 nghìn ký tự đếm ra ~198 nghìn token, phần hồ sơ ~1,8 ký tự/token.
+KY_TU_MOI_TOKEN = 2.6
+KY_TU_MOI_TOKEN_CONG_TY = 1.8
+# Bộ tách từ Qwen3.8 gọn hơn: prompt dài (>60 nghìn ký tự) đo 2,82–3,20. Dùng
+# chung 2,6 thì chốt bớt nguồn ở 17/36 câu mẫu dù prompt cũ vẫn vừa cửa sổ.
+_KY_TU_MOI_TOKEN_THEO_MODEL = (("qwen3.8", 2.8),)
+
+
+def ky_tu_moi_token(model) -> float:
+    ten = (model or "").lower()
+    for mau, ty_le in _KY_TU_MOI_TOKEN_THEO_MODEL:
+        if mau in ten:
+            return ty_le
+    return KY_TU_MOI_TOKEN
+# Prompt quá cỡ thì DỮ LIỆU CÔNG TY được giữ tối đa chừng này phần cửa sổ.
+PHAN_CUA_SO_CONG_TY = 0.4
+# Bớt tài liệu tham khảo không xuống dưới mức này — dưới nữa thì câu trả lời
+# không còn căn cứ nào để dựa.
+SAN_TAI_LIEU = 6000
+_DA_CAT_CONG_TY = (
+    "\n(ĐÃ CẮT BỚT: DỮ LIỆU CÔNG TY dài hơn phần cửa sổ model đọc được nên chỉ "
+    "nạp phần đầu. Không thấy thông tin cần tìm thì nói rõ dữ liệu quá dài, "
+    "chưa đọc hết, và đề nghị người hỏi hỏi hẹp hơn — nêu tên một người, một "
+    "khách hoặc một vụ việc.)")
+
+
+def _cat_du_lieu_cong_ty(company: str, toi_da: int) -> str:
+    """Cắt đuôi khối DỮ LIỆU CÔNG TY về `toi_da` ký tự, ở ranh giới dòng, và tự
+    khai đã cắt. Đầu khối là phần tóm lược (quân số, danh mục hồ sơ) nên giữ."""
+    if len(company) <= toi_da:
+        return company
+    phan = company[:max(0, toi_da - len(_DA_CAT_CONG_TY))]
+    xuong_dong = phan.rfind("\n")
+    if xuong_dong > len(phan) * 0.8:
+        phan = phan[:xuong_dong]
+    return phan.rstrip() + _DA_CAT_CONG_TY
+
+
+def vua_cua_so(dung, budget, company, system_len, num_ctx, tong_tai_lieu=None,
+               ty_le=KY_TU_MOI_TOKEN):
+    """Dựng prompt cho NẰM GỌN trong cửa sổ model, chừa chỗ cho câu trả lời.
+
+    `_context_char_cap` chỉ chặn phần tài liệu; mọi thứ khác (dữ liệu công ty,
+    lịch sử, ghi chú hiệu lực) nằm ngoài trần đó. Đo 01/11/2026: 64 lần Ollama
+    cắt prompt trong tháng 10, có câu thật của nhân viên — model trả lời mà
+    không thấy Nguồn 1. Đây là chốt cuối, áp cho mọi khối.
+
+    `dung(budget, company)` dựng prompt (mọi tham số khác đã gắn sẵn). Quá cỡ
+    thì bớt theo thứ tự: (1) DỮ LIỆU CÔNG TY vượt phần của nó → cắt đuôi, tự
+    khai; (2) tài liệu tham khảo → bớt từ đuôi (đoạn ít liên quan nhất).
+    `ty_le` là số ký tự/token của phần ngoài dữ liệu công ty (ky_tu_moi_token).
+    Trả (prompt, company, ghi_chú) — ghi_chú None khi không phải bớt gì.
+    Logic thuần để test.
+    """
+    tran = max(1024, num_ctx - TOKEN_CHUA_CHO_TRA_LOI)
+
+    def uoc(p, comp):
+        return ((len(p) - len(comp) + system_len) / ty_le
+                + len(comp) / KY_TU_MOI_TOKEN_CONG_TY)
+
+    prompt = dung(budget, company)
+    du = uoc(prompt, company) - tran
+    if du <= 0:
+        return prompt, company, None
+    ghi = {"uoc_token": int(du + tran), "tran_token": tran}
+    tran_cty = int(tran * PHAN_CUA_SO_CONG_TY * KY_TU_MOI_TOKEN_CONG_TY)
+    if company and len(company) > tran_cty:
+        ghi["cong_ty_ky_tu"] = [len(company), tran_cty]
+        company = _cat_du_lieu_cong_ty(company, tran_cty)
+        prompt = dung(budget, company)
+        du = uoc(prompt, company) - tran
+    if du > 0 and budget and budget > 0:
+        # Bớt từ lượng tài liệu THẬT đang dùng, không phải từ trần: trần
+        # 58 nghìn mà nguồn chỉ có 50 nghìn thì trừ vào trần chẳng bớt được gì.
+        if tong_tai_lieu:
+            budget = min(budget, tong_tai_lieu)
+        for _ in range(4):
+            if du <= 0 or budget <= SAN_TAI_LIEU:
+                break
+            budget = max(SAN_TAI_LIEU, budget - int(du * ty_le) - 200)
+            prompt = dung(budget, company)
+            du = uoc(prompt, company) - tran
+        ghi["tai_lieu_ky_tu"] = budget
+    ghi["uoc_token_sau"] = int(du + tran)
+    return prompt, company, ghi
+
+
+# Văn bản sửa đổi kể trong ghi chú hiệu lực của MỘT nguồn. Bảng quan hệ còn
+# nhiễu: Luật Đất đai 2024 "bị sửa đổi, bổ sung" bởi 149 văn bản, Luật Các tổ
+# chức tín dụng bởi 143 — ghi chú mỗi nguồn ~18 nghìn ký tự, câu tình huống góp
+# vốn bằng đất (KB1.1, 01/11/2026) cõng 72 nghìn ký tự danh sách vào prompt.
+VAN_BAN_SUA_TOI_DA = 3
+_TEN_VAN_BAN_SUA_MAX = 200
+
+
+def _ke_van_ban_sua(boi, toi_da: int = VAN_BAN_SUA_TOI_DA) -> str:
+    """'A; B; C và 9 văn bản khác' từ chuỗi thay_the_boi nối bằng '; '."""
+    phan = [p.strip() for p in (boi or "").split(";") if p.strip()]
+    ke = "; ".join(p if len(p) <= _TEN_VAN_BAN_SUA_MAX
+                   else p[:_TEN_VAN_BAN_SUA_MAX].rstrip() + "…"
+                   for p in phan[:toi_da])
+    if len(phan) > toi_da:
+        ke += f" và {len(phan) - toi_da} văn bản khác"
+    return ke
+
+
 # Đoạn chữ người dùng DÁN THẲNG vào khung chat dài từ mức này trở lên thì coi
 # là họ đang đưa căn cứ cho bot đọc, không phải hỏi han thông thường.
 NGUOI_DUNG_DAN_MIN = 220
@@ -2477,7 +2593,7 @@ def build_prompt(question, chunks, temp_chunks=None, method=None,
             # ca "căn cứ chết mà đèn xanh hết".
             if c.get("doc_type") == "law":
                 tt_hl = c.get("trang_thai_hieu_luc") or ""
-                boi = (c.get("thay_the_boi") or "").strip()
+                boi = _ke_van_ban_sua(c.get("thay_the_boi"))
                 if tt_hl == "het_hieu_luc":
                     caveat += ("\n(LƯU Ý HIỆU LỰC: văn bản này ĐÃ HẾT HIỆU LỰC"
                                + (f" — đã bị thay thế bởi {boi}" if boi else "")
@@ -3338,11 +3454,18 @@ def _content_tokens(text: str) -> set[str]:
 _RE_CAU_MOI = re.compile(
     r"^(?:neu (?:ban|anh|chi|quy khach) (?:can|muon)|neu can (?:them|tu van)|vui long|"
     r"ban co the (?:cung cap|cho biet|hoi)|hay cho (?:minh|toi|em) biet)")
+# Khối HỎI LẠI người dùng ("Cần bổ sung để kết luận chắc chắn: - Hộ của bạn kinh
+# doanh ngành gì? - Doanh thu dự kiến bao nhiêu?") — câu hỏi, không phải khẳng
+# định; 13/10/2026 bị gắn "(Điều 2 Nghị định 141/2026/NĐ-CP) [Nguồn 11]".
+_RE_KHOI_HOI_LAI = re.compile(r"^(?:can (?:bo sung|lam ro)|de (?:ket luan|tu van)|thong tin can)")
 
 
 def _la_cau_moi(body: str) -> bool:
-    """Đoạn ngắn chỉ là lời mời hỏi tiếp / xin thêm thông tin."""
-    return len(body) <= 320 and bool(_RE_CAU_MOI.search(_fold(body)))
+    """Đoạn ngắn chỉ là lời mời hỏi tiếp / xin thêm thông tin / hỏi lại."""
+    f = _fold(body)
+    if len(body) <= 320 and _RE_CAU_MOI.search(f):
+        return True
+    return len(body) <= 700 and body.count("?") >= 2 and bool(_RE_KHOI_HOI_LAI.search(f))
 
 
 def _la_cau_dan(body: str) -> bool:
@@ -3647,18 +3770,14 @@ def _canh_bao_hieu_luc(text, chunks) -> str:
             ten = (c.get("so_hieu") or c.get("title") or f"Nguồn {n}")
             trang_thai = ("ĐÃ HẾT HIỆU LỰC" if tt == "het_hieu_luc"
                           else "đã được sửa đổi, bổ sung")
-            boi = (c.get("thay_the_boi") or "").strip()
+            # Danh sách văn bản sửa đổi có thể dài 7-8 cái (kiểm thử
+            # 18/09/2026: Luật Doanh nghiệp kéo theo cả Luật Bảo vệ môi
+            # trường, Luật Thanh tra…) — in hết là người đọc mất luôn ý
+            # chính. Nêu hai cái đầu, còn lại đếm.
+            boi = _ke_van_ban_sua(c.get("thay_the_boi"), 2)
             dong = f"[Nguồn {n}] {ten} — {trang_thai}"
             if boi:
-                # Danh sách văn bản sửa đổi có thể dài 7-8 cái (kiểm thử
-                # 18/09/2026: Luật Doanh nghiệp kéo theo cả Luật Bảo vệ môi
-                # trường, Luật Thanh tra…) — in hết là người đọc mất luôn ý
-                # chính. Nêu hai cái đầu, còn lại đếm.
-                phan = [p.strip() for p in boi.split(";") if p.strip()]
-                dong += " (bởi " + "; ".join(phan[:2])
-                if len(phan) > 2:
-                    dong += f" và {len(phan) - 2} văn bản khác"
-                dong += ")"
+                dong += f" (bởi {boi})"
             if dong not in dinh_dem:
                 dinh_dem.append((tt, dong))
     if not dinh_dem:
@@ -4467,7 +4586,11 @@ def prepare(question, channel, client_id=None, conversation_id=None,
             # là sai nghiệp vụ — văn bản bị sửa một phần vẫn còn hiệu lực ở
             # phần chưa sửa, luật sư đọc câu trả lời sẽ bỏ nhầm cả văn bản.
             boi = {}
-            for m in moi_hon:
+            # Văn bản THAY THẾ trước, rồi văn bản mới ban hành trước: ghi chú
+            # chỉ kể vài cái đầu (_ke_van_ban_sua), cái đầu phải là cái đáng nêu.
+            for m in sorted(moi_hon, key=lambda m: (m.get("loai") == "thay_the",
+                                                    str(m.get("ngay_ban_hanh") or "")),
+                            reverse=True):
                 nhan = van_ban.LOAI_QUAN_HE_VN.get(m["loai"], m["loai"])
                 boi.setdefault(m["so_hieu_cu"], []).append(f"{m['ten']} ({nhan})")
             for c in kept:
@@ -4869,27 +4992,44 @@ def prepare(question, channel, client_id=None, conversation_id=None,
                   if _models.is_cloud(chosen_model or "")
                   else _context_char_cap(_num("llm_num_ctx", 32768, int),
                                          _num("context_char_budget", CONTEXT_CHARS, int)))
-    # Model đọc câu đã mở viết tắt: "hkd đang được miễn bao nhiêu" mà không
-    # kèm nghĩa thì nó hỏi lại "hkd là viết tắt của gì?" (12/10/2026).
-    prompt = build_prompt(mo_rong_viet_tat(question), chunks, temp_chunks, method,
-                          company=company, history=history, summary=summary,
-                          chunk_chars=_num("chunk_char_limit", CHUNK_CHARS, int),
-                          budget=budget_eff, van_ban_thieu=van_ban_thieu,
-                          phat_hien_tu_dong=phat_hien_tu_dong, van_ban_cu=van_ban_cu)
-    timings["so_doan"] = len(chunks)
-    note(f"Đã chọn {len(chunks)} nguồn — model đang đọc và soạn câu trả lời…")
-    answer_mode = "mixed" if company and chunks else ("grounded" if chunks else "operational")
-    strict = str(cfg.get("strict_grounding", "true")).lower() not in {"0", "false", "no"}
-    timings["chuan_bi_ms"] = int((time.time() - prepare_started) * 1000)
     # Chế độ kiểm tra pháp lý dùng prompt RÀ SOÁT riêng — vẫn kênh internal,
     # vẫn RLS ấy, chỉ khác vai trò của model.
     if channel == "internal" and (mode in KE_THEO_CHE_DO or mode == "template_check"):
         system_key = f"prompt_{mode}"
     else:
         system_key = f"prompt_{channel}"
+    system = cfg.get(system_key) or settings.DEFAULTS.get(system_key, "")
+    # Model đọc câu đã mở viết tắt: "hkd đang được miễn bao nhiêu" mà không
+    # kèm nghĩa thì nó hỏi lại "hkd là viết tắt của gì?" (12/10/2026).
+    cau_hoi_mo = mo_rong_viet_tat(question)
+    chunk_chars = _num("chunk_char_limit", CHUNK_CHARS, int)
+
+    def dung_prompt(budget, company_):
+        return build_prompt(cau_hoi_mo, chunks, temp_chunks, method,
+                            company=company_, history=history, summary=summary,
+                            chunk_chars=chunk_chars, budget=budget,
+                            van_ban_thieu=van_ban_thieu,
+                            phat_hien_tu_dong=phat_hien_tu_dong, van_ban_cu=van_ban_cu)
+
+    if _models.is_cloud(chosen_model or ""):
+        prompt = dung_prompt(budget_eff, company)
+    else:
+        prompt, company, vua = vua_cua_so(
+            dung_prompt, budget_eff, company, len(system),
+            _num("llm_num_ctx", 32768, int),
+            tong_tai_lieu=sum(len(c.get("content") or "")
+                              for c in list(chunks) + list(temp_chunks or [])),
+            ty_le=ky_tu_moi_token(chosen_model))
+        if vua:
+            timings["vua_cua_so"] = vua
+    timings["so_doan"] = len(chunks)
+    note(f"Đã chọn {len(chunks)} nguồn — model đang đọc và soạn câu trả lời…")
+    answer_mode = "mixed" if company and chunks else ("grounded" if chunks else "operational")
+    strict = str(cfg.get("strict_grounding", "true")).lower() not in {"0", "false", "no"}
+    timings["chuan_bi_ms"] = int((time.time() - prepare_started) * 1000)
     return {
         "prompt": prompt,
-        "system": cfg.get(system_key) or settings.DEFAULTS.get(system_key, ""),
+        "system": system,
         "model": chosen_model,
         "temperature": _num("llm_temperature", 0.2, float),
         "chunks": chunks,
@@ -5391,12 +5531,42 @@ def save_turn(question, text, chunks, conversation_id, channel, client_id=None,
     return msg_id
 
 
+# "[Nguồn 1, 2]", "[Nguồn 3–5]", "[Nguồn 1; Nguồn 8]" — Gemini viết kiểu này gần
+# như mọi câu, Qwen thỉnh thoảng ("[Nguồn 1, 2, 8]" trên kênh website 12/10).
+# Bộ kiểm chứng và giao diện chỉ hiểu "[Nguồn n]" từng số: không tách thì đoạn
+# đó bị coi là KHÔNG có trích dẫn (13/10/2026: câu trả lời Gemini bị chặn cả bài).
+_RE_TRICH_NHIEU_SO = re.compile(
+    r"\[\s*Nguồn\s+(\d+(?:\s*(?:,|;|&|và|-|–)\s*(?:Nguồn\s+)?\d+)+)\s*\]", re.IGNORECASE)
+
+
+def tach_trich_dan_nhieu_so(text: str) -> str:
+    """'[Nguồn 1, 2]' → '[Nguồn 1] [Nguồn 2]'; '[Nguồn 3–5]' → 3, 4, 5. Hàm thuần."""
+    def thay(m):
+        so, phan = [], re.split(r"\s*(,|;|&|và|-|–)\s*", re.sub(r"(?i)nguồn\s+", "", m.group(1)))
+        i = 0
+        while i < len(phan):
+            tok = phan[i]
+            if tok.isdigit():
+                so.append(int(tok))
+            elif tok in ("-", "–") and so and i + 1 < len(phan) and phan[i + 1].isdigit():
+                dau, cuoi = so[-1], int(phan[i + 1])
+                if 0 < cuoi - dau <= 10:
+                    so.extend(range(dau + 1, cuoi + 1))
+                else:
+                    so.append(cuoi)
+                i += 1
+            i += 1
+        return " ".join(f"[Nguồn {n}]" for n in dict.fromkeys(so))
+    return _RE_TRICH_NHIEU_SO.sub(thay, text or "")
+
+
 def hoan_thien_cau_tra_loi(text, p, channel):
     """Chuỗi HẬU KIỂM dùng chung cho mọi đường sinh câu trả lời (một cục, theo
     dòng, câu trả lời khác của model ngoài): kiểm chứng trích dẫn, gắn số điều,
     cảnh báo kho thiếu / tài liệu khoá / lệnh chèn. Trả (text, grounding_status).
     Một bản duy nhất — ba bản chép tay sớm muộn lệch nhau."""
     chunks = p["chunks"]
+    text = tach_trich_dan_nhieu_so(text)
     text, grounding_status = validate_grounding(
         text, chunks, p["answer_mode"], p["strict_grounding"], channel)
     text = gan_so_dieu(text, chunks)

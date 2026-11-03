@@ -21,7 +21,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
-LLM_MODEL = os.getenv("LLM_MODEL", "qwen3:14b")
+LLM_MODEL = os.getenv("LLM_MODEL", "hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "bge-m3")
 EMBED_DIM = int(os.getenv("EMBED_DIM", "1024"))
 
@@ -841,6 +841,9 @@ def compat_stream(prompt: str, system: str = "", temperature: float = 0.2,
                     yield piece
             _doc_usage(data.get("usage"))
         else:
+            # Luồng SSE thường không ghi charset → requests đọc theo Latin-1 và
+            # tiếng Việt thành "Hiá»n nay" (ca thật với Gemini 13/10/2026).
+            r.encoding = "utf-8"
             for line in r.iter_lines(decode_unicode=True):
                 if not line or not line.startswith("data:"):
                     continue
@@ -1012,6 +1015,7 @@ def openai_responses_stream(prompt: str, system: str = "", model: str | None = N
             usage = data.get("usage") or {}
         else:
             da_ra = False
+            r.encoding = "utf-8"            # xem compat_stream
             for line in r.iter_lines(decode_unicode=True):
                 if not line or not line.startswith("data:"):
                     continue
@@ -1139,6 +1143,10 @@ def gemini_stream(prompt: str, system: str = "", model: str | None = None,
     try:
         if r.status_code >= 400:
             raise CloudError(f"Gemini lỗi HTTP {r.status_code}: {_loi_gemini(r.text)}")
+        # Google trả `text/event-stream` KHÔNG kèm charset → requests mặc định
+        # Latin-1: "Hiện nay" thành "Hiá»n nay", "[Nguồn 1]" thành rác và bộ kiểm
+        # chứng chặn cả câu trả lời (lượt thử thật đầu tiên 13/10/2026).
+        r.encoding = "utf-8"
         for line in r.iter_lines(decode_unicode=True):
             if not line or not line.startswith("data:"):
                 continue

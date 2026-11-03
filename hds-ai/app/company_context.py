@@ -1855,12 +1855,24 @@ def build(question, channel, client_id=None, dept_ids=None, is_banqt=False,
                 # "chi tiết từng cá nhân" tự nó không chứa từ khoá nào.
                 q_folded = _fold(topic)
 
+                # Câu PHÁP LUẬT / tình huống (cùng chốt infer_intent dùng) không
+                # nạp các khối vận hành chung (danh sách khách, nhân sự, cảnh
+                # báo hạn). "Người lao động … phải báo trước BAO NHIÊU ngày?"
+                # khớp _staff_intent nên kéo trọn hồ sơ nhân sự HDS (~290 nghìn
+                # ký tự) vào prompt — vượt cửa sổ, Ollama cắt PHẦN ĐẦU, mất luôn
+                # Điều 35 BLLĐ ở Nguồn 1 (đo 01/11/2026: 7/48 câu mẫu, có câu
+                # thật của nhân viên 27/10). Xét trên CHỦ ĐỀ để câu hỏi tiếp ngắn
+                # sau một câu luật cũng không kéo vào. Khách nêu đích danh và hồ
+                # sơ người được nhắc tên vẫn nạp như cũ.
+                cau_luat = _legal_or_scenario_question(q_folded)
+
                 # "Liệt kê khách kèm dịch vụ/chi tiết" mà không nêu tên khách cụ
                 # thể: bung hồ sơ ĐẦY ĐỦ từng khách trong phạm vi (dịch vụ đã
                 # dùng, vụ việc, tài liệu) — miễn là ít khách. Nhờ vậy bot mở
                 # được thông tin bên trong thay vì chỉ đọc danh sách tên.
                 expand_all = False
-                if not found and _roster_intent(q_folded) and _detail_intent(q_folded):
+                if (not found and not cau_luat and _roster_intent(q_folded)
+                        and _detail_intent(q_folded)):
                     # ROSTER_DETAIL_MAX = 0 (20/08/2026): bung chi tiết MỌI
                     # khách trong phạm vi — không giới hạn.
                     probe = (ROSTER_DETAIL_MAX + 1) if ROSTER_DETAIL_MAX > 0 else None
@@ -1889,11 +1901,11 @@ def build(question, channel, client_id=None, dept_ids=None, is_banqt=False,
                         "từng khách còn lại."])
                 # Danh sách tên thu gọn: chỉ thêm khi câu roster mà KHÔNG bung
                 # chi tiết (câu đếm thuần, hoặc quá nhiều khách để bung).
-                if _roster_intent(q_folded) and not expand_all:
+                if _roster_intent(q_folded) and not expand_all and not cau_luat:
                     blocks.append(_roster_block(cur, dept_ids, is_banqt))
-                if _staff_intent(q_folded):
+                if _staff_intent(q_folded) and not cau_luat:
                     blocks.append(_staff_block(cur, is_banqt))
-                if _alert_intent(q_folded):
+                if _alert_intent(q_folded) and not cau_luat:
                     blocks.append(_alerts_block(cur, dept_ids, is_banqt))
                 # Câu hỏi nhắc tới file đang LỖI trích xuất trên Drive: nói rõ
                 # "có file nhưng chưa đọc được" — dùng CÂU GỐC vì tên riêng
