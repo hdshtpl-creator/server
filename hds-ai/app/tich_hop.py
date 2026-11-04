@@ -1028,11 +1028,11 @@ def tao_nhan_vien(ho_ten: str, ma_nv: str | None = None, chuc_danh: str | None =
                     cur.execute("""UPDATE employees
                                       SET full_name=%s, title=coalesce(%s,title),
                                           employment_status=coalesce(%s,employment_status),
-                                          active = CASE WHEN %s IS NULL THEN active
+                                          active = CASE WHEN %s::text IS NULL THEN active
                                                         ELSE %s NOT IN ('terminated','inactive') END,
                                           thu_muc=%s,
                                           ma_ngoai=coalesce(%s,ma_ngoai),
-                                          nguon_ngoai=CASE WHEN %s IS NULL THEN nguon_ngoai ELSE %s END,
+                                          nguon_ngoai=CASE WHEN %s::text IS NULL THEN nguon_ngoai ELSE %s END,
                                           updated_at=now()
                                     WHERE id=%s""",
                                 (ho_ten, chuc_danh, tt, tt, tt, ten_tm, ma_ngoai, ma_ngoai, nguon,
@@ -1412,8 +1412,12 @@ def danh_sach_tai_lieu(nguon: str, ma_khach: str | None = None, tu_luc: str | No
         dk.append("t.case_id=%s")
         ps.append(chuan_hoa_ma_ngoai(ma_vu))
     if tu_luc:
+        # Nhập trong hàm vì tich_hop_vu_viec nhập ngược mô-đun này. Mốc sai định dạng
+        # là lỗi của bên gọi (400), không để rơi xuống Postgres thành 500.
+        from app.tich_hop_vu_viec import doc_moc_thoi_gian
+        moc = doc_moc_thoi_gian(tu_luc)
         dk.append("(t.updated_at >= %s::timestamptz OR d.updated_at >= %s::timestamptz)")
-        ps += [tu_luc, tu_luc]
+        ps += [moc, moc]
     where = " AND ".join(dk)
     tu = """FROM tich_hop_tai_lieu t
             LEFT JOIN clients c ON c.id=t.client_id

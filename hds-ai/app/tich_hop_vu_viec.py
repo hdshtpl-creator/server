@@ -208,7 +208,7 @@ def danh_sach_vu(nguon: str, customer_id: str = "", client_code: str = "", trang
         ps.append(chuan_hoa_trang_thai_vu(trang_thai))
     if tu_luc:
         dk.append("v.updated_at >= %s::timestamptz")
-        ps.append(tu_luc)
+        ps.append(doc_moc_thoi_gian(tu_luc))
     where = " AND ".join(dk)
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:

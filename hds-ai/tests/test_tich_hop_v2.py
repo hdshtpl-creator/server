@@ -71,6 +71,14 @@ class QuyTacVu(unittest.TestCase):
         with self.assertRaises(tich_hop.LoiTichHop):
             vu.doc_moc_thoi_gian("31/12/2026")
 
+    def test_updated_since_sai_la_loi_ben_goi(self):
+        # Rơi xuống Postgres là HTTP 500 (InvalidDatetimeFormat). Phải dừng trước CSDL.
+        with mock.patch.object(tich_hop.db, "session", side_effect=AssertionError("chạm CSDL")):
+            with self.assertRaises(tich_hop.LoiTichHop):
+                vu.danh_sach_vu("crm", tu_luc="abc")
+            with self.assertRaises(tich_hop.LoiTichHop):
+                tich_hop.danh_sach_tai_lieu("crm", tu_luc="abc")
+
     def test_doc_bool(self):
         self.assertIs(vu.doc_bool("true"), True)
         self.assertIs(vu.doc_bool("0"), False)
@@ -269,6 +277,29 @@ class ChinhSachCsdl(unittest.TestCase):
                 # Mọi mức mới vẫn nằm sau chốt công nợ và trước ELSE false.
                 self.assertTrue(p.strip().startswith("(doc_type IS DISTINCT FROM 'cong_no' OR app_can_finance())"))
                 self.assertRegex(p, r"ELSE false\s+END\s*$")
+
+    def test_any_truy_van_con_phai_ep_kieu(self):
+        # `x = ANY ((SELECT mang))` vẫn bị hiểu là truy vấn con, so INT với INT[]:
+        # lỗi này làm migration dừng giữa chừng trên máy chủ thật 04/11/2026.
+        self.assertIsNone(re.search(r"ANY\s*\(\(SELECT [^)]*\(\)\)\)", self.sql))
+
+    def test_tham_so_is_null_phai_ep_kieu(self):
+        # psycopg 3 gửi tham số phía máy chủ: `%s IS NULL` không suy được kiểu nên
+        # Postgres báo IndeterminateDatatype, kể cả khi giá trị không rỗng. Lỗi này chỉ
+        # lộ khi chạy thật (POST /employees với nhân viên đã có trả 500 từ 03/10/2026).
+        thu_muc = Path(__file__).resolve().parent.parent / "app"
+        for tep in sorted(thu_muc.glob("*.py")):
+            with self.subTest(tep=tep.name):
+                self.assertIsNone(re.search(r"%s\s+IS\s+(NOT\s+)?NULL", tep.read_text(encoding="utf-8")))
+
+    def test_xoa_va_tao_policy_kho_trong_mot_giao_dich(self):
+        # Bảng bật RLS mà mất policy thì web trả rỗng, không báo lỗi.
+        for ten in ("chunk_access", "doc_access"):
+            with self.subTest(ten=ten):
+                self.assertRegex(
+                    self.sql,
+                    rf"(?s)BEGIN;\nDROP POLICY IF EXISTS {ten} ON \w+;\nCREATE POLICY {ten} .*?\n\);\nCOMMIT;",
+                )
 
     def test_ke_chung_khop_voi_python(self):
         for ten in ("chunk_access", "doc_access"):

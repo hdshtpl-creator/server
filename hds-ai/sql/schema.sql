@@ -649,8 +649,9 @@ $$ LANGUAGE sql STABLE;
 -- HDS Work không đi qua nó: hai mức này chỉ thấy kệ dùng chung + đúng danh sách
 -- tài liệu tính cho lượt hỏi đó (app.doc_ids, do db.pham_vi đặt). Mất danh sách
 -- (luồng phụ không nhận ngữ cảnh) là không thấy hồ sơ nào — hỏng theo hướng đóng.
--- Viết (SELECT app_doc_ids()) trong policy để danh sách chỉ được tách MỘT lần
--- mỗi truy vấn thay vì mỗi dòng.
+-- Viết (SELECT app_doc_ids())::INT[] trong policy để danh sách chỉ được tách MỘT
+-- lần mỗi truy vấn thay vì mỗi dòng. Ép kiểu là BẮT BUỘC: `= ANY ((SELECT ...))`
+-- dù hai lớp ngoặc vẫn bị hiểu là truy vấn con, so INT với INT[] nên báo lỗi.
 CREATE OR REPLACE FUNCTION app_doc_ids() RETURNS INT[] AS $$
   SELECT coalesce(string_to_array(NULLIF(current_setting('app.doc_ids', true),''), ',')::INT[],
                   '{}'::INT[]);
@@ -658,6 +659,10 @@ $$ LANGUAGE sql STABLE;
 
 ALTER TABLE chunks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chunks FORCE ROW LEVEL SECURITY;
+-- Xoá + tạo policy phải trong MỘT giao dịch: bảng bật RLS mà mất policy thì mọi
+-- truy vấn của ứng dụng trả rỗng, không báo lỗi (04/11/2026: tạo lỗi sau khi đã
+-- xoá, cả kho biến mất với web tới khi khôi phục tay).
+BEGIN;
 DROP POLICY IF EXISTS chunk_access ON chunks;
 CREATE POLICY chunk_access ON chunks FOR SELECT USING (
   (doc_type IS DISTINCT FROM 'cong_no' OR app_can_finance())
@@ -673,17 +678,19 @@ CREATE POLICY chunk_access ON chunks FOR SELECT USING (
     WHEN 'work' THEN
       (client_id IS NULL AND access_level IN ('public','internal')
        AND doc_type IN ('law','ban_an','an_le','mau_hd','thu_mau'))
-      OR document_id = ANY ((SELECT app_doc_ids()))
+      OR document_id = ANY ((SELECT app_doc_ids())::INT[])
       OR (access_level='client' AND current_setting('app.moi_vu', true)='yes')
     WHEN 'work_khach' THEN
       (doc_type='law' AND access_level='public')
-      OR document_id = ANY ((SELECT app_doc_ids()))
+      OR document_id = ANY ((SELECT app_doc_ids())::INT[])
     ELSE false
   END
 );
+COMMIT;
 
 ALTER TABLE documents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE documents FORCE ROW LEVEL SECURITY;
+BEGIN;
 DROP POLICY IF EXISTS doc_access ON documents;
 CREATE POLICY doc_access ON documents FOR SELECT USING (
   (doc_type IS DISTINCT FROM 'cong_no' OR app_can_finance())
@@ -696,14 +703,15 @@ CREATE POLICY doc_access ON documents FOR SELECT USING (
     WHEN 'work' THEN
       (client_id IS NULL AND access_level IN ('public','internal')
        AND doc_type IN ('law','ban_an','an_le','mau_hd','thu_mau'))
-      OR id = ANY ((SELECT app_doc_ids()))
+      OR id = ANY ((SELECT app_doc_ids())::INT[])
       OR (access_level='client' AND current_setting('app.moi_vu', true)='yes')
     WHEN 'work_khach' THEN
       (doc_type='law' AND access_level='public')
-      OR id = ANY ((SELECT app_doc_ids()))
+      OR id = ANY ((SELECT app_doc_ids())::INT[])
     ELSE false
   END
 );
+COMMIT;
 DROP POLICY IF EXISTS doc_ins ON documents;
 CREATE POLICY doc_ins ON documents FOR INSERT WITH CHECK (true);
 DROP POLICY IF EXISTS doc_upd ON documents;
