@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as api from '../../api';
 import { useApp } from '../../context/AppContext';
-import type { KhoaTichHop, KhoaTichHopMoi, QuyenTichHopResponse, User } from '../../types';
+import type { KhoaTichHop, KhoaTichHopMoi, QuyenTichHopResponse, User, WebhookTichHop } from '../../types';
 import { Ban, Check, Copy, KeyRound, Loader2, Pencil, Plus, RefreshCw, ShieldCheck, X } from 'lucide-react';
 
 /**
@@ -35,6 +35,107 @@ interface FormState {
 }
 
 const FORM_TRONG: FormState = { ten: '', nguon: 'crm', boMau: 'crm', quyen: [], user_id: '', ghi_chu: '' };
+
+/** Kho gọi về địa chỉ này khi trạng thái tài liệu đổi. Khoá ký chỉ hiện một lần. */
+const WebhookCard: React.FC = () => {
+  const { showToast } = useApp();
+  const [nguon, setNguon] = useState('crm');
+  const [url, setUrl] = useState('');
+  const [active, setActive] = useState(true);
+  const [dangLuu, setDangLuu] = useState(false);
+  const [daLuu, setDaLuu] = useState<WebhookTichHop | null>(null);
+
+  const tai = async (ten: string) => {
+    if (!NGUON_HOP_LE.test(ten)) return;
+    try {
+      const d = await api.getWebhookTichHop(ten);
+      setUrl(d?.url || '');
+      setActive(d?.url ? !!d.active : true);
+      setDaLuu(d?.url ? d : null);
+    } catch (err: any) {
+      showToast(err?.message || 'Không đọc được cấu hình webhook', 'error');
+    }
+  };
+
+  useEffect(() => {
+    tai(nguon);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const luu = async (doiKhoa: boolean) => {
+    setDangLuu(true);
+    try {
+      const d = await api.luuWebhookTichHop(nguon, { url: url.trim(), active, doi_khoa: doiKhoa });
+      setDaLuu(d);
+      showToast('Đã lưu webhook.', 'success');
+    } catch (err: any) {
+      showToast(err?.message || 'Không lưu được webhook', 'error');
+    } finally {
+      setDangLuu(false);
+    }
+  };
+
+  return (
+    <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+      <h3 className="font-bold text-sm text-slate-800 dark:text-slate-100">Webhook — báo trạng thái tài liệu</h3>
+      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+        Kho gọi về địa chỉ HTTPS này khi trạng thái học của tài liệu đổi, khi gỡ và khi xoá vĩnh viễn.
+      </p>
+      <div className="mt-3 grid grid-cols-1 sm:grid-cols-[10rem_1fr] gap-2">
+        <input
+          id="webhook-nguon"
+          aria-label="Nguồn"
+          className={inputClass}
+          value={nguon}
+          onChange={(e) => setNguon(e.target.value.trim().toLowerCase())}
+          onBlur={() => tai(nguon)}
+          placeholder="crm"
+        />
+        <input
+          id="webhook-url"
+          aria-label="Địa chỉ nhận webhook"
+          className={inputClass}
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="https://…/hooks/hds-kho"
+        />
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200">
+          <input id="webhook-bat" type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
+          Đang bật
+        </label>
+        <button
+          onClick={() => luu(false)}
+          disabled={dangLuu || !url.trim()}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-hds-navy text-hds-gold hover:opacity-90 disabled:opacity-60"
+        >
+          {dangLuu ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+          Lưu
+        </button>
+        {daLuu?.url && !daLuu.secret && (
+          <button
+            onClick={() => {
+              if (window.confirm('Đổi khoá ký? HDS Work phải cập nhật khoá mới, nếu không sẽ từ chối mọi webhook.')) luu(true);
+            }}
+            disabled={dangLuu}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-60"
+          >
+            Đổi khoá ký
+          </button>
+        )}
+      </div>
+      {daLuu?.secret && (
+        <div className="mt-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900">
+          <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+            Khoá ký webhook — sao chép ngay, không hiện lại lần nữa:
+          </p>
+          <code className="mt-1 block font-mono text-xs break-all text-slate-800 dark:text-slate-100">{daLuu.secret}</code>
+        </div>
+      )}
+    </section>
+  );
+};
 
 export const KhoaTichHopTab: React.FC = () => {
   const { showToast } = useApp();
@@ -140,11 +241,13 @@ export const KhoaTichHopTab: React.FC = () => {
   // phải cấu hình lại (vd tick thêm quyền nhân viên cho khoá CRM đã cấp).
   const [suaId, setSuaId] = useState<number | null>(null);
   const [suaQuyen, setSuaQuyen] = useState<string[]>([]);
+  const [suaIp, setSuaIp] = useState('');
   const [suaBusy, setSuaBusy] = useState(false);
 
   const batDauSua = (k: KhoaTichHop) => {
     setSuaId(k.id);
     setSuaQuyen([...k.quyen]);
+    setSuaIp((k.ip_cho_phep || []).join(', '));
   };
 
   const luuQuyen = async (k: KhoaTichHop) => {
@@ -152,8 +255,11 @@ export const KhoaTichHopTab: React.FC = () => {
     setSuaBusy(true);
     try {
       const thuTu = (quyenInfo?.quyen || []).map((q) => q.ma);
-      await api.suaKhoaTichHop(k.id, { quyen: thuTu.filter((m) => suaQuyen.includes(m)) });
-      showToast(`Đã cập nhật quyền của khoá "${k.ten}". Chuỗi khoá không đổi.`, 'success');
+      await api.suaKhoaTichHop(k.id, {
+        quyen: thuTu.filter((m) => suaQuyen.includes(m)),
+        ip_cho_phep: suaIp.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean),
+      });
+      showToast(`Đã cập nhật khoá "${k.ten}". Chuỗi khoá không đổi.`, 'success');
       setSuaId(null);
       await load();
     } catch (err: any) {
@@ -470,6 +576,18 @@ export const KhoaTichHopTab: React.FC = () => {
                           );
                         })}
                       </div>
+                      <div>
+                        <label htmlFor={`sua-ip-${k.id}`} className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                          IP được gọi bằng khoá này
+                        </label>
+                        <input
+                          id={`sua-ip-${k.id}`}
+                          className={inputClass}
+                          value={suaIp}
+                          onChange={(e) => setSuaIp(e.target.value)}
+                          placeholder="Để trống = không giới hạn. Ví dụ: 1.2.3.4, 10.0.0.0/24"
+                        />
+                      </div>
                       <div className="flex gap-2">
                         <button
                           onClick={() => luuQuyen(k)}
@@ -504,6 +622,7 @@ export const KhoaTichHopTab: React.FC = () => {
                     Cấp {fmtLuc(k.created_at)} · dùng lần cuối {fmtLuc(k.last_used_at)} · {k.so_lan_goi ?? 0} lượt gọi ·{' '}
                     {k.so_tai_lieu ?? 0} tài liệu đã nhận
                     {k.email ? ` · tài khoản đại diện: ${k.full_name || k.email}${k.client_name ? ` (${k.client_name})` : ''}` : ''}
+                    {k.ip_cho_phep?.length ? ` · chỉ nhận từ IP ${k.ip_cho_phep.join(', ')}` : ' · chưa giới hạn IP'}
                     {k.ghi_chu ? ` · ${k.ghi_chu}` : ''}
                   </p>
                 </div>
@@ -513,7 +632,7 @@ export const KhoaTichHopTab: React.FC = () => {
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
                   <Pencil className="w-3.5 h-3.5" />
-                  Sửa quyền
+                  Sửa quyền / IP
                 </button>
                 <button
                   onClick={() => thuHoi(k)}
@@ -545,6 +664,8 @@ export const KhoaTichHopTab: React.FC = () => {
           </details>
         )}
       </section>
+
+      <WebhookCard />
     </div>
   );
 };

@@ -792,11 +792,18 @@ export const taoKhoaTichHop = ApiJs.taoKhoaTichHop as (data: {
 }) => Promise<import('./types').KhoaTichHopMoi>;
 export const suaKhoaTichHop = ApiJs.suaKhoaTichHop as (
   id: number,
-  data: { quyen?: string[]; ten?: string }
+  data: { quyen?: string[]; ten?: string; ip_cho_phep?: string[] }
 ) => Promise<{ ok: boolean; id: number; ten: string; quyen: string[]; user_id: number | null }>;
 export const thuHoiKhoaTichHop = ApiJs.thuHoiKhoaTichHop as (
   id: number
 ) => Promise<{ ok: boolean; id: number; ten: string }>;
+export const getWebhookTichHop = ApiJs.getWebhookTichHop as (
+  nguon: string
+) => Promise<import('./types').WebhookTichHop>;
+export const luuWebhookTichHop = ApiJs.luuWebhookTichHop as (
+  nguon: string,
+  data: { url: string; active?: boolean; doi_khoa?: boolean }
+) => Promise<import('./types').WebhookTichHop>;
 
 // ============ Bật/tắt chức năng cho tài khoản (20/09/2026) ============
 export const getTinhNang = ApiJs.getTinhNang as () => Promise<import('./types').TinhNangResponse>;

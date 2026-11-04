@@ -1465,6 +1465,17 @@ export interface KhoaTichHop {
   client_name?: string | null;
   so_tai_lieu?: number;
   hoat_dong: boolean;
+  /** IP / dải IP được gọi bằng khoá này; rỗng = chưa giới hạn. */
+  ip_cho_phep?: string[];
+}
+/** Địa chỉ nhận webhook của một nguồn — `secret` chỉ có lúc tạo / đổi khoá. */
+export interface WebhookTichHop {
+  nguon: string;
+  url: string | null;
+  active: boolean;
+  updated_at?: string | null;
+  secret?: string;
+  note?: string;
 }
 /** Kết quả POST /khoa-tich-hop — `khoa` là khoá thật, chỉ có đúng lần này. */
 export interface KhoaTichHopMoi extends Partial<KhoaTichHop> {

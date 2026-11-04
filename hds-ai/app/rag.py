@@ -60,7 +60,10 @@ KE_THEO_CHE_DO = {
     "dich_ban_dia_hoa": ((["law"], 8),),
 }
 
-CHANNEL_LEVEL = {"public": "public", "internal": "internal", "portal": "client"}
+CHANNEL_LEVEL = {"public": "public", "internal": "internal", "portal": "client",
+                 "work": "work", "work_khach": "work_khach"}
+# Kệ hồ sơ mức 'client' để người có cờ all_cases tìm riêng (RLS vẫn lọc mức).
+KE_HO_SO_HDS_WORK = ["ho_so_kh", "contract", "filing", "cong_no", "nhan_hieu", "other"]
 
 
 def _fold(text: str) -> str:
@@ -404,11 +407,13 @@ def _smalltalk_answer(question: str, channel: str = "internal"):
             # (hồ sơ, dữ liệu công ty, soạn tài liệu) mà họ không có.
             return ("Chào bạn, mình là Trợ lý AI của Công ty Luật HDS. "
                     "Bạn cần tìm hiểu quy định pháp luật về vấn đề gì?")
-        if channel == "portal":
+        if channel in ("portal", "work_khach"):
             # Cổng khách hàng: khách chỉ có hồ sơ CỦA MÌNH + tra cứu pháp luật —
             # không có "dữ liệu công ty" hay soạn tài liệu (kiểm thử 02/10, F-20).
             return ("Chào bạn, mình là Trợ lý AI của Công ty Luật HDS. Bạn cần xem "
                     "thông tin hồ sơ của mình hay hỏi về quy định pháp luật nào?")
+        if channel == "work":
+            return "Chào bạn, mình là Trợ lý AI HDS. Bạn muốn tra cứu hồ sơ vụ việc hay quy định pháp luật nào?"
         return "Chào bạn, mình là Trợ lý AI HDS. Bạn muốn tra cứu hồ sơ, dữ liệu công ty hay soạn tài liệu gì?"
     if folded in {"cam on", "cảm ơn", "thanks", "thank you"}:
         return "Mình rất vui được hỗ trợ."
@@ -935,6 +940,29 @@ def _chinh_hnsw(cur, candidate_k):
         cur.execute("ROLLBACK TO SAVEPOINT hnsw_cfg")
         if _HNSW_LAP_HO_TRO is None:
             _HNSW_LAP_HO_TRO = False
+
+
+def loc_pham_vi_hds_work(chunks, channel, pv):
+    """Lớp chặn thứ hai SAU RLS, trước khi đoạn vào prompt: (đoạn giữ lại, số đoạn
+    bỏ). RLS là ranh giới chính; lớp này để một sai sót ở policy hay ở một đường
+    tìm phụ không biến thành lộ hồ sơ vụ khác trong câu trả lời."""
+    pv = pv or {}
+    ids = pv.get("doc_ids") or frozenset()
+    moi_vu = bool(pv.get("moi_vu"))
+
+    def duoc(c):
+        if c.get("kind") not in (None, "document"):
+            return True         # không lấy từ kho: chữ người hỏi tự dán vào câu
+        if c.get("document_id") in ids:
+            return True
+        if channel == "work_khach":
+            return c.get("doc_type") == "law"
+        if c.get("doc_type") in db.KE_CHUNG_HDS_WORK and c.get("client_id") is None:
+            return True
+        return moi_vu and c.get("access_level") == "client"
+
+    giu = [c for c in chunks if duoc(c)]
+    return giu, len(chunks) - len(giu)
 
 
 def retrieve(question, channel, client_id=None, dept_ids=None, is_banqt=False,
@@ -3897,6 +3925,14 @@ def _insufficient_answer(source_selected=False, channel="internal"):
                 "luật để trả lời chính xác, nên mình sẽ không đoán. Bạn thử nêu "
                 "rõ hơn vấn đề (lĩnh vực, tình huống cụ thể), hoặc liên hệ luật "
                 "sư của HDS để được tư vấn trực tiếp.")
+    if channel == "work_khach":
+        return ("Mình chưa tìm thấy căn cứ đủ liên quan trong tài liệu được chia sẻ "
+                "với bạn và kho văn bản pháp luật, nên mình sẽ không đoán. Bạn vui "
+                "lòng liên hệ luật sư phụ trách của HDS để được hỗ trợ.")
+    if channel == "work":
+        return ("Mình chưa tìm thấy căn cứ đủ liên quan trong hồ sơ các vụ bạn được "
+                "dùng và kho văn bản pháp luật, nên mình sẽ không đoán. Bạn có thể nêu "
+                "rõ hơn, hoặc kiểm tra tài liệu đã được đưa vào vụ và đã học xong chưa.")
     scope = "trong bộ nguồn bạn đã chọn" if source_selected else "trong kho dữ liệu được phép truy cập"
     return (f"Mình chưa tìm thấy căn cứ đủ liên quan {scope} để trả lời chính xác. "
             "Mình sẽ không đoán. Bạn có thể chọn thêm tài liệu, nêu tên khách/vụ việc, "
@@ -3961,8 +3997,10 @@ def prepare(question, channel, client_id=None, conversation_id=None,
     """
     if channel not in CHANNEL_LEVEL:
         raise ValueError(f"Kênh không hợp lệ: {channel}")
-    if channel == "portal" and client_id is None:
+    if channel in ("portal", "work_khach") and client_id is None:
         raise ValueError("Kênh portal bắt buộc có client_id")
+    # Phạm vi tài liệu của lượt hỏi qua HDS Work (None ở các kênh khác).
+    pv = db.pham_vi_hien_tai() if channel in db.CAP_HDS_WORK else None
 
     def note(label):
         if on_status:
@@ -4016,8 +4054,10 @@ def prepare(question, channel, client_id=None, conversation_id=None,
     #   · câu tự mang đối tượng nên KHÔNG vay chủ đề lượt trước (vay vào là
     #     kéo theo "có mấy nhân viên" và embedding lại trôi về chuyện đếm);
     #   · retrieval ghim đúng bộ hồ sơ của người đó thay vì mò toàn kho.
+    # Kênh HDS Work: chỉ người có cờ hr_access mới được nhận diện bộ hồ sơ theo tên.
     person_index = (company_context.staff_person_index(
-        dept_ids, is_banqt, can_finance) if channel == "internal" else {})
+        dept_ids, is_banqt, can_finance)
+        if channel == "internal" or (pv or {}).get("hr_access") else {})
     persons = (company_context.detect_staff_person(question, list(person_index))
                if person_index else [])
     if not persons and person_index:
@@ -4258,7 +4298,7 @@ def prepare(question, channel, client_id=None, conversation_id=None,
     # Không thu hẹp cứng về ho_so_ns: cụm "hợp đồng lao động" cũng nằm trong từ
     # khoá nhân sự, mà câu hỏi PHÁP LÝ về HĐLĐ thì cần Bộ luật Lao động. Vì vậy
     # chỉ CHÈN THÊM, không loại bỏ thứ gì.
-    if channel == "internal" and company_context.is_staff_query(question):
+    if channel in ("internal", "work") and company_context.is_staff_query(question):
         hr_extra = retrieve(
             search_question, channel, client_id, dept_ids=dept_ids,
             is_banqt=is_banqt, top_k=3, can_finance=can_finance,
@@ -4269,6 +4309,32 @@ def prepare(question, channel, client_id=None, conversation_id=None,
         # Đặt LÊN TRƯỚC để không bị ngân sách ký tự cắt mất ở cuối danh sách.
         kept = [c for c in hr_extra if c["chunk_id"] not in seen_ids] + kept
         timings["ho_so_ns_them"] = len(kept) - len(seen_ids)
+
+    # HỒ SƠ ĐƯỢC PHÉP CỦA LƯỢT HỎI (kênh HDS Work): một vụ chỉ vài chục đoạn giữa
+    # hơn triệu đoạn luật, nên lượt tìm toàn kho ở trên gần như không chạm tới hồ
+    # sơ vụ dù RLS cho phép. Tìm riêng trong đúng danh sách rồi đặt lên trước.
+    if channel in db.CAP_HDS_WORK and pv:
+        ho_so = []
+        ids_ho_so = pv.get("ho_so_ids", pv["doc_ids"])
+        if ids_ho_so:
+            ho_so += retrieve(search_question, channel, client_id, dept_ids=dept_ids,
+                              is_banqt=is_banqt, top_k=_num("retrieval_top_k", TOP_K, int),
+                              can_finance=can_finance, document_ids=ids_ho_so,
+                              toi_da_tai_lieu=len(ids_ho_so), query_vector=query_vector,
+                              lexical="or")
+        if pv["moi_vu"]:
+            ho_so += retrieve(search_question, channel, client_id, dept_ids=dept_ids,
+                              is_banqt=is_banqt, top_k=_num("retrieval_top_k", TOP_K, int),
+                              can_finance=can_finance, doc_types=KE_HO_SO_HDS_WORK,
+                              query_vector=query_vector)
+        seen_ids = {c["chunk_id"] for c in kept}
+        them = []
+        for c in ho_so:
+            if c["chunk_id"] not in seen_ids and c["score"] >= min_score:
+                seen_ids.add(c["chunk_id"])
+                them.append(c)
+        kept = them + kept
+        timings["ho_so_pham_vi_them"] = len(them)
 
     # CÂU HỎI PHÁP LÝ (nêu Điều/khoản, tên loại văn bản): (1) hồ sơ nhân sự
     # KHÔNG bao giờ là căn cứ — HĐLĐ, CCCD, bằng đại học của nhân viên nằm rất
@@ -4291,7 +4357,7 @@ def prepare(question, channel, client_id=None, conversation_id=None,
     # doanh nghiệp" ghép từ một điều về doanh nghiệp — Nghị định 68/2026 (luật
     # nền) không bao giờ được tìm. Cổng khách (portal) vẫn theo gói dịch vụ.
     q_mo_rong = mo_rong_viet_tat(question)
-    if (channel in ("internal", "public") and _hoi_ve_phap_luat(q_mo_rong)
+    if (channel in ("internal", "public", *db.CAP_HDS_WORK) and _hoi_ve_phap_luat(q_mo_rong)
             and (company_context._legal_or_scenario_question(_fold_text(q_mo_rong))
                  or company_context.infer_intent(question) is None)):
         truoc = len(kept)
@@ -4751,7 +4817,7 @@ def prepare(question, channel, client_id=None, conversation_id=None,
     # đó lên đầu nguồn. Không có bước này, ba bộ hồ sơ na ná nhau về mặt vector
     # và bot dễ trả lời bằng giấy tờ của người khác — đúng bài học 19/08/2026,
     # lần đó tên riêng mất hết sức nặng trong embedding.
-    if persons and channel == "internal":
+    if persons and channel in ("internal", "work"):
         doc_pairs = [pair for name in persons
                      for pair in (person_index.get(name) or [])]
         if source_document_ids is not None:
@@ -4804,6 +4870,10 @@ def prepare(question, channel, client_id=None, conversation_id=None,
         if bi_khoa:
             timings["bo_qua_khong_quyen_mo"] = len(bi_khoa)
             tai_lieu_khoa = _ten_khoa(bi_khoa)
+    if channel in db.CAP_HDS_WORK:
+        kept, ngoai_pham_vi = loc_pham_vi_hds_work(kept, channel, pv)
+        if ngoai_pham_vi:
+            timings["bo_ngoai_pham_vi"] = ngoai_pham_vi
     if source_document_ids is None:
         # Người dùng tự khoanh nguồn thì tôn trọng đúng vùng đã chọn.
         kept, n_dia_phuong = bo_van_ban_dia_phuong(kept, question)
@@ -4997,7 +5067,9 @@ def prepare(question, channel, client_id=None, conversation_id=None,
     if channel == "internal" and (mode in KE_THEO_CHE_DO or mode == "template_check"):
         system_key = f"prompt_{mode}"
     else:
-        system_key = f"prompt_{channel}"
+        # Kênh HDS Work dùng lại văn phong của nội bộ / cổng khách.
+        system_key = {"work": "prompt_internal",
+                      "work_khach": "prompt_portal"}.get(channel, f"prompt_{channel}")
     system = cfg.get(system_key) or settings.DEFAULTS.get(system_key, "")
     # Model đọc câu đã mở viết tắt: "hkd đang được miễn bao nhiêu" mà không
     # kèm nghĩa thì nó hỏi lại "hkd là viết tắt của gì?" (12/10/2026).

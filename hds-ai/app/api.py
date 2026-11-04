@@ -5247,7 +5247,7 @@ app.include_router(_build_hr_router(current_user))
 # gọi bằng X-API-Key: hdsi_…). Xem app/tich_hop.py + deploy/API_TICH_HOP.md.
 from app.tich_hop_api import build_router as _build_tich_hop_router
 app.include_router(_build_tich_hop_router(current_user, require, get_user, _tra_loi_portal,
-                                          max_upload_mb=MAX_UPLOAD_MB))
+                                          max_upload_mb=MAX_UPLOAD_MB, chay_nen=True))
 
 
 # ---------- 9. Giao diện quản trị ----------

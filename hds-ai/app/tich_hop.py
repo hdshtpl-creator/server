@@ -50,6 +50,7 @@ import base64
 import contextlib
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import queue
@@ -59,6 +60,8 @@ import shutil
 import threading
 import time
 from pathlib import Path
+
+import psycopg
 
 from app import auto_learn, db, kho, xem_truoc
 from app.local_learn import ALLOWED, LOCAL_PREFIX, file_md5, local_key
@@ -110,6 +113,26 @@ QUYEN = {
         "ten": "Hỏi đáp với trợ lý",
         "mo_ta": "Dưới danh nghĩa tài khoản khách gắn với khoá — phạm vi dữ liệu đúng bằng của khách đó.",
     },
+    "cases:read": {
+        "ten": "Xem vụ việc",
+        "mo_ta": "Danh sách vụ, thành viên và tài liệu của vụ (HDS Work).",
+    },
+    "cases:write": {
+        "ten": "Tạo / cập nhật vụ việc",
+        "mo_ta": "Đồng bộ vụ và thành viên từ HDS Work; thành viên quyết định ai hỏi AI được trên tài liệu của vụ.",
+    },
+    "documents:purge": {
+        "ten": "Xoá vĩnh viễn tài liệu",
+        "mo_ta": "Không khôi phục được: xoá tệp, mọi phiên bản, dữ liệu đã học và trích đoạn trong lịch sử. Chỉ cấp khi cần.",
+    },
+    "chat:staff": {
+        "ten": "Nhân viên hỏi AI qua HDS Work",
+        "mo_ta": "Hỏi theo Username; kho tính vụ được dùng từ thành viên đã đồng bộ. Ai có khoá này hỏi được dưới tên bất kỳ nhân viên nào.",
+    },
+    "chat:customer": {
+        "ten": "Khách hỏi AI trên cổng HDS Work",
+        "mo_ta": "Chỉ dùng tài liệu được chia sẻ còn hạn của đúng khách đó và văn bản pháp luật.",
+    },
 }
 
 # Mã quyền tiếng Việt dùng tới 29/09/2026 → mã hiện hành. Khoá cấp trước ngày đó
@@ -134,10 +157,25 @@ BO_QUYEN_MAU = {
         "ten": "Chỉ đọc — đối soát",
         "quyen": ["clients:read", "documents:read"],
     },
+    "hds_work": {
+        "ten": "HDS Work — tài liệu, vụ việc, nhân viên",
+        "quyen": ["clients:read", "clients:write", "employees:read", "employees:write",
+                  "documents:read", "documents:write", "documents:delete",
+                  "cases:read", "cases:write"],
+    },
+    "hds_work_hoi": {
+        "ten": "HDS Work — hỏi đáp (khoá riêng)",
+        "quyen": ["chat:staff", "chat:customer"],
+    },
 }
 
-TRANG_THAI = ("da_nhan", "dang_hoc", "da_hoc", "cho_duyet", "loi", "da_go")
+TRANG_THAI = ("da_nhan", "dang_hoc", "da_hoc", "cho_duyet", "loi", "da_go", "khong_ho_tro")
+# Máy chủ là nơi DUY NHẤT lưu tệp (HDS Work không giữ bản sao) nên phải nhận cả
+# loại trợ lý không đọc: PPTX, ZIP, email, video chỉ lưu và tải về, không học.
+# Chỉ từ chối tệp chạy được.
+DUOI_CAM = frozenset({".exe", ".msi", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".dll", ".scr"})
 MO_TA_TRANG_THAI = {
+    "khong_ho_tro": "Đã lưu; trợ lý không đọc định dạng này",
     "da_nhan": "Đã nhận tệp, đang xếp hàng học",
     "dang_hoc": "Đang đọc và học nội dung",
     "da_hoc": "Đã học — trợ lý dùng được ngay",
@@ -220,6 +258,125 @@ def chuan_hoa_ma_khach(ma: str) -> str:
     if not RE_MA_KHACH.match(s):
         raise LoiTichHop("Mã khách (code) chỉ gồm chữ, số, '.', '_', '-' — tối đa 30 ký tự")
     return s
+
+
+RE_USERNAME = re.compile(r"^[a-z0-9][a-z0-9._@\-]{0,99}$")
+
+
+def chuan_hoa_username(username: str) -> str:
+    """Username so khớp không phân biệt hoa thường: lưu và so bằng chữ thường."""
+    s = (username or "").strip().lower()
+    if not RE_USERNAME.match(s):
+        raise LoiTichHop("username chỉ gồm chữ không dấu, số, '.', '_', '@', '-' — tối đa 100 ký tự")
+    return s
+
+
+def chuan_hoa_ds_ip(ds) -> list:
+    """'1.2.3.4, 10.0.0.0/24' → danh sách hợp lệ; rỗng = không giới hạn."""
+    if isinstance(ds, str):
+        ds = ds.replace(";", ",").split(",")
+    out = []
+    for x in ds or []:
+        s = str(x).strip()
+        if not s:
+            continue
+        try:
+            ipaddress.ip_network(s, strict=False)
+        except ValueError:
+            raise LoiTichHop(f"Địa chỉ IP không hợp lệ: {s}")
+        out.append(s)
+    return list(dict.fromkeys(out))
+
+
+def ip_duoc_phep(ip: str, ds) -> bool:
+    if not ds:
+        return True
+    try:
+        dia_chi = ipaddress.ip_address((ip or "").strip())
+    except ValueError:
+        return False
+    for mang in ds:
+        try:
+            if dia_chi in ipaddress.ip_network(str(mang), strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def ip_that(headers, ip_ket_noi: str | None) -> str:
+    """IP thật của bên gọi, để so giới hạn IP — KHÔNG lấy phần tử đầu của
+    X-Forwarded-For: bên gọi tự điền được, chỉ phần do hạ tầng của mình nối thêm
+    mới tin được. Cloudflare ghi đè CF-Connecting-IP; không có thì lấy phần tử
+    ngoài cùng bên phải không phải địa chỉ nội bộ (nginx, cloudflared)."""
+    cf = (headers.get("cf-connecting-ip") or "").strip()
+    if cf:
+        return cf
+    for x in reversed((headers.get("x-forwarded-for") or "").split(",")):
+        s = x.strip()
+        try:
+            if s and not ipaddress.ip_address(s).is_private:
+                return s
+        except ValueError:
+            continue
+    return ip_ket_noi or ""
+
+
+class LoiTanSuat(ValueError):
+    """Vượt giới hạn tần suất; router đổi thành 429 kèm Retry-After."""
+
+    def __init__(self, msg: str, sau_giay: int):
+        super().__init__(msg)
+        self.sau_giay = sau_giay
+
+
+class GioiHanTanSuat:
+    """Cửa sổ trượt theo khoá trong bộ nhớ tiến trình. Đủ cho việc chặn lỗi lặp ở
+    bên gọi; không phải ranh giới bảo mật nên không cần chia sẻ giữa các worker."""
+
+    def __init__(self, cua_so_giay: int = 60):
+        self.cua_so = cua_so_giay
+        self._lan_goi: dict = {}
+        self._khoa = threading.Lock()
+
+    def kiem(self, khoa_id, toi_da: int, bay_gio: float | None = None):
+        if toi_da <= 0:
+            return
+        t = time.monotonic() if bay_gio is None else bay_gio
+        with self._khoa:
+            ds = [x for x in self._lan_goi.get(khoa_id, []) if t - x < self.cua_so]
+            if len(ds) >= toi_da:
+                self._lan_goi[khoa_id] = ds
+                raise LoiTanSuat(f"Vượt giới hạn {toi_da} lời gọi/{self.cua_so} giây",
+                                 max(1, int(self.cua_so - (t - ds[0])) + 1))
+            ds.append(t)
+            self._lan_goi[khoa_id] = ds
+
+
+class GioiHanDongThoi:
+    """Số câu đang chờ của MỘT người hỏi: model xếp hàng, một người bấm liên tục
+    không được chiếm hết hàng đợi của mọi người khác."""
+
+    def __init__(self, toi_da: int = 2):
+        self.toi_da = toi_da
+        self._dang: dict = {}
+        self._khoa = threading.Lock()
+
+    @contextlib.contextmanager
+    def giu(self, nguoi: str):
+        with self._khoa:
+            if self._dang.get(nguoi, 0) >= self.toi_da:
+                raise LoiTanSuat(f"Đang có {self.toi_da} câu hỏi chờ trả lời — hỏi lại sau", 15)
+            self._dang[nguoi] = self._dang.get(nguoi, 0) + 1
+        try:
+            yield
+        finally:
+            with self._khoa:
+                con = self._dang.get(nguoi, 1) - 1
+                if con > 0:
+                    self._dang[nguoi] = con
+                else:
+                    self._dang.pop(nguoi, None)
 
 
 def ma_ngoai_mac_dinh(ma_khach: str, ten_tep: str) -> str:
@@ -315,7 +472,7 @@ def _iso(t):
 
 _COT_KHOA = ("id", "ten", "nguon", "key_dau", "quyen", "user_id", "ghi_chu", "created_at",
              "last_used_at", "so_lan_goi", "revoked_at", "email", "full_name", "client_name",
-             "so_tai_lieu")
+             "so_tai_lieu", "ip_cho_phep")
 
 
 def _dong_khoa(r) -> dict:
@@ -370,7 +527,8 @@ def danh_sach_khoa() -> list:
                                   k.created_at, k.last_used_at, k.so_lan_goi, k.revoked_at,
                                   u.email, u.full_name, c.name,
                                   (SELECT count(*) FROM tich_hop_tai_lieu t
-                                    WHERE t.nguon = k.nguon AND t.trang_thai <> 'da_go')
+                                    WHERE t.nguon = k.nguon AND t.trang_thai <> 'da_go'),
+                                  k.ip_cho_phep
                              FROM khoa_tich_hop k
                              LEFT JOIN users u ON u.id = k.user_id
                              LEFT JOIN clients c ON c.id = u.client_id
@@ -379,9 +537,10 @@ def danh_sach_khoa() -> list:
 
 
 def sua_khoa(khoa_id: int, quyen=None, ten: str | None = None, user_id=None,
-             doi_user: bool = False, by=None) -> dict:
-    """Đổi quyền / tên / tài khoản đại diện của một khoá ĐANG hoạt động mà
-    không đổi chuỗi khoá — bên tích hợp không phải cấu hình lại."""
+             doi_user: bool = False, by=None, ip_cho_phep=None) -> dict:
+    """Đổi quyền / tên / tài khoản đại diện / giới hạn IP của một khoá ĐANG hoạt
+    động mà không đổi chuỗi khoá — bên tích hợp không phải cấu hình lại."""
+    ds_ip = chuan_hoa_ds_ip(ip_cho_phep) if ip_cho_phep is not None else None
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
             cur.execute("""SELECT ten, quyen, user_id FROM khoa_tich_hop
@@ -401,11 +560,12 @@ def sua_khoa(khoa_id: int, quyen=None, ten: str | None = None, user_id=None,
                     raise LoiTichHop("Tài khoản đại diện không tồn tại hoặc đã khoá", 404)
                 if u[0] not in CLIENT_ROLES:
                     raise LoiTichHop("Tài khoản đại diện phải là tài khoản khách (client_*)")
-            cur.execute("""UPDATE khoa_tich_hop SET ten=%s, quyen=%s::jsonb, user_id=%s
-                            WHERE id=%s""", (ten_moi, json.dumps(quyen_moi), uid, khoa_id))
+            cur.execute("""UPDATE khoa_tich_hop SET ten=%s, quyen=%s::jsonb, user_id=%s,
+                                  ip_cho_phep=coalesce(%s, ip_cho_phep)
+                            WHERE id=%s""", (ten_moi, json.dumps(quyen_moi), uid, ds_ip, khoa_id))
         db.audit(conn, by, "tich_hop_sua_khoa", "khoa_tich_hop", khoa_id,
                  {"ten": ten_moi, "quyen_cu": _quyen_tu_csdl(row[1]), "quyen": quyen_moi,
-                  "user_id": uid})
+                  "user_id": uid, "ip_cho_phep": ds_ip})
     return {"ok": True, "id": khoa_id, "ten": ten_moi, "quyen": quyen_moi, "user_id": uid}
 
 
@@ -433,12 +593,12 @@ def xac_thuc_khoa(raw: str | None) -> dict | None:
             cur.execute("""UPDATE khoa_tich_hop
                               SET last_used_at=now(), so_lan_goi=so_lan_goi+1
                             WHERE key_hash=%s AND revoked_at IS NULL
-                        RETURNING id, ten, nguon, quyen, user_id""", (bam_khoa(raw),))
+                        RETURNING id, ten, nguon, quyen, user_id, ip_cho_phep""", (bam_khoa(raw),))
             row = cur.fetchone()
     if not row:
         return None
     return {"id": row[0], "ten": row[1], "nguon": row[2],
-            "quyen": _quyen_tu_csdl(row[3]), "user_id": row[4]}
+            "quyen": _quyen_tu_csdl(row[3]), "user_id": row[4], "ip_cho_phep": row[5] or []}
 
 
 # ---------------------------------------------------------------------------
@@ -676,7 +836,11 @@ def chuan_hoa_trang_thai_nv(tt) -> str:
 
 
 _COT_NV = ("id", "ma", "ho_ten", "chuc_danh", "trang_thai", "active", "thu_muc_ten",
-           "ma_ngoai", "nguon_ngoai", "created_at")
+           "ma_ngoai", "nguon_ngoai", "created_at", "username", "phong_ban", "vai_tro",
+           "all_cases", "hr_access", "finance_access")
+_COT_NV_SQL = """id, employee_code, full_name, title, employment_status, active,
+                 thu_muc, ma_ngoai, nguon_ngoai, created_at, username, phong_ban, vai_tro,
+                 all_cases, hr_access, finance_access"""
 
 
 def _dong_nv(r) -> dict:
@@ -713,8 +877,7 @@ def nhan_vien_theo_ma(ma_nv: str) -> dict | None:
     ma_nv = chuan_hoa_ma_nv(ma_nv)
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
-            cur.execute(f"""SELECT id, employee_code, full_name, title, employment_status, active,
-                                   thu_muc, ma_ngoai, nguon_ngoai, created_at
+            cur.execute(f"""SELECT {_COT_NV_SQL}
                               FROM employees WHERE upper(employee_code)=upper(%s)""", (ma_nv,))
             r = cur.fetchone()
     if not r:
@@ -741,9 +904,21 @@ def thu_muc_nhan_su_chua_gan(bound: set | None = None) -> list:
     return out
 
 
+def nhan_vien_theo_username(username: str) -> dict | None:
+    username = chuan_hoa_username(username)
+    with db.session(role="internal", admin=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute(f"SELECT {_COT_NV_SQL} FROM employees WHERE lower(username)=%s", (username,))
+            r = cur.fetchone()
+    return _dong_nv(r) if r else None
+
+
 def tim_nhan_vien(q: str = "", ma_ngoai: str = "", nguon: str | None = None,
-                  offset: int = 0, limit: int = 100) -> dict:
+                  offset: int = 0, limit: int = 100, username: str = "") -> dict:
     dk, ps = ["TRUE"], []
+    if username:
+        dk.append("lower(username)=%s")
+        ps.append(chuan_hoa_username(username))
     if ma_ngoai:
         dk.append("ma_ngoai=%s")
         ps.append(ma_ngoai.strip())
@@ -758,8 +933,7 @@ def tim_nhan_vien(q: str = "", ma_ngoai: str = "", nguon: str | None = None,
         with conn.cursor() as cur:
             cur.execute(f"SELECT count(*) FROM employees WHERE {where}", ps)
             tong = cur.fetchone()[0]
-            cur.execute(f"""SELECT id, employee_code, full_name, title, employment_status, active,
-                                   thu_muc, ma_ngoai, nguon_ngoai, created_at
+            cur.execute(f"""SELECT {_COT_NV_SQL}
                               FROM employees WHERE {where}
                              ORDER BY employee_code OFFSET %s LIMIT %s""",
                         ps + [max(0, offset), max(1, limit)])
@@ -789,15 +963,38 @@ def _chon_thu_muc_nv(cur, goc: Path, ho_ten: str, ma_nv: str, thu_muc: str | Non
     return ten_thu_muc_nhan_vien(f"{ho_ten} ({ma_nv})")
 
 
+def _ghi_quyen_nv(cur, emp_id: int, username, phong_ban, vai_tro, all_cases, hr_access,
+                  finance_access):
+    """Trường HDS Work của một nhân viên; None = giữ nguyên. Hai người trùng
+    Username → 409 thay vì lỗi CSDL: quyền hỏi AI đi theo Username."""
+    try:
+        cur.execute("""UPDATE employees
+                          SET username=coalesce(%s,username), phong_ban=coalesce(%s,phong_ban),
+                              vai_tro=coalesce(%s,vai_tro), all_cases=coalesce(%s,all_cases),
+                              hr_access=coalesce(%s,hr_access),
+                              finance_access=coalesce(%s,finance_access)
+                        WHERE id=%s""",
+                    (username, phong_ban, vai_tro, all_cases, hr_access, finance_access, emp_id))
+    except psycopg.errors.UniqueViolation:
+        raise LoiTichHop(f"Username '{username}' đã gắn với nhân viên khác", 409)
+
+
 def tao_nhan_vien(ho_ten: str, ma_nv: str | None = None, chuc_danh: str | None = None,
                   trang_thai_nv: str | None = None, ma_ngoai: str | None = None,
-                  thu_muc: str | None = None, nguon: str | None = None, khoa_id=None) -> dict:
-    """Tạo hoặc cập nhật nhân viên (theo mã NV). Thiếu mã → cấp 'NVxxxx'.
-    Luôn bảo đảm có thư mục hồ sơ trong ngăn nhân sự."""
+                  thu_muc: str | None = None, nguon: str | None = None, khoa_id=None,
+                  username: str | None = None, phong_ban: str | None = None,
+                  vai_tro: str | None = None, all_cases: bool | None = None,
+                  hr_access: bool | None = None, finance_access: bool | None = None) -> dict:
+    """Tạo hoặc cập nhật nhân viên (theo mã NV, Username hoặc mã ngoài). Thiếu mã →
+    cấp 'NVxxxx'. Luôn bảo đảm có thư mục hồ sơ trong ngăn nhân sự."""
     ho_ten = " ".join((ho_ten or "").split())[:200]
     if not ho_ten:
         raise LoiTichHop("Họ tên trống")
     ma_nv = chuan_hoa_ma_nv(ma_nv) if ma_nv else None
+    username = chuan_hoa_username(username) if username else None
+    phong_ban = (phong_ban or "").strip()[:200] or None
+    vai_tro = (vai_tro or "").strip()[:200] or None
+    quyen_nv = (username, phong_ban, vai_tro, all_cases, hr_access, finance_access)
     tt = chuan_hoa_trang_thai_nv(trang_thai_nv) if trang_thai_nv else None
     chuc_danh = (chuc_danh or "").strip()[:200] or None
     ma_ngoai = (ma_ngoai or "").strip()[:100] or None
@@ -812,7 +1009,13 @@ def tao_nhan_vien(ho_ten: str, ma_nv: str | None = None, chuc_danh: str | None =
                     cur.execute("SELECT id, thu_muc FROM employees WHERE upper(employee_code)=upper(%s)",
                                 (ma_nv,))
                     cu = cur.fetchone()
-                elif ma_ngoai and nguon:
+                elif username:
+                    cur.execute("""SELECT id, thu_muc, employee_code FROM employees
+                                    WHERE lower(username)=%s""", (username,))
+                    r = cur.fetchone()
+                    if r:
+                        cu, ma_nv = (r[0], r[1]), r[2]
+                if not cu and not ma_nv and ma_ngoai and nguon:
                     cur.execute("""SELECT id, thu_muc, employee_code FROM employees
                                     WHERE ma_ngoai=%s AND nguon_ngoai=%s""", (ma_ngoai, nguon))
                     r = cur.fetchone()
@@ -834,6 +1037,7 @@ def tao_nhan_vien(ho_ten: str, ma_nv: str | None = None, chuc_danh: str | None =
                                     WHERE id=%s""",
                                 (ho_ten, chuc_danh, tt, tt, tt, ten_tm, ma_ngoai, ma_ngoai, nguon,
                                  emp_id))
+                    _ghi_quyen_nv(cur, emp_id, *quyen_nv)
                     da_co = True
                 else:
                     da_co = False
@@ -861,6 +1065,7 @@ def tao_nhan_vien(ho_ten: str, ma_nv: str | None = None, chuc_danh: str | None =
                         r = cur.fetchone()
                         if r:
                             emp_id = r[0]
+                            _ghi_quyen_nv(cur, emp_id, *quyen_nv)
                             db.audit(conn, None, "tich_hop_tao_nhan_vien", "employees", emp_id,
                                      {"ma_nv": ma_dung, "ho_ten": ho_ten, "thu_muc": ten_tm,
                                       "nguon": nguon, "khoa_id": khoa_id})
@@ -1010,7 +1215,7 @@ def liet_ke_tep(chu: dict, nguon: str, gioi_han: int = 5000) -> dict:
 # ---------------------------------------------------------------------------
 _COT_AX = ("nguon", "ma_ngoai", "khoa_kho", "checksum", "client_id", "ten_file",
            "trang_thai", "loi", "meta", "khoa_id", "created_at", "updated_at",
-           "loai", "employee_id")
+           "loai", "employee_id", "case_id", "is_shared", "shared_expire_at", "sha256")
 
 
 def _anh_xa(nguon: str, ma_ngoai: str) -> dict | None:
@@ -1023,23 +1228,25 @@ def _anh_xa(nguon: str, ma_ngoai: str) -> dict | None:
 
 
 def _luu_anh_xa(nguon, ma_ngoai, khoa_kho, checksum, chu, ten_file, trang_thai,
-                khoa_id=None, meta=None, loi=None):
+                khoa_id=None, meta=None, loi=None, sha256=None):
+    """Ghi đè khi gửi lại KHÔNG đụng vụ và chia sẻ: thay bản mới của tài liệu vẫn
+    thuộc vụ cũ, vẫn đang chia sẻ — hai thứ đó chỉ đổi qua đường riêng."""
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
             cur.execute("""INSERT INTO tich_hop_tai_lieu
                                (nguon, ma_ngoai, khoa_kho, checksum, client_id, employee_id, loai,
-                                ten_file, trang_thai, loi, meta, khoa_id)
-                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s)
+                                ten_file, trang_thai, loi, meta, khoa_id, sha256)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s)
                            ON CONFLICT (nguon, ma_ngoai) DO UPDATE
                              SET khoa_kho=EXCLUDED.khoa_kho, checksum=EXCLUDED.checksum,
                                  client_id=EXCLUDED.client_id, employee_id=EXCLUDED.employee_id,
                                  loai=EXCLUDED.loai, ten_file=EXCLUDED.ten_file,
                                  trang_thai=EXCLUDED.trang_thai, loi=EXCLUDED.loi,
                                  meta=coalesce(EXCLUDED.meta, tich_hop_tai_lieu.meta),
-                                 khoa_id=EXCLUDED.khoa_id, updated_at=now()""",
+                                 khoa_id=EXCLUDED.khoa_id, sha256=EXCLUDED.sha256, updated_at=now()""",
                         (nguon, ma_ngoai, khoa_kho, checksum, chu.get("client_id"),
                          chu.get("employee_id"), chu["loai"], ten_file, trang_thai,
-                         loi, json.dumps(meta, ensure_ascii=False) if meta else None, khoa_id))
+                         loi, json.dumps(meta, ensure_ascii=False) if meta else None, khoa_id, sha256))
 
 
 def _cap_nhat_trang_thai(nguon, ma_ngoai, trang_thai, loi=None):
@@ -1136,16 +1343,47 @@ def _dong_trang_thai(ax: dict, doc: dict | None, ma_khach: str | None = None,
         "chat_luong_doc": doc.get("extraction_status") if doc else None,
         "loi": ax.get("loi") if tt == "loi" else None,
         "nhan_luc": _iso(ax.get("created_at")), "cap_nhat_luc": _iso(ax.get("updated_at")),
+        "case_id": ax.get("case_id"), "is_shared": bool(ax.get("is_shared")),
+        "shared_expire_at": _iso(ax.get("shared_expire_at")), "sha256": ax.get("sha256"),
     }
+
+
+def _da_xoa_vinh_vien(nguon: str, ma_ngoai: str):
+    """Mã đã xoá vĩnh viễn → 410, và không được dùng lại cho tài liệu khác."""
+    with db.session(role="internal", admin=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT purged_at FROM tich_hop_da_xoa WHERE nguon=%s AND ma_ngoai=%s",
+                        (nguon, ma_ngoai))
+            r = cur.fetchone()
+    if r:
+        raise LoiTichHop(f"Tài liệu '{ma_ngoai}' đã xoá vĩnh viễn ngày {r[0]:%d/%m/%Y} — "
+                         "mã này không dùng lại được", 410)
 
 
 def _anh_xa_hoac_404(nguon: str, ma_ngoai: str, khoa: dict | None = None) -> dict:
     ma_ngoai = chuan_hoa_ma_ngoai(ma_ngoai)
     ax = _anh_xa(nguon, ma_ngoai)
     if not ax:
+        _da_xoa_vinh_vien(nguon, ma_ngoai)
         raise LoiTichHop(f"Không có tài liệu external_id '{ma_ngoai}' của nguồn '{nguon}'", 404)
     kiem_quyen_loai(khoa, ax.get("loai") or "khach")
     return ax
+
+
+def kiem_chia_se(nguon: str, ma_ngoai: str, bay_gio: float | None = None) -> float | None:
+    """Tài liệu đang chia sẻ cho khách và còn hạn → mốc hết hạn (giây) hoặc None
+    nếu không hạn; ngược lại 403. Gọi cả lúc tạo link lẫn MỖI LẦN MỞ link: bỏ chia
+    sẻ là link đã phát ra chết ngay, không phải chờ link hết hạn."""
+    ax = _anh_xa(nguon, chuan_hoa_ma_ngoai(ma_ngoai))
+    if not ax or ax.get("trang_thai") == "da_go" or not ax.get("is_shared"):
+        raise LoiTichHop("Tài liệu này không được chia sẻ cho khách", 403)
+    het_han = ax.get("shared_expire_at")
+    if het_han is None:
+        return None
+    moc = het_han.timestamp()
+    if (time.time() if bay_gio is None else bay_gio) >= moc:
+        raise LoiTichHop("Tài liệu đã hết hạn chia sẻ cho khách", 403)
+    return moc
 
 
 def trang_thai(nguon: str, ma_ngoai: str, khoa: dict | None = None) -> dict:
@@ -1156,7 +1394,7 @@ def trang_thai(nguon: str, ma_ngoai: str, khoa: dict | None = None) -> dict:
 
 def danh_sach_tai_lieu(nguon: str, ma_khach: str | None = None, tu_luc: str | None = None,
                        offset: int = 0, limit: int = 200, ma_nv: str | None = None,
-                       loai_duoc_xem=("khach", "nhan_vien")) -> dict:
+                       loai_duoc_xem=("khach", "nhan_vien"), ma_vu: str | None = None) -> dict:
     """Đối soát: mọi tài liệu nguồn này đã gửi / đã gắn mã (một truy vấn, phân
     trang). `tu_luc` (ISO) chỉ lấy dòng đổi từ mốc đó — kể cả đổi do người
     duyệt. `loai_duoc_xem` lọc theo quyền của khoá."""
@@ -1170,6 +1408,9 @@ def danh_sach_tai_lieu(nguon: str, ma_khach: str | None = None, tu_luc: str | No
     if ma_nv:
         dk.append("upper(e.employee_code)=upper(%s)")
         ps.append(chuan_hoa_ma_nv(ma_nv))
+    if ma_vu:
+        dk.append("t.case_id=%s")
+        ps.append(chuan_hoa_ma_ngoai(ma_vu))
     if tu_luc:
         dk.append("(t.updated_at >= %s::timestamptz OR d.updated_at >= %s::timestamptz)")
         ps += [tu_luc, tu_luc]
@@ -1185,6 +1426,7 @@ def danh_sach_tai_lieu(nguon: str, ma_khach: str | None = None, tu_luc: str | No
             cur.execute(f"""SELECT t.nguon, t.ma_ngoai, t.khoa_kho, t.checksum, t.client_id,
                                    t.ten_file, t.trang_thai, t.loi, t.meta, t.khoa_id,
                                    t.created_at, t.updated_at, t.loai, t.employee_id,
+                                   t.case_id, t.is_shared, t.shared_expire_at, t.sha256,
                                    c.code, e.employee_code,
                                    d.id, d.title, d.approved, d.label_verified,
                                    d.extraction_status, d.ty_le_rac, coalesce(d.active,true),
@@ -1193,10 +1435,12 @@ def danh_sach_tai_lieu(nguon: str, ma_khach: str | None = None, tu_luc: str | No
                              ORDER BY t.updated_at DESC, t.ma_ngoai
                              OFFSET %s LIMIT %s""", ps + [max(0, offset), max(1, limit)])
             items = []
+            so_cot = len(_COT_AX)
             for r in cur.fetchall():
-                ax = dict(zip(_COT_AX, r[:14]))
-                doc = dict(zip(_COT_DOC, r[16:25])) if r[16] is not None else None
-                items.append(_dong_trang_thai(ax, doc, r[14], r[15]))
+                ax = dict(zip(_COT_AX, r[:so_cot]))
+                doc = (dict(zip(_COT_DOC, r[so_cot + 2:so_cot + 11]))
+                       if r[so_cot + 2] is not None else None)
+                items.append(_dong_trang_thai(ax, doc, r[so_cot], r[so_cot + 1]))
     return {"items": items, "tong": tong, "offset": offset, "limit": limit}
 
 
@@ -1221,15 +1465,16 @@ def _so_phien_ban_ke_tiep(nguon: str, ma_ngoai: str) -> int:
             return cur.fetchone()[0]
 
 
-def _ghi_phien_ban(nguon, ma_ngoai, so, ten_file, checksum, kich_thuoc, duong_dan_luu, ly_do):
+def _ghi_phien_ban(nguon, ma_ngoai, so, ten_file, checksum, kich_thuoc, duong_dan_luu, ly_do,
+                   khoa_kho=None):
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
             cur.execute("""INSERT INTO tich_hop_phien_ban
                                (nguon, ma_ngoai, so, ten_file, checksum, kich_thuoc,
-                                duong_dan_luu, ly_do)
-                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
+                                duong_dan_luu, ly_do, khoa_kho)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
                         (nguon, ma_ngoai, so, ten_file, checksum, kich_thuoc,
-                         duong_dan_luu, ly_do))
+                         duong_dan_luu, ly_do, khoa_kho))
 
 
 def _tep_hien_tai(ax: dict) -> Path | None:
@@ -1255,7 +1500,8 @@ def luu_phien_ban(ax: dict, ly_do: str) -> dict | None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(p, dest)
     md5 = ax.get("checksum") or file_md5(p)
-    _ghi_phien_ban(nguon, ma_ngoai, so, p.name, md5, dest.stat().st_size, str(dest), ly_do)
+    _ghi_phien_ban(nguon, ma_ngoai, so, p.name, md5, dest.stat().st_size, str(dest), ly_do,
+                   khoa_kho=ax.get("khoa_kho"))
     return {"so": so, "duong_dan_luu": str(dest)}
 
 
@@ -1347,9 +1593,9 @@ def _don_ban_cu(ax: dict) -> str | None:
 def _kiem_tep(ten_file: str, noi_dung: bytes, meta, gioi_han_mb: int) -> tuple:
     ten = ten_tep_an_toan(ten_file)
     duoi = Path(ten).suffix.lower()
-    if duoi not in ALLOWED:
-        raise LoiTichHop(f"Định dạng {duoi or '(không có đuôi)'} chưa hỗ trợ; nhận: "
-                         + ", ".join(sorted(e.lstrip('.').upper() for e in ALLOWED)), 415)
+    if duoi in DUOI_CAM:
+        raise LoiTichHop(f"Không nhận tệp chạy được ({duoi}); các loại bị chặn: "
+                         + ", ".join(sorted(e.lstrip('.').upper() for e in DUOI_CAM)), 415)
     if not noi_dung:
         raise LoiTichHop("Tệp rỗng")
     if len(noi_dung) > gioi_han_mb * 1024 * 1024:
@@ -1381,19 +1627,25 @@ def nhan_tai_lieu_nhan_vien(khoa: dict, ma_nv: str, ma_ngoai: str, ten_file: str
 
 def nhan_tai_lieu_chu(khoa: dict, chu: dict, ma_ngoai: str, ten_file: str, noi_dung: bytes,
                       thu_muc_con: str = "", meta: dict | None = None,
-                      gioi_han_mb: int = 50) -> dict:
+                      gioi_han_mb: int = 50, doi_cho: bool = False) -> dict:
     """Nhận MỘT tệp vào hồ sơ của `chu` (khách hoặc nhân viên): đặt vào thư
     mục hồ sơ, ghi ánh xạ, xếp hàng học nền. Gửi lại cùng (nguồn, mã ngoài):
       · cùng md5      → không làm gì ("khong_doi");
       · md5 khác      → phiên bản mới; bản cũ CHÉP sang thư mục phiên bản
                         trước khi ghi đè / đổi tên.
-    Hồ sơ đã có tệp y hệt (nhân viên thả tay từ trước) → chỉ gắn ánh xạ."""
+    Hồ sơ đã có tệp y hệt (nhân viên thả tay từ trước) → chỉ gắn ánh xạ.
+    doi_cho=True: đổi tên / chuyển thư mục cùng nội dung (PATCH) — bỏ qua hai
+    lối tắt trùng md5, vì trùng ở đây chính là bản thân tệp đang chuyển.
+    Loại trợ lý không đọc chỉ được lưu, không xếp hàng học ("khong_ho_tro")."""
     nguon = khoa["nguon"]
     ma_ngoai = chuan_hoa_ma_ngoai(ma_ngoai)
     ten, duoi = _kiem_tep(ten_file, noi_dung, meta, gioi_han_mb)
     md5 = hashlib.md5(noi_dung).hexdigest()
+    sha256 = hashlib.sha256(noi_dung).hexdigest()
     root = kho.library_root()          # qua kho để test vá một chỗ
     cu = _anh_xa(nguon, ma_ngoai)
+    if cu is None:
+        _da_xoa_vinh_vien(nguon, ma_ngoai)
     if cu and (cu.get("loai") or "khach") != chu["loai"]:
         raise LoiTichHop(f"external_id '{ma_ngoai}' đã dùng cho hồ sơ {LOAI_CHU[cu.get('loai') or 'khach']['ten']}", 409)
     if cu and cu.get("trang_thai") != "da_go" and (
@@ -1402,17 +1654,17 @@ def nhan_tai_lieu_chu(khoa: dict, chu: dict, ma_ngoai: str, ten_file: str, noi_d
     song = cu is not None and cu.get("trang_thai") != "da_go"
 
     # 1. Không đổi: cùng mã ngoài, cùng md5, tệp còn trên đĩa.
-    if song and cu.get("checksum") == md5 and _tep_hien_tai(cu) is not None:
+    if not doi_cho and song and cu.get("checksum") == md5 and _tep_hien_tai(cu) is not None:
         return trang_thai(nguon, ma_ngoai) | {"ok": True, "ket_qua": "khong_doi"}
 
     # 2. Hồ sơ đã có tệp y hệt → gắn ánh xạ, không chép thêm.
-    co_san = _tai_lieu_cung_md5(md5, chu)
+    co_san = None if doi_cho else _tai_lieu_cung_md5(md5, chu)
     if co_san:
         if song and cu.get("khoa_kho") != co_san["drive_file_id"]:
             luu_phien_ban(cu, "doi_ten")
             _don_ban_cu(cu)
         _luu_anh_xa(nguon, ma_ngoai, co_san["drive_file_id"], md5, chu, ten,
-                    suy_trang_thai("da_nhan", co_san), khoa.get("id"), meta)
+                    suy_trang_thai("da_nhan", co_san), khoa.get("id"), meta, sha256=sha256)
         _audit_nhan(khoa, chu["ma"], ma_ngoai, co_san["drive_file_id"], md5, "da_co_trong_kho")
         return trang_thai(nguon, ma_ngoai) | {"ok": True, "ket_qua": "da_co_trong_kho"}
 
@@ -1434,17 +1686,20 @@ def nhan_tai_lieu_chu(khoa: dict, chu: dict, ma_ngoai: str, ten_file: str, noi_d
     os.replace(tam, dest)
     if song and khoa_cu and khoa_cu != key:
         _don_ban_cu(cu)
-    _luu_anh_xa(nguon, ma_ngoai, key, md5, chu, ten, "da_nhan", khoa.get("id"), meta)
+    hoc_duoc = duoi in ALLOWED
+    tt = "da_nhan" if hoc_duoc else "khong_ho_tro"
+    _luu_anh_xa(nguon, ma_ngoai, key, md5, chu, ten, tt, khoa.get("id"), meta, sha256=sha256)
     kho.quen_dem()
     ket_qua = "phien_ban_moi" if song else "da_nhan"
     _audit_nhan(khoa, chu["ma"], ma_ngoai, key, md5, ket_qua)
-    xep_hang_hoc(nguon, ma_ngoai)
+    if hoc_duoc:
+        xep_hang_hoc(nguon, ma_ngoai)
     return {"ok": True, "ket_qua": ket_qua, "ma_ngoai": ma_ngoai, "loai": chu["loai"],
             "ma_khach": chu["ma"] if chu["loai"] == "khach" else None,
             "ma_nhan_vien": chu["ma"] if chu["loai"] == "nhan_vien" else None,
-            "trang_thai": "da_nhan", "mo_ta": MO_TA_TRANG_THAI["da_nhan"],
+            "trang_thai": tt, "mo_ta": MO_TA_TRANG_THAI[tt],
             "ten_file": dest.name, "duong_dan": kho.rel_cua(dest, root), "checksum": md5,
-            "document_id": None}
+            "sha256": sha256, "document_id": None}
 
 
 def gan_ma(khoa: dict, chu: dict, duong_dan: str, ma_ngoai: str, meta: dict | None = None) -> dict:
@@ -1468,16 +1723,32 @@ def gan_ma(khoa: dict, chu: dict, duong_dan: str, ma_ngoai: str, meta: dict | No
     khac = _ma_ngoai_theo_khoa(nguon, [key]).get(key)
     if khac:
         raise LoiTichHop(f"Tệp này đã gắn external_id '{khac}'", 409)
-    if p.suffix.lower() not in ALLOWED:
-        raise LoiTichHop(f"Định dạng {p.suffix} chưa hỗ trợ — không gắn mã được", 415)
+    if cu is None:
+        _da_xoa_vinh_vien(nguon, ma_ngoai)
+    duoi = p.suffix.lower()
+    if duoi in DUOI_CAM:
+        raise LoiTichHop(f"Không nhận tệp chạy được ({duoi}) — không gắn mã được", 415)
     md5 = file_md5(p)
-    doc = _tai_lieu_theo_khoa_kho(key)
-    tt = suy_trang_thai("da_nhan", doc if doc and doc.get("active", True) else None)
-    _luu_anh_xa(nguon, ma_ngoai, key, md5, chu, p.name, tt, khoa.get("id"), meta)
+    sha256 = _sha256_tep(p)
+    hoc_duoc = duoi in ALLOWED
+    doc = _tai_lieu_theo_khoa_kho(key) if hoc_duoc else None
+    if hoc_duoc:
+        tt = suy_trang_thai("da_nhan", doc if doc and doc.get("active", True) else None)
+    else:
+        tt = "khong_ho_tro"
+    _luu_anh_xa(nguon, ma_ngoai, key, md5, chu, p.name, tt, khoa.get("id"), meta, sha256=sha256)
     _audit_nhan(khoa, chu["ma"], ma_ngoai, key, md5, "gan_ma")
-    if not (doc and doc.get("active", True)):
+    if hoc_duoc and not (doc and doc.get("active", True)):
         xep_hang_hoc(nguon, ma_ngoai)
     return trang_thai(nguon, ma_ngoai) | {"ok": True, "ket_qua": "da_gan_ma"}
+
+
+def _sha256_tep(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for khoi in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(khoi)
+    return h.hexdigest()
 
 
 def _audit_nhan(khoa, ma, ma_ngoai, key, md5, ket_qua):
@@ -1614,6 +1885,8 @@ def mo_link(token: str, bay_gio: float | None = None) -> tuple:
     khoa = khoa_theo_id(payload.get("k"))
     if not khoa or khoa["nguon"] != payload.get("n"):
         raise LoiTichHop("Khoá tạo link đã bị thu hồi — link không còn dùng được", 401)
+    if payload.get("a") == "customer":
+        kiem_chia_se(khoa["nguon"], payload.get("x") or "", bay_gio)
     p, ten, md5 = tep_theo_dich(khoa, payload)
     return khoa, payload, p, ten, md5
 
@@ -1624,7 +1897,8 @@ def ghi_nhat_ky_xem(khoa: dict, dich: dict, che_do: str, qua_link: bool):
         with db.session(role="internal", admin=True) as conn:
             db.audit(conn, None, "tich_hop_xem", None, None,
                      {"khoa_id": khoa.get("id"), "nguon": khoa.get("nguon"), "che_do": che_do,
-                      "qua_link": qua_link, **{k: v for k, v in dich.items() if k in ("x", "o", "c", "p")}})
+                      "qua_link": qua_link,
+                      **{k: v for k, v in dich.items() if k in ("x", "o", "c", "p", "a", "u")}})
     except Exception:  # noqa: BLE001
         pass
 
@@ -1687,6 +1961,9 @@ def hoc_mot(nguon: str, ma_ngoai: str) -> str | None:
     if not rel:
         _cap_nhat_trang_thai(nguon, ma_ngoai, "loi", "Danh tính tệp không nằm trong kho")
         return "loi"
+    if Path(rel).suffix.lower() not in ALLOWED:
+        _cap_nhat_trang_thai(nguon, ma_ngoai, "khong_ho_tro", None)
+        return "khong_ho_tro"
     _cap_nhat_trang_thai(nguon, ma_ngoai, "dang_hoc")
     with _giu_khoa_quet():
         try:

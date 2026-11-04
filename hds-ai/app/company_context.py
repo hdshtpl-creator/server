@@ -1818,7 +1818,9 @@ def build(question, channel, client_id=None, dept_ids=None, is_banqt=False,
                         khi câu hỏi hướng về các nội dung đó
     """
     try:
-        if channel == "public":
+        # Kênh HDS Work: khối này đọc bằng mức internal (mọi khách, nhân sự, thời
+        # hạn vụ) nên KHÔNG được chạy — nguồn chỉ đến từ đoạn đã qua phạm vi vụ.
+        if channel in ("public", "work", "work_khach"):
             return ""
 
         if channel == "portal":

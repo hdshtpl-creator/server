@@ -15,6 +15,7 @@ Cô lập dữ liệu khách hàng luôn khóa ở CSDL (RLS), không phó mặc
 import os
 import threading
 from contextlib import contextmanager
+from contextvars import ContextVar
 
 import psycopg
 from dotenv import load_dotenv
@@ -34,6 +35,32 @@ ROLE_TO_DBLEVEL = {
 }
 # Cấp thấy mọi phòng (không bị giới hạn bộ phận)
 SEE_ALL_DEPTS = {"admin", "ban_qt"}
+
+# Hai mức của kênh HDS Work (schema.sql): chỉ thấy kệ dùng chung + đúng danh sách
+# tài liệu của lượt hỏi. Danh sách đi bằng ContextVar nên MỌI phiên mở trong lượt
+# đó đều nhận được mà không phải truyền qua mấy chục hàm; luồng phụ không có ngữ
+# cảnh thì danh sách rỗng — không thấy hồ sơ nào, hỏng theo hướng đóng.
+CAP_HDS_WORK = ("work", "work_khach")
+# Kệ dùng chung của kênh `work` — phải khớp mệnh đề trong policy (schema.sql).
+KE_CHUNG_HDS_WORK = frozenset({"law", "ban_an", "an_le", "mau_hd", "thu_mau"})
+_PHAM_VI: ContextVar = ContextVar("hds_pham_vi", default=None)
+
+
+@contextmanager
+def pham_vi(doc_ids=(), moi_vu: bool = False, **them):
+    """Đặt phạm vi tài liệu cho một lượt hỏi qua HDS Work.
+    moi_vu=True: người có cờ all_cases — mọi hồ sơ mức 'client'."""
+    token = _PHAM_VI.set({"doc_ids": frozenset(int(i) for i in doc_ids),
+                          "moi_vu": bool(moi_vu), **them})
+    try:
+        yield
+    finally:
+        _PHAM_VI.reset(token)
+
+
+def pham_vi_hien_tai() -> dict | None:
+    return _PHAM_VI.get()
+
 
 # Một câu chat trước đây mở nhiều kết nối TCP/PostgreSQL nối tiếp (xác thực,
 # settings, retrieval, history, ghi message...). Pool tách riêng tài khoản app
@@ -122,7 +149,7 @@ def session(role: str = "public", client_id: int | None = None,
                  Mặc định False — không truyền là không thấy, đúng hướng an toàn.
     admin      : True -> kết nối tài khoản chủ 'hds', BỎ QUA RLS (chỉ ingest/migration).
     """
-    if role in ("internal", "client", "public"):
+    if role in ("internal", "client", "public") or role in CAP_HDS_WORK:
         level = role
     else:
         level = db_level(role)
@@ -132,6 +159,8 @@ def session(role: str = "public", client_id: int | None = None,
         raise ValueError("Mức 'client' bắt buộc phải có client_id")
 
     dept_csv = ",".join(str(d) for d in dept_ids) if dept_ids else ""
+    pv = _PHAM_VI.get() if level in CAP_HDS_WORK else None
+    doc_csv = ",".join(str(i) for i in sorted(pv["doc_ids"])) if pv else ""
     with _connection(as_app=not admin) as conn:
         try:
             # Luôn ghi đè TOÀN BỘ context trên mỗi lần mượn connection. Không
@@ -145,6 +174,9 @@ def session(role: str = "public", client_id: int | None = None,
                             ("yes" if is_banqt else "no",))
                 cur.execute("SELECT set_config('app.can_finance', %s, false)",
                             ("yes" if can_finance else "no",))
+                cur.execute("SELECT set_config('app.doc_ids', %s, false), "
+                            "set_config('app.moi_vu', %s, false)",
+                            (doc_csv, "yes" if pv and pv["moi_vu"] else "no"))
             yield conn
             conn.commit()
         except BaseException:

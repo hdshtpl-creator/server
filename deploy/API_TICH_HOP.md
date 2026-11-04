@@ -3,6 +3,15 @@
 Tài liệu tham chiếu trong mã nguồn. Phiên bản 29/09/2026. Bản gửi đội CRM (Word,
 24 endpoint có ví dụ): `HDS_Integration_API_v1.docx`.
 
+> 04/11/2026: thêm API v2 cho HDS Work (đường dẫn vẫn `/integration/v1`, 31 đường
+> cũ không đổi): vụ việc + thành viên (`/cases`), sửa thông tin / khôi phục / xoá
+> vĩnh viễn tài liệu, hỏi AI theo nhân viên và khách (`/chat/staff`,
+> `/chat/customer`, `/chat/conversations`), webhook, giới hạn IP theo khoá, 429.
+> Gửi tệp nay nhận mọi loại trừ tệp chạy được (loại trợ lý không đọc: `unsupported`).
+> Mã: `app/tich_hop_vu_viec.py`, `app/tich_hop_hoi.py`, `app/tich_hop_su_kien.py`;
+> quyền đọc của hai kênh riêng nằm trong `sql/schema.sql` (mức `work`, `work_khach`).
+> Kiểm trên máy chủ thật bằng khách thử: `deploy/kiem-thu-api-v2.py`.
+
 > 29/09/2026: đổi toàn bộ API công khai sang tiếng Anh (chủ dự án: "cho chuyên
 > nghiệp") trước khi CRM tích hợp. Đường cũ `/tich-hop/v1/*` đã bỏ; mã quyền cũ
 > (`khach:doc`…) vẫn được hiểu và `schema.sql` tự đổi các khoá đã cấp.

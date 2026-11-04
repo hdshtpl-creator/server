@@ -266,7 +266,7 @@ class NhanTaiLieu(unittest.TestCase):
                  "1001": {"id": 8, "ten": "Chị B", "ma": "1001"}}
 
         def _luu(nguon, ma_ngoai, khoa_kho, checksum, chu, ten_file, trang_thai,
-                 khoa_id=None, meta=None, loi=None):
+                 khoa_id=None, meta=None, loi=None, sha256=None):
             self.anh_xa[(nguon, ma_ngoai)] = {
                 "nguon": nguon, "ma_ngoai": ma_ngoai, "khoa_kho": khoa_kho, "checksum": checksum,
                 "client_id": chu.get("client_id"), "employee_id": chu.get("employee_id"),
@@ -289,6 +289,7 @@ class NhanTaiLieu(unittest.TestCase):
             mock.patch.object(tich_hop, "khach_theo_ma",
                               lambda ma, kem_thu_muc=True: khach.get(ma)),
             mock.patch.object(tich_hop, "_anh_xa", lambda n, m: self.anh_xa.get((n, m))),
+            mock.patch.object(tich_hop, "_da_xoa_vinh_vien", lambda n, m: None),
             mock.patch.object(tich_hop, "_luu_anh_xa", _luu),
             mock.patch.object(tich_hop, "_cap_nhat_trang_thai",
                               lambda n, m, tt, loi=None: self.anh_xa[(n, m)].update(
@@ -300,7 +301,7 @@ class NhanTaiLieu(unittest.TestCase):
             mock.patch.object(tich_hop, "_so_phien_ban_ke_tiep",
                               lambda n, m: 1 + sum(1 for x in self.phien_ban if x[:2] == (n, m))),
             mock.patch.object(tich_hop, "_ghi_phien_ban",
-                              lambda *a: self.phien_ban.append(a)),
+                              lambda *a, **k: self.phien_ban.append(a)),
             mock.patch.object(tich_hop, "_audit_nhan", lambda *a, **k: None),
             mock.patch.object(tich_hop, "trang_thai", _tt),
             mock.patch.object(tich_hop, "xep_hang_hoc", lambda n, m: self.hang_doi.append((n, m))),
@@ -365,6 +366,56 @@ class NhanTaiLieu(unittest.TestCase):
         self.assertTrue((self.thung / r1["duong_dan"]).is_file())
         self.assertEqual(self.anh_xa[("crm", "HD-1")]["khoa_kho"], "local:" + r2["duong_dan"])
         self.assertEqual(self._ban_luu(0), (1, "cu.docx", b"v1", "doi_ten"))
+
+    def test_loai_tro_ly_khong_doc_duoc_chi_luu_khong_hoc(self):
+        # Máy chủ là nơi duy nhất lưu tệp: ZIP/PPTX/email phải có chỗ nằm.
+        for ma, ten in (("Z-1", "bang-chung.zip"), ("P-1", "trinh-bay.pptx"), ("E-1", "thu.eml"),
+                        ("V-1", "ghi-am.mp4"), ("N-1", "khong-duoi")):
+            with self.subTest(ten=ten):
+                r = tich_hop.nhan_tai_lieu(self.khoa, "1000", ma, ten, b"noi dung")
+                self.assertEqual(r["trang_thai"], "khong_ho_tro")
+                self.assertTrue((self.root / r["duong_dan"]).is_file())
+                self.assertEqual(self.anh_xa[("crm", ma)]["trang_thai"], "khong_ho_tro")
+        self.assertEqual(self.hang_doi, [])
+
+    def test_tep_chay_duoc_bi_chan(self):
+        for ten in ("virus.exe", "cai.MSI", "chay.bat", "lenh.cmd", "x.ps1", "x.vbs", "x.js", "x.dll", "x.scr"):
+            with self.subTest(ten=ten):
+                with self.assertRaises(tich_hop.LoiTichHop) as c:
+                    tich_hop.nhan_tai_lieu(self.khoa, "1000", "X-1", ten, b"MZ")
+                self.assertEqual(c.exception.status, 415)
+        self.assertEqual(self.anh_xa, {})
+
+    def test_gui_lai_loai_khong_doc_duoc_la_phien_ban_moi(self):
+        tich_hop.nhan_tai_lieu(self.khoa, "1000", "Z-1", "a.zip", b"v1")
+        r = tich_hop.nhan_tai_lieu(self.khoa, "1000", "Z-1", "a.zip", b"v2")
+        self.assertEqual((r["ket_qua"], r["trang_thai"]), ("phien_ban_moi", "khong_ho_tro"))
+        self.assertEqual(self._ban_luu(0), (1, "a.zip", b"v1", "thay_ban"))
+        self.assertEqual(self.hang_doi, [])
+
+    def test_doi_cho_chuyen_tep_du_cung_noi_dung(self):
+        # Không có doi_cho thì lối tắt "cùng md5" sẽ không làm gì cả.
+        r1 = tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-1", "cu.docx", b"v1")
+        chu = tich_hop.chu_khach("1000")
+        r2 = tich_hop.nhan_tai_lieu_chu(self.khoa, chu, "HD-1", "moi.docx", b"v1",
+                                        thu_muc_con="Hợp đồng", doi_cho=True)
+        self.assertEqual(r2["ket_qua"], "phien_ban_moi")
+        self.assertTrue((self.root / GOC / "1000. Anh A" / "Hợp đồng" / "moi.docx").is_file())
+        self.assertFalse((self.root / r1["duong_dan"]).exists())
+        self.assertEqual(self._ban_luu(0)[3], "doi_ten")
+        self.assertEqual(self.hang_doi.count(("crm", "HD-1")), 2)     # nhãn suy từ đường dẫn: học lại
+
+    def test_gan_ma_tep_cu_loai_khong_doc_duoc(self):
+        cu = self.root / GOC / "1000. Anh A" / "cu.zip"
+        cu.write_bytes(b"PK")
+        chu = tich_hop.chu_khach("1000", tao_thu_muc=False)
+        tich_hop.gan_ma(self.khoa, chu, "cu.zip", "Z-OLD")
+        self.assertEqual(self.anh_xa[("crm", "Z-OLD")]["trang_thai"], "khong_ho_tro")
+        self.assertEqual(self.hang_doi, [])
+        (self.root / GOC / "1000. Anh A" / "x.exe").write_bytes(b"MZ")
+        with self.assertRaises(tich_hop.LoiTichHop) as c:
+            tich_hop.gan_ma(self.khoa, chu, "x.exe", "X-OLD")
+        self.assertEqual(c.exception.status, 415)
 
     def test_trung_ten_voi_tep_khac_thi_them_hau_to(self):
         tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-1", "hd.docx", b"a")

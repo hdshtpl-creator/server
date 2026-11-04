@@ -644,6 +644,18 @@ CREATE OR REPLACE FUNCTION app_can_finance() RETURNS BOOLEAN AS $$
   SELECT coalesce(current_setting('app.can_finance', true) = 'yes', false);
 $$ LANGUAGE sql STABLE;
 
+-- KÊNH HDS WORK (04/11/2026, API v2): hai mức riêng `work` (nhân viên) và
+-- `work_khach` (khách trên cổng). Mức `internal` đọc được mọi hồ sơ khách, nên
+-- HDS Work không đi qua nó: hai mức này chỉ thấy kệ dùng chung + đúng danh sách
+-- tài liệu tính cho lượt hỏi đó (app.doc_ids, do db.pham_vi đặt). Mất danh sách
+-- (luồng phụ không nhận ngữ cảnh) là không thấy hồ sơ nào — hỏng theo hướng đóng.
+-- Viết (SELECT app_doc_ids()) trong policy để danh sách chỉ được tách MỘT lần
+-- mỗi truy vấn thay vì mỗi dòng.
+CREATE OR REPLACE FUNCTION app_doc_ids() RETURNS INT[] AS $$
+  SELECT coalesce(string_to_array(NULLIF(current_setting('app.doc_ids', true),''), ',')::INT[],
+                  '{}'::INT[]);
+$$ LANGUAGE sql STABLE;
+
 ALTER TABLE chunks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chunks FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS chunk_access ON chunks;
@@ -658,6 +670,14 @@ CREATE POLICY chunk_access ON chunks FOR SELECT USING (
       OR (access_level='client'
           AND client_id = NULLIF(current_setting('app.client_id', true),'')::INT)
     WHEN 'public' THEN access_level='public'
+    WHEN 'work' THEN
+      (client_id IS NULL AND access_level IN ('public','internal')
+       AND doc_type IN ('law','ban_an','an_le','mau_hd','thu_mau'))
+      OR document_id = ANY ((SELECT app_doc_ids()))
+      OR (access_level='client' AND current_setting('app.moi_vu', true)='yes')
+    WHEN 'work_khach' THEN
+      (doc_type='law' AND access_level='public')
+      OR document_id = ANY ((SELECT app_doc_ids()))
     ELSE false
   END
 );
@@ -673,6 +693,14 @@ CREATE POLICY doc_access ON documents FOR SELECT USING (
                       OR (access_level='client'
                           AND client_id = NULLIF(current_setting('app.client_id', true),'')::INT)
     WHEN 'public'   THEN access_level='public'
+    WHEN 'work' THEN
+      (client_id IS NULL AND access_level IN ('public','internal')
+       AND doc_type IN ('law','ban_an','an_le','mau_hd','thu_mau'))
+      OR id = ANY ((SELECT app_doc_ids()))
+      OR (access_level='client' AND current_setting('app.moi_vu', true)='yes')
+    WHEN 'work_khach' THEN
+      (doc_type='law' AND access_level='public')
+      OR id = ANY ((SELECT app_doc_ids()))
     ELSE false
   END
 );
@@ -1123,3 +1151,107 @@ UPDATE khoa_tich_hop k
                   FROM jsonb_array_elements_text(k.quyen) AS t(x))
  WHERE k.quyen ?| array['khach:doc','khach:ghi','nhan_vien:doc','nhan_vien:ghi',
                         'tai_lieu:doc','tai_lieu:ghi','tai_lieu:xoa'];
+
+-- ---------------------------------------------------------------------------
+-- 04/11/2026: API v2 cho HDS Work — vụ việc, thành viên, chia sẻ, hỏi AI theo
+-- nhân viên / khách, xoá vĩnh viễn, webhook. Chỉ THÊM; 31 đường v1 không đổi.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS tich_hop_vu_viec (
+  nguon       TEXT NOT NULL,
+  case_id     TEXT NOT NULL,
+  case_code   TEXT,
+  case_name   TEXT NOT NULL,
+  client_id   INT NOT NULL REFERENCES clients(id),
+  lead_lawyer TEXT,                       -- username chữ thường
+  trang_thai  TEXT NOT NULL DEFAULT 'in_progress',
+  khoa_id     INT REFERENCES khoa_tich_hop(id),
+  created_at  TIMESTAMPTZ DEFAULT now(),
+  updated_at  TIMESTAMPTZ DEFAULT now(),
+  PRIMARY KEY (nguon, case_id)
+);
+CREATE INDEX IF NOT EXISTS idx_tich_hop_vu_khach ON tich_hop_vu_viec(nguon, client_id);
+CREATE INDEX IF NOT EXISTS idx_tich_hop_vu_lead ON tich_hop_vu_viec(nguon, lead_lawyer);
+
+CREATE TABLE IF NOT EXISTS tich_hop_thanh_vien_vu (
+  nguon     TEXT NOT NULL,
+  case_id   TEXT NOT NULL,
+  username  TEXT NOT NULL,                -- chữ thường
+  vai_tro   TEXT,
+  PRIMARY KEY (nguon, case_id, username),
+  FOREIGN KEY (nguon, case_id) REFERENCES tich_hop_vu_viec(nguon, case_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_tich_hop_tv_nguoi ON tich_hop_thanh_vien_vu(nguon, username);
+
+-- Bản lưu nhớ tệp từng nằm ở khoá kho nào: đổi tên/chuyển thư mục để lại bản ghi
+-- documents và bản trong thùng đã gỡ ở khoá CŨ, xoá vĩnh viễn phải tìm được chúng.
+ALTER TABLE tich_hop_phien_ban ADD COLUMN IF NOT EXISTS khoa_kho TEXT;
+
+ALTER TABLE tich_hop_tai_lieu ADD COLUMN IF NOT EXISTS case_id TEXT;
+ALTER TABLE tich_hop_tai_lieu ADD COLUMN IF NOT EXISTS is_shared BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE tich_hop_tai_lieu ADD COLUMN IF NOT EXISTS shared_expire_at TIMESTAMPTZ;
+ALTER TABLE tich_hop_tai_lieu ADD COLUMN IF NOT EXISTS sha256 TEXT;
+-- Trạng thái đã báo qua webhook: lệch với trạng thái hiện tại là phải báo.
+ALTER TABLE tich_hop_tai_lieu ADD COLUMN IF NOT EXISTS trang_thai_da_bao TEXT;
+CREATE INDEX IF NOT EXISTS idx_tich_hop_tl_vu ON tich_hop_tai_lieu(nguon, case_id)
+  WHERE case_id IS NOT NULL;
+
+-- Nhân viên = Users của HDS Work. Cờ do HDS Work đặt: kho không cần biết tên
+-- vai trò bên đó. Một người một Username, không phân biệt hoa thường.
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS username TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS phong_ban TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS vai_tro TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS all_cases BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS hr_access BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS finance_access BOOLEAN NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_employees_username ON employees(lower(username))
+  WHERE username IS NOT NULL;
+
+-- Hội thoại của người bên HDS Work: không có tài khoản trong bảng users, chủ
+-- hội thoại là (nguồn, username hoặc tài khoản cổng).
+ALTER TABLE conversations ADD COLUMN IF NOT EXISTS nguon_ngoai TEXT;
+ALTER TABLE conversations ADD COLUMN IF NOT EXISTS nguoi_ngoai TEXT;
+ALTER TABLE conversations DROP CONSTRAINT IF EXISTS conversations_channel_check;
+ALTER TABLE conversations ADD CONSTRAINT conversations_channel_check
+  CHECK (channel IN ('public','internal','portal','work','work_khach'));
+CREATE INDEX IF NOT EXISTS idx_conversations_nguoi_ngoai
+  ON conversations(channel, nguon_ngoai, nguoi_ngoai) WHERE nguoi_ngoai IS NOT NULL;
+
+-- Giới hạn IP theo khoá: rỗng = chưa giới hạn (chờ HDS gửi IP máy chủ).
+ALTER TABLE khoa_tich_hop ADD COLUMN IF NOT EXISTS ip_cho_phep TEXT[] NOT NULL DEFAULT '{}';
+
+-- Dòng còn lại sau khi xoá vĩnh viễn: không giữ nội dung, giữ để mã không bị
+-- dùng lại và để có căn cứ khi kiểm toán.
+CREATE TABLE IF NOT EXISTS tich_hop_da_xoa (
+  nguon        TEXT NOT NULL,
+  ma_ngoai     TEXT NOT NULL,
+  requested_by TEXT NOT NULL,
+  reason       TEXT NOT NULL,
+  removed      JSONB,
+  khoa_id      INT REFERENCES khoa_tich_hop(id),
+  purged_at    TIMESTAMPTZ DEFAULT now(),
+  PRIMARY KEY (nguon, ma_ngoai)
+);
+
+CREATE TABLE IF NOT EXISTS tich_hop_webhook (
+  nguon      TEXT PRIMARY KEY,
+  url        TEXT NOT NULL,
+  secret     TEXT NOT NULL,
+  active     BOOLEAN NOT NULL DEFAULT true,
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS tich_hop_su_kien (
+  id         BIGSERIAL PRIMARY KEY,
+  event_id   TEXT NOT NULL UNIQUE,
+  nguon      TEXT NOT NULL,
+  su_kien    TEXT NOT NULL,
+  du_lieu    JSONB NOT NULL,
+  xay_ra_luc TIMESTAMPTZ DEFAULT now(),
+  so_lan     INT NOT NULL DEFAULT 0,
+  lan_sau    TIMESTAMPTZ DEFAULT now(),
+  gui_xong   TIMESTAMPTZ,
+  bo_cuoc    BOOLEAN NOT NULL DEFAULT false,
+  loi        TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_tich_hop_su_kien_cho ON tich_hop_su_kien(lan_sau)
+  WHERE gui_xong IS NULL AND NOT bo_cuoc;

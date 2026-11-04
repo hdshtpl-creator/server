@@ -1139,11 +1139,25 @@ export async function taoKhoaTichHop({ ten, nguon, quyen, user_id, ghi_chu } = {
 }
 
 // PATCH /khoa-tich-hop/{id} — sửa quyền của khoá đang dùng; chuỗi khoá giữ nguyên
-export async function suaKhoaTichHop(id, { quyen, ten } = {}) {
+export async function suaKhoaTichHop(id, { quyen, ten, ip_cho_phep } = {}) {
   const body = {};
   if (Array.isArray(quyen)) body.quyen = quyen;
   if (ten !== undefined) body.ten = ten;
+  if (Array.isArray(ip_cho_phep)) body.ip_cho_phep = ip_cho_phep;
   return request(`/khoa-tich-hop/${toIntOrNull(id)}`, { method: 'PATCH', body: JSON.stringify(body) });
+}
+
+// GET /khoa-tich-hop/webhook/{nguon} — địa chỉ nhận webhook của một nguồn
+export async function getWebhookTichHop(nguon) {
+  return request(`/khoa-tich-hop/webhook/${encodeURIComponent(nguon)}`, { method: 'GET' });
+}
+
+// PUT /khoa-tich-hop/webhook/{nguon} — `secret` chỉ có trong kết quả lần tạo / lần đổi khoá
+export async function luuWebhookTichHop(nguon, { url, active = true, doi_khoa = false } = {}) {
+  return request(`/khoa-tich-hop/webhook/${encodeURIComponent(nguon)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ url, active, doi_khoa }),
+  });
 }
 
 // DELETE /khoa-tich-hop/{id} — thu hồi, chặn ngay mọi lời gọi bằng khoá đó
@@ -3648,13 +3662,32 @@ Với câu hỏi "${question}":
         { ma: 'documents:write', ten: 'Gửi tài liệu / bộ hồ sơ vào kho', mo_ta: 'Tệp được đặt vào đúng thư mục hồ sơ và học ngay; gửi lại cùng mã là thay bản mới (bản cũ được lưu).' },
         { ma: 'documents:delete', ten: 'Gỡ tài liệu khỏi kho', mo_ta: 'Trợ lý ngừng dùng ngay; bản gốc được lưu lại, không xoá hẳn.' },
         { ma: 'chat', ten: 'Hỏi đáp với trợ lý', mo_ta: 'Dưới danh nghĩa tài khoản khách gắn với khoá — phạm vi dữ liệu đúng bằng của khách đó.' },
+        { ma: 'cases:read', ten: 'Xem vụ việc', mo_ta: 'Danh sách vụ, thành viên và tài liệu của vụ (HDS Work).' },
+        { ma: 'cases:write', ten: 'Tạo / cập nhật vụ việc', mo_ta: 'Đồng bộ vụ và thành viên từ HDS Work.' },
+        { ma: 'documents:purge', ten: 'Xoá vĩnh viễn tài liệu', mo_ta: 'Không khôi phục được. Chỉ cấp khi cần.' },
+        { ma: 'chat:staff', ten: 'Nhân viên hỏi AI qua HDS Work', mo_ta: 'Hỏi theo Username; kho tính vụ được dùng từ thành viên đã đồng bộ.' },
+        { ma: 'chat:customer', ten: 'Khách hỏi AI trên cổng HDS Work', mo_ta: 'Chỉ dùng tài liệu được chia sẻ còn hạn của đúng khách đó và văn bản pháp luật.' },
       ],
       bo_mau: [
         { ma: 'crm', ten: 'CRM — hồ sơ khách, hợp đồng, nhân viên', quyen: ['clients:read', 'clients:write', 'employees:read', 'employees:write', 'documents:read', 'documents:write', 'documents:delete'] },
         { ma: 'chatbot', ten: 'Chatbot bên thứ ba — chỉ hỏi đáp', quyen: ['chat'] },
         { ma: 'doi_soat', ten: 'Chỉ đọc — đối soát', quyen: ['clients:read', 'documents:read'] },
+        { ma: 'hds_work', ten: 'HDS Work — tài liệu, vụ việc, nhân viên', quyen: ['clients:read', 'clients:write', 'employees:read', 'employees:write', 'documents:read', 'documents:write', 'documents:delete', 'cases:read', 'cases:write'] },
+        { ma: 'hds_work_hoi', ten: 'HDS Work — hỏi đáp (khoá riêng)', quyen: ['chat:staff', 'chat:customer'] },
       ],
     };
+  }
+  const webhookNguon = endpoint.match(/^\/khoa-tich-hop\/webhook\/([^/]+)$/);
+  if (webhookNguon) {
+    mockState.webhookTichHop = mockState.webhookTichHop || {};
+    const nguon = decodeURIComponent(webhookNguon[1]);
+    if (method === 'PUT') {
+      if (!String(body.url || '').startsWith('https://')) throw new Error('Địa chỉ webhook phải là https://… hợp lệ (400)');
+      const moi = !mockState.webhookTichHop[nguon];
+      mockState.webhookTichHop[nguon] = { nguon, url: body.url, active: body.active !== false, updated_at: new Date().toISOString() };
+      return { ...mockState.webhookTichHop[nguon], ...(moi || body.doi_khoa ? { secret: 'mock-webhook-secret' } : {}) };
+    }
+    return mockState.webhookTichHop[nguon] || { nguon, url: null, active: false };
   }
   if (endpoint === '/khoa-tich-hop' && method === 'POST') {
     if (!body.ten) throw new Error('Tên khoá trống (400)');
@@ -3687,6 +3720,7 @@ Với câu hỏi "${question}":
       k.quyen = body.quyen;
     }
     if (body.ten) k.ten = body.ten;
+    if (Array.isArray(body.ip_cho_phep)) k.ip_cho_phep = body.ip_cho_phep;
     return { ok: true, id: k.id, ten: k.ten, quyen: k.quyen, user_id: k.user_id };
   }
   const thuHoiKhoa = endpoint.match(/^\/khoa-tich-hop\/(\d+)$/);
