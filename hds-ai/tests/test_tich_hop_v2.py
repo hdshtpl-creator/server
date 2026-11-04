@@ -7,6 +7,7 @@ không kiểm được ở đây — phần đó chạy bằng deploy/kiem-thu-a
 import contextlib
 import hashlib
 import hmac
+import io
 import json
 import re
 import tempfile
@@ -16,7 +17,7 @@ import unittest.mock as mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from app import company_context, db, kho, rag, tich_hop, tich_hop_hoi, tich_hop_su_kien, tich_hop_vu_viec as vu
+from app import auto_learn, company_context, db, kho, rag, tich_hop, tich_hop_hoi, tich_hop_su_kien, tich_hop_vu_viec as vu
 
 
 class QuyTacVu(unittest.TestCase):
@@ -313,6 +314,116 @@ class ChinhSachCsdl(unittest.TestCase):
 
     def test_kenh_duoc_luu_trong_conversations(self):
         self.assertIn("CHECK (channel IN ('public','internal','portal','work','work_khach'))", self.sql)
+
+
+class TepBienMatLucDangHoc(unittest.TestCase):
+    """Tệp bị đổi tên/xoá vĩnh viễn trong lúc đang học (05/11/2026 trên máy thật:
+    tài liệu đã xoá vĩnh viễn sống lại, active + đã duyệt, bot đọc được mãi)."""
+
+    NHAN = {"doc_type": "ho_so_kh", "access_level": "client", "client_id": 1,
+            "department_id": None, "matter_id": None}
+
+    def _hoc(self, xoa_khi_embed, source_kind="local"):
+        nhat_ky = []
+
+        class Cur:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            def execute(self, sql, ps=None):
+                nhat_ky.append(sql)
+
+            def fetchone(self):
+                return (42,)
+
+        class Conn:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                nhat_ky.append("COMMIT")
+                return False
+
+            def cursor(self):
+                return Cur()
+
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.txt"
+            p.write_text("Nội dung hợp đồng thuê kho dài đủ để qua bước trích xuất văn bản.", encoding="utf-8")
+
+            def nhung(ds):
+                if xoa_khi_embed:
+                    p.unlink()
+                return [[0.1, 0.2] for _ in ds]
+
+            diag = {}
+            with mock.patch.object(auto_learn, "embed", nhung), \
+                    mock.patch.object(auto_learn, "summarize", return_value=""), \
+                    mock.patch.object(auto_learn.db, "session", return_value=Conn()), \
+                    mock.patch.object(auto_learn.db, "audit"), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                ok = auto_learn.learn_one(p, self.NHAN, "local:a.txt", "md5", diagnostics=diag,
+                                          source_kind=source_kind)
+        return ok, diag, nhat_ky
+
+    def test_tep_con_thi_giu(self):
+        ok, diag, nk = self._hoc(False)
+        self.assertTrue(ok)
+        self.assertNotIn("tep_bien_mat", diag)
+        self.assertFalse([q for q in nk if q.startswith("DELETE FROM documents")])
+
+    def test_tep_mat_thi_xoa_ban_ghi_sau_commit(self):
+        ok, diag, nk = self._hoc(True)
+        self.assertFalse(ok)
+        self.assertTrue(diag["tep_bien_mat"])
+        chen = next(i for i, q in enumerate(nk) if "INSERT INTO documents" in q)
+        commit = nk.index("COMMIT", chen)
+        xoa = next(i for i, q in enumerate(nk) if q.startswith("DELETE FROM documents"))
+        # Xoá trước commit thì lệnh xoá vĩnh viễn chạy song song không thấy dòng chưa commit.
+        self.assertGreater(xoa, commit)
+
+    def test_duong_drive_khong_doi(self):
+        # Đường Drive học từ tệp tạm, tệp tạm mất không nói lên gì về tài liệu.
+        ok, _diag, nk = self._hoc(True, source_kind="drive")
+        self.assertTrue(ok)
+        self.assertFalse([q for q in nk if q.startswith("DELETE FROM documents")])
+
+    def test_hoc_file_khong_ghi_vao_danh_sach_loi(self):
+        # Sau khi xoá vĩnh viễn không được để lại cả tên tệp trong ingest_failures.
+        def hoc(path, labels, key, fp, replace_id=None, diagnostics=None, **k):
+            diagnostics["tep_bien_mat"] = True
+            return False
+
+        with tempfile.TemporaryDirectory() as d:
+            goc = Path(d)
+            (goc / "a.txt").write_text("x", encoding="utf-8")
+            with mock.patch.object(kho, "library_root", return_value=goc), \
+                    mock.patch.object(kho.auto_learn, "resolve_labels", return_value=(self.NHAN, None)), \
+                    mock.patch.object(kho, "_tai_lieu_theo_khoa", return_value={}), \
+                    mock.patch.object(kho.auto_learn, "learn_one", hoc), \
+                    mock.patch.object(kho.auto_learn, "_record_failure") as ghi_loi:
+                with self.assertRaises(kho.LoiKho):
+                    kho.hoc_file("a.txt", None)
+        ghi_loi.assert_not_called()
+
+    def test_ban_xem_truoc_sinh_muon_duoc_don(self):
+        with tempfile.TemporaryDirectory() as d:
+            p, pdf = Path(d) / "a.docx", Path(d) / "a.pdf"
+            p.write_bytes(b"x")
+
+            def ban_xem(tep):
+                pdf.write_bytes(b"%PDF")
+                tep.unlink()               # bị xoá trong lúc đang chuyển
+                return pdf, "application/pdf", "a.pdf"
+
+            with mock.patch.object(tich_hop.kho, "duong_dan_kho", return_value=p), \
+                    mock.patch.object(tich_hop.xem_truoc, "ban_xem", ban_xem), \
+                    mock.patch.object(tich_hop.xem_truoc, "don_cache"):
+                tich_hop.tao_ban_xem_truoc_nen("a.docx")
+            self.assertFalse(pdf.exists())
 
 
 class KenhHdsWork(unittest.TestCase):

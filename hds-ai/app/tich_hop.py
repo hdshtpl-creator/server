@@ -1914,8 +1914,12 @@ def tao_ban_xem_truoc_nen(rel: str):
     try:
         p = kho.duong_dan_kho(rel)
         if p.is_file() and p.suffix.lower() in xem_truoc.DOI_SANG_PDF:
-            xem_truoc.ban_xem(p)
+            pdf = xem_truoc.ban_xem(p)[0]
             xem_truoc.don_cache()
+            # Bị xoá vĩnh viễn trong lúc LibreOffice đang chuyển (vài chục giây): lúc xoá
+            # chưa có bản PDF này để dọn, không dọn ở đây là nội dung còn lại trên đĩa.
+            if not p.exists():
+                pdf.unlink(missing_ok=True)
     except Exception:  # noqa: BLE001
         pass
 

@@ -447,6 +447,10 @@ def hoc_file(rel: str, user_id, auto_approve: bool = False,
         prev_approved=bool(cu and cu.get("approved") and cu.get("label_verified")),
         source_kind="local")
     if not ok:
+        if diag.get("tep_bien_mat"):
+            # Không ghi vào danh sách lỗi: tệp đã bị đổi tên/gỡ/xoá chứ không hỏng, và
+            # sau khi xoá vĩnh viễn thì không được để lại cả tên tệp.
+            raise LoiKho("Tệp không còn trong kho — có thể vừa được đổi tên hoặc xoá")
         err = diag.get("error") or {"code": "extraction_failed",
                                     "message": "Không đọc được nội dung.",
                                     "hint": "Kiểm tra định dạng file rồi học lại."}

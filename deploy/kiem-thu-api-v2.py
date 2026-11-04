@@ -30,6 +30,9 @@ import urllib.request
 
 BASE = os.getenv("HDS_API_BASE", "https://app.diginix.io.vn/api/integration/v1")
 KHOA = os.getenv("HDS_KHOA_THU", "")
+# Cloudflare chặn User-Agent mặc định của urllib (403, "error code: 1010") trước khi
+# tới máy chủ. Không gửi là mọi đường đều 403 và mục "link không mở được" đạt giả.
+UA = "hds-kiem-thu-api-v2/1.0"
 TIEN_TO = "KT-V2"
 NV_TRONG_VU, NV_NGOAI_VU, NV_MOI_VU, NV_TAI_CHINH = "kt.v2.trong", "kt.v2.ngoai", "kt.v2.bgd", "kt.v2.ketoan"
 ket_qua = []
@@ -37,7 +40,7 @@ ket_qua = []
 
 def goi(method, duong, than=None, tep=None, truong=None, khoa=True, cho=300):
     url = BASE + duong
-    h = {"X-API-Key": KHOA} if khoa else {}
+    h = {"User-Agent": UA, **({"X-API-Key": KHOA} if khoa else {})}
     data = None
     if tep is not None:
         ranh = "----kt" + secrets.token_hex(8)
@@ -58,6 +61,8 @@ def goi(method, duong, than=None, tep=None, truong=None, khoa=True, cho=300):
             noi_dung, ma = r.read(), r.status
     except urllib.error.HTTPError as e:
         noi_dung, ma = e.read(), e.code
+    if noi_dung.startswith(b"error code:"):
+        sys.exit(f"Cloudflare chặn yêu cầu, chưa tới máy chủ ({duong}): {noi_dung[:40]!r}")
     try:
         return ma, json.loads(noi_dung or b"{}")
     except ValueError:
@@ -197,11 +202,14 @@ def main():
     ma, l = goi("POST", f"/documents/{ma_a}/view-link", {"audience": "customer", "username": "kt.v2.kh"})
     dat("xin link cho khách", ma == 200 and "url" in l, l)
     can_ok(goi("PATCH", f"/documents/{ma_a}", {"is_shared": False}), "bỏ chia sẻ")
+    than_mo = b""
     try:
-        ma_mo = urllib.request.urlopen(urllib.request.Request(l["url"], method="GET"), timeout=60).status
+        ma_mo = urllib.request.urlopen(urllib.request.Request(l["url"], headers={"User-Agent": UA}, method="GET"),
+                                       timeout=60).status
     except urllib.error.HTTPError as e:
-        ma_mo = e.code
-    dat("bỏ chia sẻ → link khách đã phát không mở được", ma_mo == 403, ma_mo)
+        ma_mo, than_mo = e.code, e.read()
+    dat("bỏ chia sẻ → link khách đã phát không mở được",
+        ma_mo == 403 and not than_mo.startswith(b"error code:"), (ma_mo, than_mo[:60]))
     ma, r = goi("POST", f"/documents/{ma_a}/view-link", {"audience": "customer"})
     dat("bỏ chia sẻ → không xin được link khách mới", ma == 403, r)
     ma, d = goi("POST", "/chat/customer", {"customer_id": cust, "portal_user": "kt.v2.kh", "question": cau_a}, cho=600)
@@ -251,8 +259,13 @@ def main():
         dat("sau khi xoá: 410", ma == 410, r)
         ma, r = gui(ma_a, "lai.txt", b"x")
         dat("sau khi xoá: mã không dùng lại được", r.get("results", [{}])[0].get("status_code") == 410, r)
-        ma, d = hoi(NV_MOI_VU, cau_a)
-        dat("sau khi xoá: trợ lý không còn thấy", ma == 200 and not thay(d, dau_a), d)
+        # Luồng học nền có thể đang giữ nội dung đọc từ trước khi xoá: 05/11/2026 tài liệu
+        # B (vừa gửi lại + đổi tên) sống lại sau khi xoá. Chờ nó xong rồi hỏi bằng người
+        # có all_cases, người duy nhất đọc được cả tài liệu không còn ánh xạ vụ.
+        time.sleep(30)
+        for cau, dau in ((cau_a, dau_a), (cau_b, dau_b)):
+            ma, d = hoi(NV_MOI_VU, cau)
+            dat(f"sau khi xoá: trợ lý không còn thấy {dau}", ma == 200 and not thay(d, dau), d)
         for u in (NV_TRONG_VU, NV_NGOAI_VU, NV_MOI_VU, NV_TAI_CHINH):
             goi("POST", "/employees", {"full_name": "KT V2", "username": u, "status": "inactive"})
         for v in (vu_a, vu_b):

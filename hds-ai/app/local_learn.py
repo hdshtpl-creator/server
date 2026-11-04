@@ -507,6 +507,8 @@ def run(dry_run=False, thu_lai_loi=False):
                 note_learn_result(path, loc, extraction_info, was_live)
                 auto_learn._clear_failure(key)
                 return True
+            if extraction_info.get("tep_bien_mat"):
+                return False          # đổi tên/gỡ/xoá trong lúc học, không phải tệp hỏng
             error = extraction_info.get("error") or {
                 "code": "extraction_failed", "message": "Không đọc được nội dung.",
                 "hint": "Kiểm tra định dạng file rồi học lại.",

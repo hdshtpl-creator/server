@@ -675,6 +675,21 @@ def learn_one(path, labels, drive_id, drive_md5, replace_id=None, diagnostics=No
                                  "status": extraction.status,
                                  "warnings": extraction.warnings,
                                  "metadata": extraction.metadata}})
+    # CHỐT TỆP BIẾN MẤT (05/11/2026). Từ lúc đọc tệp tới lúc ghi mất vài giây tới vài
+    # phút (embedding, OCR). Tệp bị đổi tên, gỡ hoặc XOÁ VĨNH VIỄN trong khoảng đó thì
+    # lệnh INSERT trên đã hồi sinh tài liệu ở đường dẫn không còn tồn tại, mà bộ quét
+    # không dọn bản ghi mất tệp nên bot trả lời bằng nó mãi. Phải kiểm SAU commit: tệp
+    # còn lúc này thì lệnh xoá (xoá tệp trước, CSDL sau) sẽ thấy dòng vừa ghi; kiểm
+    # trước commit là hở, dòng chưa commit thì lệnh xoá không thấy để xoá.
+    if source_kind == "local" and not path.exists():
+        with db.session(role="internal", admin=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM documents WHERE id=%s", (doc_id,))   # chunks tự xoá theo
+            db.audit(conn, None, "auto_learn_bo_tep_bien_mat", "documents", doc_id,
+                     {"file": path.name})
+        diagnostics["tep_bien_mat"] = True
+        print(f"     [BỎ] {path.name}: tệp không còn trong kho sau khi đọc — không giữ bản ghi.")
+        return False
     state = "đã học" if should_approve else "vào hàng chờ duyệt"
     print(f"     [OK] document_id={doc_id}, {len(pieces)} đoạn — {state}.")
     return True

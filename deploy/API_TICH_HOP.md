@@ -36,6 +36,7 @@ Tài liệu tham chiếu trong mã nguồn. Phiên bản 29/09/2026. Bản gửi
 |---|---|
 | Base URL | `https://app.diginix.io.vn/api/integration/v1`; cùng máy chủ: `http://127.0.0.1:8000/integration/v1` |
 | Khoá | `X-API-Key: hdsi_…` **hoặc** `Authorization: Bearer hdsi_…` |
+| User-Agent | Cloudflare chặn `Python-urllib/*` (403, thân `error code: 1010`, chưa tới máy chủ). `requests`, `axios`, Node, Go, Java, Postman đều qua (đo 05/11/2026) |
 | Ai cấp | Admin: **Quản trị → Khoá API & tích hợp → Cấp khoá mới**, bộ quyền *CRM* |
 | Khoá hiện | **đúng một lần** lúc cấp; máy chủ chỉ giữ bản băm |
 | Mất khoá | thu hồi rồi cấp khoá mới **cùng tên nguồn** (`crm`) — dữ liệu đã gửi vẫn nhận ra |
