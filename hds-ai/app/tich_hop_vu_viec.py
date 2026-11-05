@@ -303,13 +303,7 @@ def _chu_cua(ax: dict, tao_thu_muc: bool = True) -> dict:
 
 
 def _thu_muc_con_cua(ax: dict, chu: dict) -> str:
-    rel = kho.rel_tu_khoa(ax.get("khoa_kho")) or ""
-    goc = kho.rel_cua(chu["thu_muc"]) if chu.get("thu_muc") else ""
-    try:
-        con = Path(rel).parent.relative_to(goc).as_posix() if goc else ""
-    except ValueError:
-        return ""
-    return "" if con == "." else con
+    return tich_hop._thu_muc_con_cua_khoa(ax.get("khoa_kho"), chu.get("thu_muc"))
 
 
 TRUONG_SUA = ("case_id", "is_shared", "shared_expire_at", "folder", "file_name", "metadata")

@@ -1674,6 +1674,11 @@ def nhan_tai_lieu_chu(khoa: dict, chu: dict, ma_ngoai: str, ten_file: str, noi_d
 
     # 3. Ghi tệp vào thư mục hồ sơ.
     thu_muc = chu["thu_muc"]
+    # Gửi bản mới mà không kèm folder là thay nội dung, không phải chuyển chỗ: nhãn
+    # (kể cả Công nợ) suy từ thư mục, quên folder mà về gốc là tài liệu Công nợ mất
+    # nhãn và thành viên vụ không có finance_access đọc được. Chuyển chỗ đi đường PATCH.
+    if song and not doi_cho and not (thu_muc_con or "").strip():
+        thu_muc_con = _thu_muc_con_cua_khoa(cu.get("khoa_kho"), thu_muc)
     dest_dir = thu_muc.joinpath(*thu_muc_con_hop_le(thu_muc_con))
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / ten
@@ -1703,7 +1708,22 @@ def nhan_tai_lieu_chu(khoa: dict, chu: dict, ma_ngoai: str, ten_file: str, noi_d
             "ma_nhan_vien": chu["ma"] if chu["loai"] == "nhan_vien" else None,
             "trang_thai": tt, "mo_ta": MO_TA_TRANG_THAI[tt],
             "ten_file": dest.name, "duong_dan": kho.rel_cua(dest, root), "checksum": md5,
-            "sha256": sha256, "document_id": None}
+            "sha256": sha256, "document_id": None,
+            # Gửi lại không đụng vụ và chia sẻ (_luu_anh_xa): trả đúng giá trị đang có.
+            "case_id": cu.get("case_id") if cu else None,
+            "is_shared": bool(cu.get("is_shared")) if cu else False,
+            "shared_expire_at": _iso(cu.get("shared_expire_at")) if cu else None}
+
+
+def _thu_muc_con_cua_khoa(khoa_kho: str | None, thu_muc: Path | None) -> str:
+    """'9. HỒ SƠ KHÁCH HÀNG/1729. X/Hợp đồng/a.pdf' → 'Hợp đồng': tầng con trong hồ sơ."""
+    rel = kho.rel_tu_khoa(khoa_kho) or ""
+    goc = kho.rel_cua(thu_muc) if thu_muc else ""
+    try:
+        con = Path(rel).parent.relative_to(goc).as_posix() if goc else ""
+    except ValueError:
+        return ""
+    return "" if con == "." else con
 
 
 def gan_ma(khoa: dict, chu: dict, duong_dan: str, ma_ngoai: str, meta: dict | None = None) -> dict:

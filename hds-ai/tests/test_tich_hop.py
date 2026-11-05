@@ -367,6 +367,34 @@ class NhanTaiLieu(unittest.TestCase):
         self.assertEqual(self.anh_xa[("crm", "HD-1")]["khoa_kho"], "local:" + r2["duong_dan"])
         self.assertEqual(self._ban_luu(0), (1, "cu.docx", b"v1", "doi_ten"))
 
+    def test_gui_ban_moi_khong_kem_folder_giu_nguyen_thu_muc(self):
+        # Nhãn Công nợ suy từ thư mục: về gốc là mất nhãn, người không có finance_access đọc được.
+        r1 = tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-1", "hd.docx", b"v1", thu_muc_con="Công nợ/2026")
+        r2 = tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-1", "hd.docx", b"v2")
+        self.assertEqual(r2["duong_dan"], r1["duong_dan"])
+        self.assertEqual((self.root / r2["duong_dan"]).read_bytes(), b"v2")
+        self.assertEqual(self._ban_luu(0)[3], "thay_ban")
+
+    def test_gui_ban_moi_co_folder_khac_van_chuyen_cho(self):
+        r1 = tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-1", "hd.docx", b"v1", thu_muc_con="Công nợ")
+        r2 = tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-1", "hd.docx", b"v2", thu_muc_con="Hợp đồng")
+        self.assertEqual(r2["duong_dan"], f"{GOC}/1000. Anh A/Hợp đồng/hd.docx")
+        self.assertFalse((self.root / r1["duong_dan"]).exists())
+
+    def test_patch_chuyen_ve_goc_van_duoc(self):
+        # doi_cho=True là chủ ý chuyển: folder rỗng nghĩa là về gốc, không phải giữ nguyên.
+        tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-1", "hd.docx", b"v1", thu_muc_con="Công nợ")
+        chu = tich_hop.chu_khach("1000")
+        r = tich_hop.nhan_tai_lieu_chu(self.khoa, chu, "HD-1", "hd.docx", b"v1", thu_muc_con="", doi_cho=True)
+        self.assertEqual(r["duong_dan"], f"{GOC}/1000. Anh A/hd.docx")
+
+    def test_ket_qua_gui_ban_moi_tra_dung_vu_va_chia_se(self):
+        # Gửi lại không đụng vụ và chia sẻ: kết quả phải báo giá trị đang có, không phải rỗng.
+        tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-1", "hd.docx", b"v1")
+        self.anh_xa[("crm", "HD-1")].update({"case_id": "LC-1", "is_shared": True, "shared_expire_at": None})
+        r = tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-1", "hd.docx", b"v2")
+        self.assertEqual((r["case_id"], r["is_shared"]), ("LC-1", True))
+
     def test_loai_tro_ly_khong_doc_duoc_chi_luu_khong_hoc(self):
         # Máy chủ là nơi duy nhất lưu tệp: ZIP/PPTX/email phải có chỗ nằm.
         for ma, ten in (("Z-1", "bang-chung.zip"), ("P-1", "trinh-bay.pptx"), ("E-1", "thu.eml"),

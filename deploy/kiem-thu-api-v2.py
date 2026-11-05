@@ -240,7 +240,11 @@ def main():
     dat("nhân viên không active → 403", ma == 403, d)
 
     # Phiên bản, khôi phục, đổi tên.
-    can_ok(gui(ma_b, f"kt-b-{lan}.txt", f"Bản 2 của tài liệu mua xe {dau_b}.".encode()), "gửi bản 2")
+    r = can_ok(gui(ma_b, f"kt-b-{lan}.txt", f"Bản 2 của tài liệu mua xe {dau_b}.".encode()), "gửi bản 2")
+    dat("gửi lại không kèm vụ: kết quả báo đúng vụ đang thuộc", r["results"][0].get("case_id") == vu_b, r)
+    r = can_ok(gui(ma_kn, f"kt-cong-no-{lan}.txt", f"Bản 2 công nợ thử nghiệm {dau_kn}.".encode()), "gửi lại công nợ")
+    # Về thư mục gốc là mất nhãn Công nợ: thành viên không có finance_access đọc được.
+    dat("gửi lại không kèm folder: vẫn ở thư mục Công nợ", (r["results"][0].get("path") or "").startswith("Công nợ/"), r)
     ma, v = goi("GET", f"/documents/{ma_b}/versions")
     dat("gửi lại là phiên bản mới", ma == 200 and len(v.get("items", [])) == 2, v)
     r = can_ok(goi("POST", f"/documents/{ma_b}/versions/1/restore"), "khôi phục")
