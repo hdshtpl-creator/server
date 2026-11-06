@@ -1,3 +1,4 @@
+import { xacNhan } from '../common/XacNhan';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import * as api from '../../api';
@@ -42,6 +43,11 @@ import {
 /** Ba công cụ tranh tụng / dịch (03/10/2026) — mỗi nút là một lượt /chat/stream
  *  với `mode` riêng, giống hệt nút "Phân tích pháp lý" nhưng đổi chế độ. Ô nhập
  *  trống thì gửi câu mặc định; phải có hồ sơ đính kèm hoặc chữ trong ô nhập. */
+/* Hàng công cụ dưới ô soạn: mỗi lúc chỉ một nút chính, các nút còn lại cùng một kiểu. */
+const NUT_CONG_CU = 'inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-50 transition-colors';
+const NUT_CHINH = `${NUT_CONG_CU} border border-hds-navy bg-hds-navy text-hds-gold hover:bg-hds-navy-light`;
+const NUT_PHU = `${NUT_CONG_CU} border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-hds-navy dark:text-blue-300 hover:border-hds-gold hover:bg-slate-200 dark:hover:bg-slate-800`;
+
 const CONG_CU_PHAP_LY: Array<{
   mode: Extract<ChatStreamMode, 'du_bao_tranh_tung' | 'chuan_bi_phien_toa' | 'dich_ban_dia_hoa'>;
   label: string;
@@ -139,7 +145,7 @@ const RaSoatModal: React.FC<{
         <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3 sticky top-0 bg-white dark:bg-slate-900 rounded-t-2xl">
           <div>
             <h3 className="font-bold text-sm flex items-center gap-2"><ShieldAlert className="w-4 h-4 text-hds-gold" /> Rà soát rủi ro theo danh mục điều khoản</h3>
-            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Đối chiếu hợp đồng với danh mục điều khoản bắt buộc theo loại + ngưỡng bất thường theo luật (lãi suất, phạt, thử việc…). Mỗi mục: Đạt / Cảnh báo / Thiếu, giải thích, đề xuất sửa, căn cứ và đoạn luật trong kho.
             </p>
           </div>
@@ -148,14 +154,14 @@ const RaSoatModal: React.FC<{
         <div className="p-5 space-y-4">
           <div className="flex flex-wrap gap-2 items-end">
             <label className="space-y-1 flex-1 min-w-[220px]">
-              <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Hợp đồng đính kèm</span>
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Hợp đồng đính kèm</span>
               <select value={fileId ?? ''} onChange={(e) => setFileId(e.target.value ? Number(e.target.value) : null)} className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 dark:bg-slate-800 text-xs">
                 {usable.length === 0 && <option value="">(chưa có file đính kèm đọc xong)</option>}
                 {usable.map((a) => <option key={a.id ?? a.filename} value={a.id ?? ''}>{a.filename}</option>)}
               </select>
             </label>
             <label className="space-y-1 min-w-[200px]">
-              <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Loại hợp đồng</span>
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Loại hợp đồng</span>
               <select value={loai} onChange={(e) => setLoai(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 dark:bg-slate-800 text-xs">
                 <option value="">Tự nhận diện</option>
                 {loaiList.map((l) => <option key={l.ma} value={l.ma}>{l.ten}</option>)}
@@ -177,11 +183,11 @@ const RaSoatModal: React.FC<{
                 <span>Loại: <strong>{ketQua.ten_loai}</strong> {ketQua.do_tin_cay ? `(${Math.round(ketQua.do_tin_cay * 100)}%)` : ''}</span>
                 <span>· {ketQua.so_dieu_khoan} điều khoản</span>
                 <span className={`font-bold ${rr?.cls}`}>· {rr?.label}</span>
-                <span className="text-slate-500">· {ketQua.tong_ket.dat} đạt, {ketQua.tong_ket.canh_bao} cảnh báo, {ketQua.tong_ket.thieu} thiếu</span>
+                <span className="text-slate-500 dark:text-slate-400">· {ketQua.tong_ket.dat} đạt, {ketQua.tong_ket.canh_bao} cảnh báo, {ketQua.tong_ket.thieu} thiếu</span>
               </div>
               <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
                 <table className="w-full text-xs">
-                  <thead className="bg-slate-50 dark:bg-slate-800 text-[10px] uppercase text-slate-500">
+                  <thead className="bg-slate-50 dark:bg-slate-800 text-xs uppercase text-slate-500 dark:text-slate-400">
                     <tr>
                       <th className="text-left px-3 py-2 w-8">#</th>
                       <th className="text-left px-3 py-2">Mục</th>
@@ -194,19 +200,19 @@ const RaSoatModal: React.FC<{
                       const b = (m.chi_co_mat ? RA_SOAT_BADGE.co_mat : RA_SOAT_BADGE[m.trang_thai]) || RA_SOAT_BADGE.dat;
                       return (
                         <tr key={m.ma + i} className="border-t border-slate-100 dark:border-slate-800 align-top">
-                          <td className="px-3 py-2 text-slate-400">{i + 1}</td>
+                          <td className="px-3 py-2 text-slate-500 dark:text-slate-400">{i + 1}</td>
                           <td className="px-3 py-2">
                             <span className="font-bold text-slate-800 dark:text-slate-100">{m.ten}</span>
-                            {m.dieu_khoan && <span className="block text-[10px] text-slate-500">{m.dieu_khoan}</span>}
-                            {m.trich && <span className="block mt-1 text-[10px] italic text-slate-500 border-l-2 border-slate-300 pl-2">{m.trich}</span>}
+                            {m.dieu_khoan && <span className="block text-xs text-slate-500 dark:text-slate-400">{m.dieu_khoan}</span>}
+                            {m.trich && <span className="block mt-1 text-xs italic text-slate-500 dark:text-slate-400 border-l-2 border-slate-300 pl-2">{m.trich}</span>}
                           </td>
-                          <td className="px-3 py-2"><span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${b.cls}`}>{b.label}</span></td>
+                          <td className="px-3 py-2"><span className={`text-xs font-bold px-2 py-0.5 rounded-full ${b.cls}`}>{b.label}</span></td>
                           <td className="px-3 py-2 text-slate-700 dark:text-slate-300 space-y-1">
                             {m.giai_thich && <p>{m.giai_thich}</p>}
                             {m.de_xuat && m.trang_thai !== 'dat' && <p><span className="font-semibold">Đề xuất:</span> {m.de_xuat}</p>}
-                            {m.can_cu && <p className="text-[10px] text-slate-500">Căn cứ: {m.can_cu}</p>}
+                            {m.can_cu && <p className="text-xs text-slate-500 dark:text-slate-400">Căn cứ: {m.can_cu}</p>}
                             {m.can_cu_kho?.map((c, j) => (
-                              <p key={j} className="text-[10px] text-slate-500 border-l-2 border-hds-gold pl-2">
+                              <p key={j} className="text-xs text-slate-500 dark:text-slate-400 border-l-2 border-hds-gold pl-2">
                                 <span className="font-semibold">{c.title}{c.so_hieu ? ` (${c.so_hieu})` : ''}:</span> {c.trich}
                               </p>
                             ))}
@@ -217,7 +223,7 @@ const RaSoatModal: React.FC<{
                   </tbody>
                 </table>
               </div>
-              <p className="text-[10px] text-slate-500">AI hỗ trợ rà soát theo danh mục; luật sư HDS rà soát và chịu trách nhiệm cuối cùng.</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">AI hỗ trợ rà soát theo danh mục; luật sư HDS rà soát và chịu trách nhiệm cuối cùng.</p>
             </>
           )}
         </div>
@@ -513,7 +519,7 @@ export const LegalCheckWorkspace: React.FC = () => {
     // Đang stream mà xoá đúng phiên đang chạy là lượt trả lời rơi vào một
     // hội thoại đã chết — chờ xong rồi xoá.
     if (busy || uploading) return;
-    if (!window.confirm('Xoá phiên này và toàn bộ nội dung của nó?')) return;
+    if (!(await xacNhan('Xoá phiên này và toàn bộ nội dung của nó?', { nutXacNhan: 'Xoá phiên', nguyHiem: true }))) return;
     try {
       await api.deleteConversation(id);
       setSessions((prev) => prev.filter((c) => c.id !== id));
@@ -830,7 +836,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
           <h2 className="text-sm font-bold text-hds-navy dark:text-blue-200">
             Kiểm tra pháp lý &amp; tạo file mẫu
           </h2>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+          <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
             Tải hồ sơ khách gửi lên để AI đối chiếu luật, án lệ, bản án đã học — rồi tạo file từ mẫu chuẩn của HDS.
           </p>
         </div>
@@ -841,7 +847,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
             type="button"
             onClick={newSession}
             disabled={busy}
-            className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-hds-navy hover:bg-hds-navy-light text-white transition-colors disabled:opacity-50"
+            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-hds-navy hover:bg-hds-navy-light text-white transition-colors disabled:opacity-50"
             title="Bắt đầu phiên kiểm tra mới (phiên đang mở vẫn còn trong Phiên trước)"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -854,7 +860,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
               setSessionsOpen(next);
               if (next) void refreshSessions();
             }}
-            className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 border border-blue-200 dark:border-slate-700 transition-colors"
+            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 border border-blue-200 dark:border-slate-700 transition-colors"
             title="Mở lại một phiên kiểm tra trước đây"
           >
             <History className="w-3.5 h-3.5" />
@@ -865,13 +871,13 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
             <div className="absolute right-0 top-full mt-1.5 w-80 max-w-[85vw] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg z-20 overflow-hidden">
               <div className="max-h-72 overflow-y-auto p-1.5">
                 {sessionLoading && (
-                  <p className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 px-2.5 py-2">
+                  <p className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 px-2.5 py-2">
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     Đang nạp lại phiên…
                   </p>
                 )}
                 {sessions.length === 0 && !sessionLoading && (
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 px-2.5 py-3 text-center">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 px-2.5 py-3 text-center">
                     Chưa có phiên nào. Phiên hiện ra ở đây sau khi bạn gửi câu hỏi
                     hoặc đính kèm hồ sơ đầu tiên.
                   </p>
@@ -890,7 +896,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
                         }`}
                       >
                         <span className="font-semibold block truncate">{c.title}</span>
-                        <span className="block text-[10px] opacity-70">
+                        <span className="block text-xs opacity-70">
                           {/* Máy chủ trả timestamptz đầy đủ (micro giây + múi
                               giờ) — cắt còn 'YYYY-MM-DD HH:MM' cho đọc được. */}
                           {c.message_count} tin nhắn · {(c.updated_at || '').slice(0, 16)}
@@ -900,7 +906,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
                         type="button"
                         onClick={() => void deleteSession(c.id)}
                         disabled={busy || uploading}
-                        className="shrink-0 self-center p-1.5 rounded-lg text-slate-400 hover:text-hds-red hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="shrink-0 self-center p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-hds-red hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                         aria-label={`Xoá phiên ${c.title}`}
                         title="Xoá phiên này (không khôi phục được)"
                       >
@@ -918,7 +924,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
       {/* Danh sách tin nhắn */}
       <div className="flex-1 overflow-y-auto py-4 no-scrollbar">
         {messages.length === 0 && (
-          <div className="h-full flex flex-col items-center justify-center text-center gap-3 text-slate-500 dark:text-slate-400">
+          <div className="h-full flex flex-col items-center justify-center text-center gap-3 text-slate-600 dark:text-slate-400">
             <Scale className="w-10 h-10 text-hds-gold" />
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
               Bắt đầu bằng cách tải hồ sơ lên hoặc đặt câu hỏi
@@ -931,7 +937,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
               <li>5. Chọn "Bộ mẫu" (nhóm .docx tải lên ở Quản trị → Bộ mẫu hồ sơ) rồi "Điền bộ này" — AI điền thông tin khách vào từng file của bộ.</li>
               <li>6. Vụ tranh chấp / hợp đồng nước ngoài: "Dự báo tranh tụng", "Chuẩn bị phiên toà" hoặc "Dịch &amp; bản địa hoá" — đính kèm hồ sơ hoặc mô tả vụ việc trước.</li>
             </ul>
-            <p className="text-[11px] italic">
+            <p className="text-xs italic">
               File đính kèm chỉ dùng trong hội thoại này, tự xoá sau 6 giờ, không vào kho tri thức.
             </p>
           </div>
@@ -948,7 +954,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
           {attachments.map((a, idx) => (
             <span
               key={`${a.filename}-${idx}`}
-              className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900 text-blue-900 dark:text-blue-200 text-[11px] font-medium px-2 py-1 rounded-lg max-w-full"
+              className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900 text-blue-900 dark:text-blue-200 text-xs font-medium px-2 py-1 rounded-lg max-w-full"
             >
               <FileText className="w-3 h-3 shrink-0" />
               <span className="truncate">{a.filename}</span>
@@ -982,12 +988,12 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
             .map((a, idx) => (
               <div key={`w-${a.filename}-${idx}`} className="flex items-start gap-2">
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-px" />
-                <p className="text-[11px] leading-relaxed text-amber-900 dark:text-amber-200">
+                <p className="text-xs leading-relaxed text-amber-900 dark:text-amber-200">
                   <b className="break-all">{a.filename}</b>: {a.warnings.join(' · ')}
                 </p>
               </div>
             ))}
-          <p className="text-[10px] text-amber-800/80 dark:text-amber-300/70 pl-5.5">
+          <p className="text-xs text-amber-800/80 dark:text-amber-300/70 pl-5.5">
             Nội dung đọc ra có thể thiếu hoặc sai ký tự — đối chiếu bản gốc trước khi dùng kết
             luận của AI.
           </p>
@@ -1001,7 +1007,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading || busy}
-            className="p-2 rounded-lg text-slate-500 hover:text-hds-navy hover:bg-hds-soft dark:hover:bg-slate-800 disabled:opacity-50 transition-colors shrink-0"
+            className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-hds-navy hover:bg-hds-soft dark:hover:bg-slate-800 disabled:opacity-50 transition-colors shrink-0"
             title="Đính kèm hồ sơ (.docx, .pdf, ảnh scan…) — dùng xong bỏ, không vào kho"
           >
             {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Paperclip className="w-5 h-5" />}
@@ -1026,7 +1032,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
             }}
             rows={2}
             placeholder="Mô tả yêu cầu: kiểm tra điểm nào, hoặc thông tin chủ thể cần điền vào mẫu…"
-            className="flex-1 resize-none bg-transparent text-sm leading-relaxed focus:outline-none placeholder:text-slate-400 dark:text-slate-100 max-h-40"
+            className="flex-1 resize-none bg-transparent text-sm leading-relaxed focus:outline-none dark:text-slate-100 max-h-40"
             disabled={busy}
           />
           {/* Đang chạy thì đây là nút DỪNG. Quan trọng nhất ở tab này: lượt
@@ -1056,11 +1062,11 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
 
         {/* Menu chọn file mẫu — ngay dưới khung chat theo yêu cầu */}
         <div className="mt-2 relative">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
             <button
               type="button"
               onClick={() => setTemplateOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-hds-gold transition-colors"
+              className={NUT_PHU}
               aria-expanded={templateOpen}
             >
               <FilePlus2 className="w-3.5 h-3.5 text-hds-gold" />
@@ -1075,7 +1081,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
               type="button"
               onClick={handleFillTemplate}
               disabled={busy || uploading || !selectedTemplate || !selectedTemplate.fillable}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-hds-gold text-hds-navy text-xs font-bold hover:bg-hds-gold-light disabled:opacity-50 transition-colors"
+              className={selectedTemplate ? NUT_CHINH : NUT_PHU}
               title={
                 selectedTemplate && !selectedTemplate.fillable
                   ? 'Mẫu này không phải .docx nên chưa điền tự động được'
@@ -1089,7 +1095,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
               type="button"
               onClick={handleMakeFiles}
               disabled={busy || uploading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-hds-navy text-hds-gold text-xs font-bold hover:bg-hds-navy-light disabled:opacity-50 transition-colors"
+              className={selectedTemplate ? NUT_PHU : NUT_CHINH}
               title="AI đọc hồ sơ đính kèm, tự lên danh sách văn bản (nghiệm thu, đề nghị thanh toán các đợt…) rồi tạo từng file — khuôn lấy từ mẫu đã chọn hoặc file .docx đã tải lên"
             >
               <Files className="w-3.5 h-3.5" />
@@ -1099,7 +1105,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
               type="button"
               onClick={handleCheckTemplate}
               disabled={busy || uploading || !selectedTemplate}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-hds-navy dark:border-blue-400 text-hds-navy dark:text-blue-300 text-xs font-bold hover:bg-hds-soft dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
+              className={NUT_PHU}
               title="AI so file nhân viên đính kèm với mẫu đã chọn: mục nào thiếu, mục nào khác mẫu, lỗi thể thức"
             >
               <ListChecks className="w-3.5 h-3.5" />
@@ -1115,7 +1121,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
                 setRaSoatOpen(true);
               }}
               disabled={busy || uploading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500 text-amber-800 dark:text-amber-300 text-xs font-bold hover:bg-amber-50 dark:hover:bg-amber-950/40 disabled:opacity-50 transition-colors"
+              className={NUT_PHU}
               title="Đối chiếu hợp đồng đính kèm với danh mục điều khoản bắt buộc theo loại + ngưỡng bất thường theo luật; xuất báo cáo Word"
             >
               <ShieldAlert className="w-3.5 h-3.5" />
@@ -1129,7 +1135,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
                   type="button"
                   onClick={() => handleCongCu(cc)}
                   disabled={busy || uploading}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-hds-navy dark:text-blue-300 text-xs font-bold hover:border-hds-gold hover:bg-hds-soft dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
+                  className={NUT_PHU}
                   title={cc.title}
                 >
                   <Icon className="w-3.5 h-3.5 text-hds-gold" />
@@ -1141,7 +1147,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
               <button
                 type="button"
                 onClick={() => setSelectedTemplate(null)}
-                className="text-[11px] text-slate-500 hover:text-red-600"
+                className="text-xs text-slate-500 dark:text-slate-400 hover:text-red-600"
               >
                 Bỏ chọn
               </button>
@@ -1155,7 +1161,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
               disabled={busy || uploading}
               direction="up"
             />
-            <span className="text-[10px] text-slate-400 dark:text-slate-500 ml-auto hidden sm:inline">
+            <span className="text-xs text-slate-600 dark:text-slate-400 ml-auto hidden xl:inline">
               Mẹo: đặt {'{{ten_ben_a}}'} trong file mẫu để điền chính xác tuyệt đối.
             </span>
           </div>
@@ -1177,11 +1183,11 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
                 />
               </div>
               {!templatesLoaded ? (
-                <div className="flex items-center gap-2 p-3 text-xs text-slate-500">
+                <div className="flex items-center gap-2 p-3 text-xs text-slate-500 dark:text-slate-400">
                   <Loader2 className="w-4 h-4 animate-spin" /> Đang nạp kệ mẫu…
                 </div>
               ) : filteredTemplates.length === 0 ? (
-                <p className="p-3 text-xs text-slate-500">
+                <p className="p-3 text-xs text-slate-500 dark:text-slate-400">
                   Kho chưa có file mẫu nào khớp. Đưa file .docx vào thư mục{' '}
                   <b>HỢP ĐỒNG MẪU</b> hoặc <b>THƯ MẪU - BIỂU MẪU</b> trong kho tài liệu (ổ mạng),
                   chờ quét (≤15 phút) rồi duyệt ở <b>Quản trị → Duyệt nhãn tài liệu</b>.
@@ -1203,7 +1209,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
                         }`}
                       >
                         <span className="font-semibold block truncate">{t.title}</span>
-                        <span className="flex items-center gap-2 text-[10px] opacity-70">
+                        <span className="flex items-center gap-2 text-xs opacity-70">
                           <span>{t.doc_type === 'mau_hd' ? 'Hợp đồng mẫu' : 'Thư mẫu - biểu mẫu'}</span>
                           {t.folder && <span>· {t.folder}</span>}
                           {!t.fillable && <span className="text-amber-500">· không phải .docx — chỉ tải về</span>}
@@ -1216,7 +1222,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
                         <button
                           type="button"
                           onClick={() => void handleTemplateDownload(t)}
-                          className="shrink-0 self-center px-2 py-1.5 rounded-lg text-[10px] font-bold text-hds-navy dark:text-blue-300 bg-hds-soft dark:bg-slate-800 hover:bg-blue-100 dark:hover:bg-slate-700 border border-blue-200 dark:border-slate-700 inline-flex items-center gap-1 transition-colors"
+                          className="shrink-0 self-center px-2 py-1.5 rounded-lg text-xs font-bold text-hds-navy dark:text-blue-300 bg-hds-soft dark:bg-slate-800 hover:bg-blue-100 dark:hover:bg-slate-700 border border-blue-200 dark:border-slate-700 inline-flex items-center gap-1 transition-colors"
                           title={`Tải bản gốc «${t.title}» về máy`}
                         >
                           <Download className="w-3 h-3" />

@@ -211,22 +211,22 @@ export const LearnedDocsTab: React.FC = () => {
                           {(doc.so_hieu || (doc.trang_thai_hieu_luc && doc.trang_thai_hieu_luc !== 'chua_ro')) && (
                             <span className="flex flex-wrap items-center gap-1">
                               {doc.so_hieu && (
-                                <span className="text-[10px] bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 px-1.5 py-0.5 rounded font-semibold font-mono">
+                                <span className="text-xs bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 px-1.5 py-0.5 rounded font-semibold font-mono">
                                   {doc.so_hieu}
                                 </span>
                               )}
                               {doc.trang_thai_hieu_luc && doc.trang_thai_hieu_luc !== 'chua_ro' && (
-                                <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${HIEU_LUC_BADGE_CLASS[doc.trang_thai_hieu_luc] || ''}`}>
+                                <span className={`text-xs font-bold uppercase px-1.5 py-0.5 rounded ${HIEU_LUC_BADGE_CLASS[doc.trang_thai_hieu_luc] || ''}`}>
                                   {HIEU_LUC_LABELS[doc.trang_thai_hieu_luc] || doc.trang_thai_hieu_luc}
                                 </span>
                               )}
                             </span>
                           )}
-                          <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono block">
+                          <span className="text-xs text-slate-500 dark:text-slate-400 font-mono block">
                             ID: {doc.id}
                           </span>
                           {doc.client_name && (
-                            <span className="text-[10px] bg-purple-50 dark:bg-purple-950 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded font-semibold inline-flex items-center gap-1">
+                            <span className="text-xs bg-purple-50 dark:bg-purple-950 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded font-semibold inline-flex items-center gap-1">
                               <Building2 className="w-3 h-3" />
                               {doc.client_name}
                             </span>
@@ -242,7 +242,7 @@ export const LearnedDocsTab: React.FC = () => {
 
                       <td className="p-4">
                         <span
-                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${
+                          className={`text-xs font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${
                             source?.badge ||
                             'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300'
                           }`}
@@ -257,7 +257,7 @@ export const LearnedDocsTab: React.FC = () => {
 
                       <td className="p-4">
                         <span
-                          className={`text-[10px] font-semibold px-2.5 py-1 rounded-full border whitespace-nowrap ${
+                          className={`text-xs font-semibold px-2.5 py-1 rounded-full border whitespace-nowrap ${
                             access?.badge ||
                             'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300'
                           }`}
@@ -279,7 +279,7 @@ export const LearnedDocsTab: React.FC = () => {
                       <td className="p-4 text-right whitespace-nowrap">
                         <button
                           onClick={() => setDetailId(doc.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 mr-1.5 bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 font-bold rounded-lg border border-blue-200 dark:border-slate-700 text-[11px] transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 mr-1.5 bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 font-bold rounded-lg border border-blue-200 dark:border-slate-700 text-xs transition-colors"
                           title="Metadata đầy đủ + văn bản liên quan"
                         >
                           <Info className="w-3 h-3" />
@@ -287,7 +287,7 @@ export const LearnedDocsTab: React.FC = () => {
                         </button>
                         <button
                           onClick={() => handlePreview(doc.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 mr-1.5 bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 font-bold rounded-lg border border-blue-200 dark:border-slate-700 text-[11px] transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 mr-1.5 bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 font-bold rounded-lg border border-blue-200 dark:border-slate-700 text-xs transition-colors"
                           title="Mở bản gốc ngay trong trình duyệt"
                         >
                           <Eye className="w-3 h-3" />
@@ -296,7 +296,7 @@ export const LearnedDocsTab: React.FC = () => {
                         <button
                           onClick={() => handleDownload(doc.id, doc.title)}
                           disabled={downloadingId === doc.id}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 font-bold rounded-lg border border-blue-200 dark:border-slate-700 text-[11px] disabled:opacity-50 transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 font-bold rounded-lg border border-blue-200 dark:border-slate-700 text-xs disabled:opacity-50 transition-colors"
                           title="Tải bản gốc về máy"
                         >
                           {downloadingId === doc.id ? (

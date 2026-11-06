@@ -51,12 +51,12 @@ export const SuDungCard: React.FC = () => {
           <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <HardDrive className="w-4 h-4 text-hds-gold" /> Ai đang dùng đến đâu
           </h3>
-          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             Số hội thoại, bản nháp, file đã tạo và dung lượng đang giữ của từng người.
             Chỉ số đếm — nội dung vẫn là riêng của mỗi người.
           </p>
         </div>
-        <span className="text-[11px] font-bold text-hds-navy dark:text-blue-300 shrink-0">
+        <span className="text-xs font-bold text-hds-navy dark:text-blue-300 shrink-0">
           {mo ? 'Thu gọn' : 'Xem'}
         </span>
       </button>
@@ -64,7 +64,7 @@ export const SuDungCard: React.FC = () => {
       {mo && (
         <div className="px-5 pb-5 space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               {data
                 ? `Tổng dung lượng file tạm: ${dungLuong(data.tong_dung_luong)} · file tự xoá sau ${data.giu_ngay} ngày.`
                 : 'Đang đọc…'}
@@ -72,19 +72,19 @@ export const SuDungCard: React.FC = () => {
             <button
               type="button"
               onClick={() => void nap()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] font-semibold"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold"
             >
               <RefreshCw className={`w-3 h-3 ${dangNap ? 'animate-spin' : ''}`} /> Tải lại
             </button>
           </div>
 
           {!data ? (
-            <p className="text-xs text-slate-500 flex items-center gap-1.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
               <Loader2 className="w-4 h-4 animate-spin" /> Đang tính…
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-[11px]">
+              <table className="w-full text-xs">
                 <thead>
                   <tr className="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
                     <th className="py-2 pr-3 font-semibold">Người dùng</th>
@@ -110,7 +110,7 @@ export const SuDungCard: React.FC = () => {
                         <span className="font-semibold text-slate-800 dark:text-slate-100">
                           {u.full_name}
                         </span>
-                        <span className="block text-[10px] text-slate-400">{u.email}</span>
+                        <span className="block text-xs text-slate-500 dark:text-slate-400">{u.email}</span>
                       </td>
                       <td className="py-2 px-2 text-right">{u.hoi_thoai}</td>
                       <td className="py-2 px-2 text-right">{u.tin_nhan}</td>
@@ -129,7 +129,7 @@ export const SuDungCard: React.FC = () => {
                 </tbody>
               </table>
               {data.khong_ro_chu.so_file > 0 && (
-                <p className="mt-2 text-[10px] text-slate-500 dark:text-slate-400 flex items-start gap-1">
+                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 flex items-start gap-1">
                   <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" />
                   {data.khong_ro_chu.so_file} file tạm ({dungLuong(data.khong_ro_chu.bytes)}) sinh
                   trước khi hệ thống ghi chủ sở hữu nên chưa gắn được cho ai — số này tự về 0 sau

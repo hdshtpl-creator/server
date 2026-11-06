@@ -1,3 +1,4 @@
+import { xacNhan } from '../common/XacNhan';
 import React, { useEffect, useState } from 'react';
 import * as api from '../../api';
 import { useApp } from '../../context/AppContext';
@@ -96,10 +97,11 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
   const tai = async (token: string, ten: string, soTrong: number) => {
     if (
       soTrong > 0 &&
-      !window.confirm(
+      !(await xacNhan(
         `«${ten}» còn ${soTrong} chỗ trống chưa có dữ liệu — file tải về sẽ hiện nguyên ` +
-          'các ô {{…}} ở những chỗ đó.\n\nVẫn tải về?'
-      )
+          'các ô {{…}} ở những chỗ đó.\n\nVẫn tải về?',
+        { nutXacNhan: 'Vẫn tải về' }
+      ))
     ) {
       return;
     }
@@ -128,9 +130,10 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
   const xoa = async () => {
     if (!ho) return;
     if (
-      !window.confirm(
-        `Xoá «${ho.ten}» khỏi danh sách đã lưu?\n\nFile đã tải về máy bạn vẫn còn.`
-      )
+      !(await xacNhan(
+        `Xoá «${ho.ten}» khỏi danh sách đã lưu?\n\nFile đã tải về máy bạn vẫn còn.`,
+        { nutXacNhan: 'Xoá', nguyHiem: true }
+      ))
     ) {
       return;
     }
@@ -168,7 +171,7 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={() => setSuaTen(ho.ten)}
-                    className="shrink-0 p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="shrink-0 p-1 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                     title="Đổi tên"
                     aria-label="Đổi tên hồ sơ đã lưu"
                   >
@@ -200,7 +203,7 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
               </div>
             )}
             {ho && (
-              <p className="text-[11px] text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 {ho.kieu === 'ban_cu' ? 'Dựng theo bộ hồ sơ khách cũ' : ho.bo_ten || 'Bộ mẫu hồ sơ'}
                 {' · '}lưu lúc {ngay(ho.luc)}
                 {' · '}
@@ -220,12 +223,12 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
 
         <div className="p-5 overflow-y-auto space-y-3">
           {dangNap && (
-            <p className="py-10 flex items-center justify-center gap-2 text-xs text-slate-500">
+            <p className="py-10 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <Loader2 className="w-4 h-4 animate-spin" /> Đang mở…
             </p>
           )}
           {loi && (
-            <p className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 text-[11px] text-red-800 dark:text-red-200">
+            <p className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 text-xs text-red-800 dark:text-red-200">
               {loi}
             </p>
           )}
@@ -233,14 +236,14 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
           {ho && (
             <>
               {hetHan && (
-                <p className="p-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/30 text-[11px] text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                <p className="p-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0" />
                   File kết quả đã quá hạn 7 ngày và bị dọn khỏi máy chủ. Bảng dữ liệu bên dưới
                   vẫn còn — điền lại bộ là ra đúng bộ file cũ.
                 </p>
               )}
 
-              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300">
+              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300">
                 {ho.so_file_con}/{ho.so_file} file còn tải được
                 {ho.so_o > 0 && (
                   <>
@@ -259,7 +262,7 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={() => void tai(ho.zip_token as string, `${ho.ten}.zip`, 0)}
-                  className="w-full px-3 py-2 rounded-xl border border-hds-navy text-hds-navy dark:text-blue-300 dark:border-blue-700 text-[11px] font-bold flex items-center justify-center gap-1.5 hover:bg-hds-soft dark:hover:bg-slate-800"
+                  className="w-full px-3 py-2 rounded-xl border border-hds-navy text-hds-navy dark:text-blue-300 dark:border-blue-700 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-hds-soft dark:hover:bg-slate-800"
                 >
                   <Package className="w-3.5 h-3.5" /> Tải cả bộ (.zip)
                 </button>
@@ -273,21 +276,21 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
                   >
                     <FileText className="w-4 h-4 text-slate-400 shrink-0" />
                     <span className="flex-1 min-w-0">
-                      <span className="block text-[11px] font-semibold truncate">{f.ten_file}</span>
+                      <span className="block text-xs font-semibold truncate">{f.ten_file}</span>
                       {f.so_trong > 0 && (
-                        <span className="block text-[10px] text-amber-700 dark:text-amber-300">
+                        <span className="block text-xs text-amber-700 dark:text-amber-300">
                           còn {f.so_trong} chỗ trống
                         </span>
                       )}
                     </span>
                     {f.con === false ? (
-                      <span className="text-[10px] text-slate-400">đã quá hạn</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">đã quá hạn</span>
                     ) : (
                       <>
                         <button
                           type="button"
                           onClick={() => void xemNhanh(f.token, f.ten_file)}
-                          className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[10px] font-bold flex items-center gap-1 hover:bg-slate-50 dark:hover:bg-slate-800"
+                          className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold flex items-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-800"
                         >
                           {xemBusy === f.token ? (
                             <Loader2 className="w-3 h-3 animate-spin" />
@@ -305,14 +308,14 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
                                 showToast(e?.message || 'Không mở được bản PDF.', 'error')
                               )
                           }
-                          className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[10px] font-bold hover:bg-slate-50 dark:hover:bg-slate-800"
+                          className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800"
                         >
                           PDF
                         </button>
                         <button
                           type="button"
                           onClick={() => void tai(f.token, f.ten_ket_qua || f.ten_file, f.so_trong)}
-                          className="px-2 py-1 rounded-lg bg-hds-navy text-hds-gold text-[10px] font-bold flex items-center gap-1"
+                          className="px-2 py-1 rounded-lg bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-1"
                         >
                           <Download className="w-3 h-3" /> Tải
                         </button>
@@ -331,7 +334,7 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
                     {(ho.da_dien || []).map((o) => (
                       <p
                         key={o.khoa}
-                        className="text-[10px] text-slate-600 dark:text-slate-300 truncate"
+                        className="text-xs text-slate-600 dark:text-slate-300 truncate"
                         title={`${o.literal} = ${o.gia_tri}`}
                       >
                         <b>{o.literal || o.khoa}</b>: {o.gia_tri}
@@ -346,7 +349,7 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
                   <summary className="text-xs font-bold text-amber-900 dark:text-amber-200 cursor-pointer">
                     {(ho.con_thieu || []).length} ô chưa có dữ liệu lúc lưu
                   </summary>
-                  <p className="mt-1 text-[10px] text-amber-800 dark:text-amber-300">
+                  <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">
                     {(ho.con_thieu || []).map((o) => o.goi_y || o.literal || o.khoa).join(' · ')}
                   </p>
                 </details>
@@ -360,7 +363,7 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
             type="button"
             onClick={() => void xoa()}
             disabled={busy || !ho}
-            className="px-3 py-2 rounded-xl text-[11px] font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-1.5 disabled:opacity-40"
+            className="px-3 py-2 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-1.5 disabled:opacity-40"
           >
             <Trash2 className="w-3.5 h-3.5" /> Xoá khỏi danh sách
           </button>
@@ -369,7 +372,7 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => onDienLai(ho.bo_id as number)}
-                className="px-3 py-2 rounded-xl bg-hds-navy text-hds-gold text-[11px] font-bold flex items-center gap-1.5"
+                className="px-3 py-2 rounded-xl bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-1.5"
               >
                 <Sparkles className="w-3.5 h-3.5" /> Điền lại bộ này
               </button>
@@ -377,7 +380,7 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               Đóng
             </button>
@@ -418,7 +421,7 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
                 </p>
               ))}
               {xem.cat_bot && (
-                <p className="pt-2 text-[11px] italic text-slate-500">
+                <p className="pt-2 text-xs italic text-slate-500 dark:text-slate-400">
                   … (bản xem nhanh chỉ hiển thị phần đầu — tải file về để xem trọn vẹn)
                 </p>
               )}

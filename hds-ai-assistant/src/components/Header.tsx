@@ -83,13 +83,15 @@ export const Header: React.FC = () => {
 
   const role = ROLE_META[currentUser?.role as keyof typeof ROLE_META];
   const showAdminTab = canAccessAdmin(currentUser);
+  // Đổi địa chỉ máy chủ là việc của quản trị; nhân viên không cần thấy nút này.
+  const canConfig = currentUser?.role === 'admin' || isMockMode;
   // Hai tab, hai chức năng riêng — khớp cổng hiển thị ở App.tsx
   // (màn 'legal' cần 'kiem_tra', màn 'drafts' cần 'soan_thao').
   const showLegalTab = coTinhNang(currentUser, 'kiem_tra');
   const showDraftsTab = coTinhNang(currentUser, 'soan_thao');
 
   const tabClass = (active: boolean) =>
-    `flex items-center gap-2 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+    `flex items-center gap-2 px-2 sm:px-4 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
       active
         ? 'bg-hds-gold text-hds-navy font-semibold shadow-sm'
         : 'text-blue-100 hover:text-white hover:bg-white/10'
@@ -117,13 +119,13 @@ export const Header: React.FC = () => {
               <span className="text-hds-navy text-lg font-black tracking-tight leading-none">
                 HDS
               </span>
-              <span className="text-[10px] uppercase tracking-widest bg-hds-navy text-white px-1.5 py-0.5 rounded font-bold leading-none">
+              <span className="hidden sm:inline text-[10px] uppercase tracking-widest bg-hds-navy text-white px-1.5 py-0.5 rounded font-bold leading-none">
                 AI
               </span>
             </div>
-            <div className="hidden md:block border-l border-white/20 pl-3">
+            <div className="hidden xl:block border-l border-white/20 pl-3">
               <h1 className="text-sm font-semibold tracking-wide">CÔNG TY LUẬT HDS</h1>
-              <p className="text-[10px] text-blue-200">
+              <p className="text-xs text-blue-200">
                 Nhanh nhờ công nghệ — Vững nhờ luật sư
               </p>
             </div>
@@ -138,7 +140,7 @@ export const Header: React.FC = () => {
               aria-current={activeView === 'chat' ? 'page' : undefined}
             >
               <MessageSquare className="w-4 h-4" />
-              <span className="hidden sm:inline">Hội thoại AI</span>
+              <span className="hidden lg:inline">Hội thoại AI</span>
             </button>
 
             {showLegalTab && (
@@ -149,7 +151,7 @@ export const Header: React.FC = () => {
                 aria-current={activeView === 'legal' ? 'page' : undefined}
               >
                 <Scale className="w-4 h-4" />
-                <span className="hidden sm:inline">Kiểm tra pháp lý &amp; mẫu</span>
+                <span className="hidden lg:inline">Kiểm tra pháp lý &amp; mẫu</span>
               </button>
             )}
 
@@ -161,7 +163,7 @@ export const Header: React.FC = () => {
                 aria-current={activeView === 'drafts' ? 'page' : undefined}
               >
                 <FilePenLine className="w-4 h-4" />
-                <span className="hidden sm:inline">Soạn tài liệu</span>
+                <span className="hidden lg:inline">Soạn tài liệu</span>
               </button>
             )}
 
@@ -173,7 +175,7 @@ export const Header: React.FC = () => {
                 aria-current={activeView === 'admin' ? 'page' : undefined}
               >
                 <ShieldCheck className="w-4 h-4" />
-                <span className="hidden sm:inline">Quản trị</span>
+                <span className="hidden lg:inline">Quản trị</span>
               </button>
             )}
           </nav>
@@ -181,6 +183,7 @@ export const Header: React.FC = () => {
           {/* Công cụ bên phải */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Trạng thái kết nối backend */}
+            {canConfig && (
             <button
               id="api-config-btn"
               onClick={() => setShowConfigModal(true)}
@@ -189,14 +192,15 @@ export const Header: React.FC = () => {
                   ? 'bg-hds-gold/20 text-amber-100 border-hds-gold/50 hover:bg-hds-gold/30'
                   : 'bg-emerald-500/20 text-emerald-100 border-emerald-400/40 hover:bg-emerald-500/30'
               }`}
-              title="Cấu hình kết nối backend FastAPI"
+              title="Cấu hình kết nối máy chủ"
             >
               <Server className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">
-                {isMockMode ? 'Dữ liệu giả lập' : 'Backend FastAPI'}
+              <span className="hidden 2xl:inline">
+                {isMockMode ? 'Dữ liệu giả lập' : 'Kết nối'}
               </span>
               <Settings className="w-3 h-3 opacity-70" />
             </button>
+            )}
 
             {/* Sáng / tối */}
             <button
@@ -222,18 +226,18 @@ export const Header: React.FC = () => {
                 aria-expanded={showUserMenu}
               >
                 <UserCircle2 className="w-5 h-5 text-hds-gold shrink-0" />
-                <span className="hidden md:flex flex-col items-start leading-tight max-w-[11rem]">
+                <span className="hidden xl:flex flex-col items-start leading-tight max-w-[11rem]">
                   <span className="text-xs font-semibold truncate w-full text-left">
                     {currentUser?.full_name || 'Người dùng'}
                   </span>
-                  <span className="text-[10px] text-blue-200 truncate w-full text-left">
+                  <span className="text-xs text-blue-200 truncate w-full text-left">
                     {/* Tài khoản khách: hiện TÊN HỒ SƠ KHÁCH thay cho tên vai
                         — người dùng (và người ngồi cạnh) thấy ngay đang mở
                         cổng của khách nào. */}
                     {currentUser?.client_name || role?.label || currentUser?.role}
                   </span>
                 </span>
-                <ChevronDown className="w-3.5 h-3.5 text-blue-200" />
+                <ChevronDown className="hidden sm:block w-3.5 h-3.5 text-blue-200" />
               </button>
 
               {showUserMenu && (
@@ -250,14 +254,14 @@ export const Header: React.FC = () => {
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                        className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
                           role?.badge || 'bg-slate-100 text-slate-700 border-slate-300'
                         }`}
                       >
                         {role?.label || currentUser?.role}
                       </span>
                       {currentUser?.can_review && (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800">
+                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full border bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800">
                           Có quyền duyệt
                         </span>
                       )}
@@ -270,23 +274,25 @@ export const Header: React.FC = () => {
                       setShowUserMenu(false);
                       setShowPasswordModal(true);
                     }}
-                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                   >
                     <KeyRound className="w-4 h-4 text-hds-blue" />
                     <span>Đổi mật khẩu</span>
                   </button>
 
+                  {canConfig && (
                   <button
                     role="menuitem"
                     onClick={() => {
                       setShowUserMenu(false);
                       setShowConfigModal(true);
                     }}
-                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors sm:hidden"
+                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors sm:hidden"
                   >
                     <Server className="w-4 h-4 text-hds-blue" />
-                    <span>Cấu hình backend</span>
+                    <span>Cấu hình kết nối</span>
                   </button>
+                  )}
 
                   <button
                     role="menuitem"
@@ -311,7 +317,7 @@ export const Header: React.FC = () => {
       {/* Cấu hình kết nối backend */}
       {showConfigModal && (
         <div
-          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in"
+          className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in"
           onClick={() => setShowConfigModal(false)}
           role="presentation"
         >
@@ -361,7 +367,7 @@ export const Header: React.FC = () => {
                   placeholder="http://localhost:8000"
                   className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-lg focus:ring-2 focus:ring-hds-blue focus:outline-none font-mono text-xs"
                 />
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   Mặc định{' '}
                   <code className="bg-slate-100 dark:bg-slate-800 px-1 rounded">
                     http://localhost:8000
@@ -380,12 +386,12 @@ export const Header: React.FC = () => {
                   <div className="font-semibold text-xs flex items-center gap-1.5">
                     <span>Chế độ dữ liệu giả lập</span>
                     {isMockMode && (
-                      <span className="text-[10px] bg-hds-gold/20 text-amber-800 dark:text-amber-300 border border-hds-gold/40 px-1.5 py-0.5 rounded font-bold">
+                      <span className="text-xs bg-hds-gold/20 text-amber-800 dark:text-amber-300 border border-hds-gold/40 px-1.5 py-0.5 rounded font-bold">
                         Đang bật
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     Thử toàn bộ tính năng bằng dữ liệu mẫu khi backend chưa chạy.
                   </p>
                 </div>
@@ -411,11 +417,11 @@ export const Header: React.FC = () => {
                     {role?.label || currentUser?.role || '—'} (mã{' '}
                     <span className="font-mono font-bold">{currentUser?.id ?? '—'}</span>).
                   </p>
-                  <p className="text-[11px] opacity-80">
+                  <p className="text-xs opacity-80">
                     Backend xác thực bằng JWT, quyền hạn lấy từ token nên không thể đổi vai bằng
                     cách sửa header.
                   </p>
-                  <p className="text-[11px] opacity-80">
+                  <p className="text-xs opacity-80">
                     Bản giao diện đang chạy:{' '}
                     <span className="font-mono font-bold">{BUILD_ID}</span> — khác với bản vừa
                     deploy thì bấm Ctrl+Shift+R để tải lại bỏ cache.
@@ -427,7 +433,7 @@ export const Header: React.FC = () => {
             <div className="mt-6 flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
               <button
                 onClick={() => setShowConfigModal(false)}
-                className="px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                className="px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 Đóng
               </button>

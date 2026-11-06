@@ -448,7 +448,7 @@ export const Client360Tab: React.FC = () => {
             </button>
           </div>
 
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 text-right">
+          <p className="text-xs text-slate-500 dark:text-slate-400 text-right">
             {clientQuery.trim()
               ? `${matchedClients.length}/${clients.length} khách khớp từ khoá`
               : `${clients.length} khách hàng`}
@@ -492,7 +492,7 @@ export const Client360Tab: React.FC = () => {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="bg-hds-gold text-hds-navy font-black px-2 py-0.5 rounded text-[10px] uppercase tracking-wider">
+                  <span className="bg-hds-gold text-hds-navy font-black px-2 py-0.5 rounded text-xs uppercase tracking-wider">
                     {data360.client.code}
                   </span>
                   <span className="text-xs text-blue-200 font-mono">ID: {data360.client.id}</span>
@@ -531,7 +531,7 @@ export const Client360Tab: React.FC = () => {
                           type="button"
                           onClick={() => void handleSaveDept()}
                           disabled={!deptChanged || savingDept}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-hds-gold text-hds-navy font-bold text-[11px] hover:brightness-105 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-hds-gold text-hds-navy font-bold text-xs hover:brightness-105 transition disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {savingDept ? (
                             <Loader2 className="w-3 h-3 animate-spin" />
@@ -545,22 +545,22 @@ export const Client360Tab: React.FC = () => {
                       <span>{currentDeptName || 'Chưa gán (mọi phòng nội bộ xem được)'}</span>
                     )}
                   </div>
-                  <p className="text-[11px] text-blue-200/90 leading-snug max-w-xl">
+                  <p className="text-xs text-blue-200/90 leading-snug max-w-xl">
                     Khách đã gán phòng: chỉ trưởng bộ phận / chuyên viên của phòng đó (và Ban QT)
                     mở được hồ sơ. Chưa gán: mọi trưởng bộ phận và chuyên viên nội bộ mở được.
                   </p>
                 </div>
               </div>
 
-              <div className="flex gap-3 text-xs bg-white/10 p-3 rounded-xl border border-white/15 shrink-0">
+              <div className="flex gap-3 text-xs bg-hds-navy/40 p-3 rounded-xl border border-white/15 shrink-0">
                 <div className="text-center px-3">
                   <div className="text-2xl font-black">{data360.matters.length}</div>
-                  <div className="text-[10px] text-blue-200 uppercase tracking-wide">Vụ việc</div>
+                  <div className="text-xs text-white uppercase tracking-wide">Vụ việc</div>
                 </div>
                 <div className="w-px bg-white/20" />
                 <div className="text-center px-3">
                   <div className="text-2xl font-black">{data360.documents.length}</div>
-                  <div className="text-[10px] text-blue-200 uppercase tracking-wide">Tài liệu</div>
+                  <div className="text-xs text-white uppercase tracking-wide">Tài liệu</div>
                 </div>
               </div>
             </div>
@@ -587,7 +587,7 @@ export const Client360Tab: React.FC = () => {
                     className={`text-xs whitespace-pre-line leading-relaxed min-h-[60px] ${
                       block.text
                         ? 'text-slate-700 dark:text-slate-300'
-                        : 'text-slate-400 dark:text-slate-500 italic'
+                        : 'text-slate-500 dark:text-slate-400 italic'
                     }`}
                   >
                     {block.text || block.empty}
@@ -637,7 +637,7 @@ export const Client360Tab: React.FC = () => {
                           <td className="p-3 font-semibold text-slate-900 dark:text-slate-100">
                             <div className="break-words">{m.title}</div>
                             {m.code && (
-                              <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
+                              <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
                                 {m.code}
                               </span>
                             )}
@@ -647,7 +647,7 @@ export const Client360Tab: React.FC = () => {
                           </td>
                           <td className="p-3">
                             <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap ${
+                              className={`text-xs font-bold px-2 py-0.5 rounded-full border whitespace-nowrap ${
                                 status?.badge ||
                                 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300'
                               }`}
@@ -669,7 +669,7 @@ export const Client360Tab: React.FC = () => {
                                 {m.deadline}
                               </span>
                             ) : (
-                              <span className="text-slate-400">—</span>
+                              <span className="text-slate-500 dark:text-slate-400">—</span>
                             )}
                           </td>
                           <td className="p-3 text-slate-500 dark:text-slate-400 font-mono whitespace-nowrap">
@@ -742,7 +742,7 @@ export const Client360Tab: React.FC = () => {
                               <>
                                 <button
                                   onClick={() => handlePreview(doc.id)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 mr-1.5 bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 font-bold rounded-lg border border-blue-200 dark:border-slate-700 text-[11px] transition-colors"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 mr-1.5 bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 font-bold rounded-lg border border-blue-200 dark:border-slate-700 text-xs transition-colors"
                                   title="Mở bản gốc ngay trong trình duyệt"
                                 >
                                   <Eye className="w-3 h-3" />
@@ -751,7 +751,7 @@ export const Client360Tab: React.FC = () => {
                                 <button
                                   onClick={() => handleDownload(doc.id, doc.title)}
                                   disabled={downloadingId === doc.id}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 font-bold rounded-lg border border-blue-200 dark:border-slate-700 text-[11px] disabled:opacity-50 transition-colors"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 font-bold rounded-lg border border-blue-200 dark:border-slate-700 text-xs disabled:opacity-50 transition-colors"
                                   title="Tải bản gốc về máy"
                                 >
                                   {downloadingId === doc.id ? (
@@ -764,7 +764,7 @@ export const Client360Tab: React.FC = () => {
                               </>
                             ) : (
                               <span
-                                className="inline-flex items-center gap-1 text-slate-400 dark:text-slate-500 text-[11px] font-semibold"
+                                className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 text-xs font-semibold"
                                 title={lyDo}
                               >
                                 <Lock className="w-3 h-3" />
@@ -796,7 +796,7 @@ export const Client360Tab: React.FC = () => {
                     className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
                   >
                     Bổ sung lịch sử{' '}
-                    <span className="font-normal text-slate-400">(nối thêm vào nội dung cũ)</span>
+                    <span className="font-normal text-slate-500 dark:text-slate-400">(nối thêm vào nội dung cũ)</span>
                   </label>
                   <input
                     id="history-note"
@@ -814,7 +814,7 @@ export const Client360Tab: React.FC = () => {
                     className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
                   >
                     Bổ sung vấn đề{' '}
-                    <span className="font-normal text-slate-400">(nối thêm vào nội dung cũ)</span>
+                    <span className="font-normal text-slate-500 dark:text-slate-400">(nối thêm vào nội dung cũ)</span>
                   </label>
                   <input
                     id="issues-note"
@@ -834,7 +834,7 @@ export const Client360Tab: React.FC = () => {
                     className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
                   >
                     Cảnh báo rủi ro{' '}
-                    <span className="font-normal text-slate-400">(ghi đè toàn bộ)</span>
+                    <span className="font-normal text-slate-500 dark:text-slate-400">(ghi đè toàn bộ)</span>
                   </label>
                   <textarea
                     id="warnings-field"
@@ -852,7 +852,7 @@ export const Client360Tab: React.FC = () => {
                     className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
                   >
                     Gợi ý chiến lược{' '}
-                    <span className="font-normal text-slate-400">(ghi đè toàn bộ)</span>
+                    <span className="font-normal text-slate-500 dark:text-slate-400">(ghi đè toàn bộ)</span>
                   </label>
                   <textarea
                     id="suggestions-field"

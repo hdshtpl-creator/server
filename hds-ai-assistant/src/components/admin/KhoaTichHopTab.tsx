@@ -1,3 +1,4 @@
+import { xacNhan } from '../common/XacNhan';
 import React, { useEffect, useMemo, useState } from 'react';
 import * as api from '../../api';
 import { useApp } from '../../context/AppContext';
@@ -115,8 +116,8 @@ const WebhookCard: React.FC = () => {
         </button>
         {daLuu?.url && !daLuu.secret && (
           <button
-            onClick={() => {
-              if (window.confirm('Đổi khoá ký? HDS Work phải cập nhật khoá mới, nếu không sẽ từ chối mọi webhook.')) luu(true);
+            onClick={async () => {
+              if (await xacNhan('Đổi khoá ký?\n\nHDS Work phải cập nhật khoá mới, nếu không sẽ từ chối mọi webhook.', { nutXacNhan: 'Đổi khoá', nguyHiem: true })) luu(true);
             }}
             disabled={dangLuu}
             className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-60"
@@ -270,7 +271,7 @@ export const KhoaTichHopTab: React.FC = () => {
   };
 
   const thuHoi = async (k: KhoaTichHop) => {
-    if (!window.confirm(`Thu hồi khoá "${k.ten}" (${k.key_dau}…)?\nMọi lời gọi bằng khoá này bị chặn ngay. Dữ liệu đã gửi vẫn giữ nguyên.`)) return;
+    if (!(await xacNhan(`Thu hồi khoá "${k.ten}" (${k.key_dau}…)?\nMọi lời gọi bằng khoá này bị chặn ngay. Dữ liệu đã gửi vẫn giữ nguyên.`, { nutXacNhan: 'Thu hồi', nguyHiem: true }))) return;
     setThuHoiBusy(k.id);
     try {
       await api.thuHoiKhoaTichHop(k.id);
@@ -319,7 +320,7 @@ export const KhoaTichHopTab: React.FC = () => {
             <button
               onClick={load}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Tải lại
             </button>
@@ -357,14 +358,14 @@ export const KhoaTichHopTab: React.FC = () => {
                 Đã lưu, ẩn đi
               </button>
             </div>
-            <p className="mt-3 text-[11px] text-amber-900/80 dark:text-amber-200/80">Thử kết nối (gửi kèm cho đội tích hợp):</p>
+            <p className="mt-3 text-xs text-amber-900/80 dark:text-amber-200/80">Thử kết nối (gửi kèm cho đội tích hợp):</p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <code className="font-mono text-[11px] px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 break-all select-all">
+              <code className="font-mono text-xs px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 break-all select-all">
                 {curlMau}
               </code>
               <button
                 onClick={() => copy(curlMau, 'Đã sao chép lệnh thử.')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200"
               >
                 <Copy className="w-3 h-3" /> Copy
               </button>
@@ -394,7 +395,7 @@ export const KhoaTichHopTab: React.FC = () => {
                   onChange={(e) => setForm((f) => ({ ...f, nguon: e.target.value }))}
                   maxLength={30}
                 />
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
                   Chữ thường, số, gạch. Cấp khoá mới thay khoá cũ thì giữ nguyên tên nguồn để dữ liệu đã gửi vẫn nhận ra.
                 </span>
               </label>
@@ -421,7 +422,7 @@ export const KhoaTichHopTab: React.FC = () => {
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
                     form.boMau === 'tuy_chon'
                       ? 'bg-hds-navy text-hds-gold border-hds-navy'
-                      : 'border-dashed border-slate-300 dark:border-slate-700 text-slate-400'
+                      : 'border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   Tuỳ chọn
@@ -446,9 +447,9 @@ export const KhoaTichHopTab: React.FC = () => {
                       <input type="checkbox" className="mt-0.5" checked={on} onChange={() => toggleQuyen(q.ma)} />
                       <span>
                         <span className="block text-xs font-semibold text-slate-800 dark:text-slate-100">
-                          {q.ten} <code className="font-mono text-[10px] text-slate-400">{q.ma}</code>
+                          {q.ten} <code className="font-mono text-xs text-slate-500 dark:text-slate-400">{q.ma}</code>
                         </span>
-                        <span className="block text-[11px] text-slate-500 dark:text-slate-400 leading-snug">{q.mo_ta}</span>
+                        <span className="block text-xs text-slate-500 dark:text-slate-400 leading-snug">{q.mo_ta}</span>
                       </span>
                     </label>
                   );
@@ -473,12 +474,12 @@ export const KhoaTichHopTab: React.FC = () => {
                     </option>
                   ))}
                 </select>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
                   Câu hỏi qua khoá này chạy như chính khách đó đăng nhập: cùng hạn mức, cùng chức năng, chỉ thấy hồ sơ của
                   khách đó. Chưa có thì tạo ở tab Người dùng & Phòng ban (vai client_*).
                 </span>
                 {taiKhoanKhach.length === 0 && (
-                  <span className="block text-[11px] text-amber-700 dark:text-amber-300 mt-1">
+                  <span className="block text-xs text-amber-700 dark:text-amber-300 mt-1">
                     Chưa có tài khoản khách nào đang hoạt động.
                   </span>
                 )}
@@ -518,10 +519,10 @@ export const KhoaTichHopTab: React.FC = () => {
 
       <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
         <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-          Khoá đang hoạt động <span className="text-slate-400 font-normal">({dangHoatDong.length})</span>
+          Khoá đang hoạt động <span className="text-slate-500 dark:text-slate-400 font-normal">({dangHoatDong.length})</span>
         </h3>
         {loading && danhSach.length === 0 ? (
-          <p className="mt-3 text-xs text-slate-500 flex items-center gap-2">
+          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin" /> Đang tải…
           </p>
         ) : dangHoatDong.length === 0 ? (
@@ -538,10 +539,10 @@ export const KhoaTichHopTab: React.FC = () => {
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
                     {k.ten}
-                    <span className="px-2 py-0.5 rounded-lg text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                    <span className="px-2 py-0.5 rounded-lg text-xs font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                       nguồn: {k.nguon}
                     </span>
-                    <span className="px-2 py-0.5 rounded-lg text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-500">
+                    <span className="px-2 py-0.5 rounded-lg text-xs font-mono bg-slate-100 dark:bg-slate-800 text-slate-600">
                       {k.key_dau}…
                     </span>
                   </p>
@@ -571,7 +572,7 @@ export const KhoaTichHopTab: React.FC = () => {
                                 }
                               />
                               <span className="font-semibold">{q.ten}</span>
-                              <code className="font-mono text-[10px] text-slate-400">{q.ma}</code>
+                              <code className="font-mono text-xs text-slate-500 dark:text-slate-400">{q.ma}</code>
                             </label>
                           );
                         })}
@@ -611,14 +612,14 @@ export const KhoaTichHopTab: React.FC = () => {
                       <span
                         key={q}
                         title={q}
-                        className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200 border border-blue-100 dark:border-blue-900"
+                        className="px-2 py-0.5 rounded-lg text-xs font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200 border border-blue-100 dark:border-blue-900"
                       >
                         {tenQuyen[q] || q}
                       </span>
                     ))}
                   </div>
                   )}
-                  <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
                     Cấp {fmtLuc(k.created_at)} · dùng lần cuối {fmtLuc(k.last_used_at)} · {k.so_lan_goi ?? 0} lượt gọi ·{' '}
                     {k.so_tai_lieu ?? 0} tài liệu đã nhận
                     {k.email ? ` · tài khoản đại diện: ${k.full_name || k.email}${k.client_name ? ` (${k.client_name})` : ''}` : ''}
@@ -629,7 +630,7 @@ export const KhoaTichHopTab: React.FC = () => {
                 <div className="flex flex-wrap gap-2">
                 <button
                   onClick={() => (suaId === k.id ? setSuaId(null) : batDauSua(k))}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <Pencil className="w-3.5 h-3.5" />
                   Sửa quyền / IP
@@ -655,7 +656,7 @@ export const KhoaTichHopTab: React.FC = () => {
             </summary>
             <ul className="mt-2 space-y-1.5">
               {daThuHoi.map((k) => (
-                <li key={k.id} className="text-[11px] text-slate-500 dark:text-slate-400 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950/40">
+                <li key={k.id} className="text-xs text-slate-500 dark:text-slate-400 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950/40">
                   <span className="line-through">{k.ten}</span> · nguồn {k.nguon} · {k.key_dau}… · thu hồi {fmtLuc(k.revoked_at)} ·{' '}
                   {k.so_lan_goi ?? 0} lượt gọi
                 </li>

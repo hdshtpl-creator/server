@@ -41,7 +41,7 @@ const StatCard: React.FC<StatCardProps> = ({ label, value, hint, icon: Icon, ton
   return (
     <Wrapper
       onClick={onClick}
-      className={`bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-left w-full transition-colors ${
+      className={`bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-left w-full flex flex-col transition-colors ${
         onClick
           ? 'hover:border-hds-blue dark:hover:border-blue-600 cursor-pointer'
           : 'hover:border-slate-300 dark:hover:border-slate-700'
@@ -56,10 +56,10 @@ const StatCard: React.FC<StatCardProps> = ({ label, value, hint, icon: Icon, ton
         </span>
       </div>
       <div className="mt-3">
-        <div className={`text-2xl font-black ${isMissing ? 'text-slate-400' : tone.value}`}>
+        <div className={`text-2xl font-black ${isMissing ? 'text-slate-500 dark:text-slate-400' : tone.value}`}>
           {isMissing ? '—' : value.toLocaleString('vi-VN')}
         </div>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
           <span>{hint}</span>
           {onClick && <ArrowRight className="w-3 h-3 shrink-0" />}
         </p>
@@ -70,13 +70,13 @@ const StatCard: React.FC<StatCardProps> = ({ label, value, hint, icon: Icon, ton
 
 const TONES = {
   navy: { icon: 'bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300', value: 'text-slate-900 dark:text-slate-100' },
-  green: { icon: 'bg-emerald-50 dark:bg-emerald-950 text-hds-green dark:text-emerald-400', value: 'text-hds-green dark:text-emerald-400' },
-  amber: { icon: 'bg-amber-50 dark:bg-amber-950 text-amber-600 dark:text-amber-400', value: 'text-amber-600 dark:text-amber-400' },
-  indigo: { icon: 'bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400', value: 'text-indigo-600 dark:text-indigo-400' },
-  rose: { icon: 'bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-400', value: 'text-rose-600 dark:text-rose-400' },
+  green: { icon: 'bg-emerald-50 dark:bg-emerald-950 text-hds-green dark:text-emerald-400', value: 'text-slate-900 dark:text-slate-100' },
+  amber: { icon: 'bg-amber-50 dark:bg-amber-950 text-amber-600 dark:text-amber-400', value: 'text-slate-900 dark:text-slate-100' },
+  indigo: { icon: 'bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400', value: 'text-slate-900 dark:text-slate-100' },
+  rose: { icon: 'bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-400', value: 'text-slate-900 dark:text-slate-100' },
   cyan: { icon: 'bg-cyan-50 dark:bg-cyan-950 text-cyan-600 dark:text-cyan-400', value: 'text-slate-900 dark:text-slate-100' },
   purple: { icon: 'bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-400', value: 'text-slate-900 dark:text-slate-100' },
-  teal: { icon: 'bg-teal-50 dark:bg-teal-950 text-teal-600 dark:text-teal-400', value: 'text-teal-600 dark:text-teal-400' },
+  teal: { icon: 'bg-teal-50 dark:bg-teal-950 text-teal-600 dark:text-teal-400', value: 'text-slate-900 dark:text-slate-100' },
 };
 
 export const OverviewTab: React.FC = () => {
@@ -222,14 +222,14 @@ export const OverviewTab: React.FC = () => {
         <div
           className={`p-5 rounded-2xl border transition-colors ${
             missingOwner > 0
-              ? 'bg-hds-red text-white border-red-800 shadow-md'
+              ? 'bg-white dark:bg-slate-900 border-red-300 dark:border-red-800 shadow-sm'
               : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-sm'
           }`}
         >
           <div className="flex items-center justify-between gap-2">
             <span
               className={`text-xs font-semibold uppercase tracking-wider ${
-                missingOwner > 0 ? 'text-red-100' : 'text-slate-500 dark:text-slate-400'
+                missingOwner > 0 ? 'text-hds-red dark:text-red-400' : 'text-slate-500 dark:text-slate-400'
               }`}
             >
               Thiếu chủ sở hữu
@@ -237,7 +237,7 @@ export const OverviewTab: React.FC = () => {
             <span
               className={`p-2 rounded-xl shrink-0 ${
                 missingOwner > 0
-                  ? 'bg-white text-hds-red'
+                  ? 'bg-red-50 dark:bg-red-950 text-hds-red dark:text-red-400'
                   : 'bg-red-50 dark:bg-red-950 text-hds-red dark:text-red-400'
               }`}
             >
@@ -247,15 +247,15 @@ export const OverviewTab: React.FC = () => {
           <div className="mt-3">
             <div
               className={`font-black ${
-                missingOwner > 0 ? 'text-3xl text-white' : 'text-2xl text-slate-900 dark:text-slate-100'
+                missingOwner > 0 ? 'text-2xl text-hds-red dark:text-red-400' : 'text-2xl text-slate-900 dark:text-slate-100'
               }`}
             >
               {missingOwner}
             </div>
             <p
-              className={`text-[11px] mt-0.5 ${
+              className={`text-xs mt-0.5 ${
                 missingOwner > 0
-                  ? 'text-red-100 font-semibold'
+                  ? 'text-hds-red dark:text-red-400 font-semibold'
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
@@ -292,7 +292,7 @@ export const OverviewTab: React.FC = () => {
         <StatCard
           label="Số đoạn trích"
           value={stats.so_doan}
-          hint="Đoạn văn bản đã vector hoá cho RAG"
+          hint="Đoạn văn bản trợ lý dùng để tra cứu"
           icon={Layers}
           tone={TONES.purple}
         />

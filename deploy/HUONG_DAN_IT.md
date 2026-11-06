@@ -1141,7 +1141,7 @@ Ba script đầu **chỉ đọc, không sửa gì**, chạy lúc nào cũng an t
 
 | Tính năng | Nằm đâu | Ghi chú vận hành |
 |---|---|---|
-| Khung chat nhúng website + form liên hệ | `hds-ai-assistant/public/embed/chat.html`, `hds-chat.js` → sau build nằm ở `https://<tên miền>/embed/` | Nhúng vào website HDS bằng `<script src="https://app.hdslaw.vn/embed/hds-chat.js" defer></script>`. Chỉ gọi `/api/chat/public` (30 câu/giờ/IP) và `/api/leads`. Khách để lại liên hệ → **Quản trị → Khách quan tâm (website)** (admin/Ban QT). Bảng `leads`. |
+| Khung chat nhúng website + form liên hệ | `hds-ai-assistant/public/embed/chat.html`, `hds-chat.js` → sau build nằm ở `https://<tên miền>/embed/` | Nhúng vào website HDS bằng `<script src="https://app.hdslaw.vn/embed/hds-chat.js" defer></script>`. Chỉ gọi `/api/chat/public` (30 câu/giờ/IP) và `/api/leads`. Khách để lại liên hệ → **Quản trị → Khách quan tâm** (admin/Ban QT). Bảng `leads`. |
 | Nhật ký hệ thống trên web | **Quản trị → Nhật ký hệ thống** (admin/Ban QT), API `GET /audit` | Chỉ đọc; bảng `audit_log` có trigger cấm UPDATE/DELETE. |
 | Lịch sử phiên bản tài liệu kho | Duyệt nhãn → sửa nội dung phải chọn **lý do** (luật thay đổi / rủi ro / yêu cầu khách / sửa OCR / khác); xem ở **Kho tài liệu đã học → Chi tiết → Lịch sử sửa nội dung**, so sánh, xuất Word track changes | Bảng `document_versions` (v1 = bản trích xuất ban đầu, tự cất ở lần sửa đầu). |
 | So sánh phiên bản bản thảo | **Soạn tài liệu → So sánh phiên bản** (cần ≥ 2 phiên bản) | `GET /drafts/{id}/compare`, `/compare/export` → .docx có `w:ins`/`w:del` thật (Word: chấp nhận/từ chối). Mô-đun `app/so_sanh.py`, chỉ stdlib. |

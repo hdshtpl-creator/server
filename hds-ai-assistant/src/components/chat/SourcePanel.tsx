@@ -167,7 +167,7 @@ const chipSo = (dan: boolean) =>
   `inline-flex items-center justify-center shrink-0 text-[10px] font-bold rounded-full min-w-[18px] h-[18px] px-1 border mt-0.5 ${
     dan
       ? 'bg-hds-navy text-hds-gold border-hds-navy dark:bg-blue-600 dark:text-white dark:border-blue-500'
-      : 'bg-white dark:bg-slate-900 text-slate-400 dark:text-slate-500 border-slate-300 dark:border-slate-600'
+      : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-600'
   }`;
 
 const Doan: React.FC<{
@@ -207,7 +207,7 @@ const Doan: React.FC<{
       </span>
       <div className="min-w-0 flex-1">
         {(viTri.length > 0 || khop !== null) && (
-          <div className="flex flex-wrap items-center gap-x-1.5 text-[10px] text-slate-500 dark:text-slate-400 leading-4">
+          <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500 dark:text-slate-400 leading-4">
             {viTri.map((v, i) => (
               <span key={i}>
                 {i > 0 && <span className="mx-0.5 opacity-60">·</span>}
@@ -225,7 +225,7 @@ const Doan: React.FC<{
           <p
             onClick={() => setMo((v) => !v)}
             title={mo ? 'Bấm để thu gọn' : 'Bấm để xem trọn đoạn'}
-            className={`mt-0.5 text-[11.5px] leading-relaxed text-slate-700 dark:text-slate-300 break-words cursor-pointer ${
+            className={`mt-0.5 text-xs leading-relaxed text-slate-700 dark:text-slate-300 break-words cursor-pointer ${
               mo ? '' : 'line-clamp-3'
             }`}
           >
@@ -276,33 +276,33 @@ const The: React.FC<{
               {g.ten}
             </span>
             {nhan && (
-              <span className={`text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border ${nhan.cls}`}>
+              <span className={`text-xs font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border ${nhan.cls}`}>
                 {nhan.text}
               </span>
             )}
             {g.khach && (
-              <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded border bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800">
+              <span className="text-xs font-semibold px-1.5 py-0.5 rounded border bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800">
                 KH: {g.khach}
               </span>
             )}
             {/* Hiệu lực văn bản luật: nội dung trích vẫn đúng nguyên văn nên chỉ
                 badge này báo được nguồn là luật đã chết — phải đứng cạnh tên. */}
             {m.trang_thai_hieu_luc === 'het_hieu_luc' && (
-              <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-red-100 text-red-700">
+              <span className="text-xs font-bold uppercase px-1.5 py-0.5 rounded bg-red-100 text-red-700">
                 Hết hiệu lực
               </span>
             )}
             {m.trang_thai_hieu_luc === 'het_hieu_luc_mot_phan' && (
-              <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+              <span className="text-xs font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
                 Đã sửa đổi
               </span>
             )}
-            <span className="ml-auto text-[10px] text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+            <span className="ml-auto text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
               {g.soDan > 0 ? `${g.soDan}/${g.doan.length} đoạn dẫn` : `${g.doan.length} đoạn`}
             </span>
           </div>
           {(m.so_hieu || m.ngay_ban_hanh || m.ngay_hieu_luc || m.source_version != null) && (
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[10px] text-slate-500 dark:text-slate-400">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500 dark:text-slate-400">
               {m.so_hieu && (
                 <span className="font-semibold text-slate-600 dark:text-slate-300">
                   {[m.loai_van_ban, m.trich_yeu].filter(Boolean).join(' ')}
@@ -316,12 +316,12 @@ const The: React.FC<{
             </div>
           )}
           {m.thay_the_boi && (
-            <div className="mt-0.5 text-[10px] font-semibold text-red-600 dark:text-red-400">
+            <div className="mt-0.5 text-xs font-semibold text-red-600 dark:text-red-400">
               → Đã bị thay thế/sửa đổi bởi: {m.thay_the_boi}
             </div>
           )}
           {g.loai === 'web' && (
-            <div className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400 break-all">
+            <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 break-all">
               {m.domain || webUrl}
               {m.tu_tim_kiem === false && (
                 <span className="ml-1.5 text-amber-700 dark:text-amber-300">
@@ -401,7 +401,7 @@ const The: React.FC<{
         <button
           type="button"
           onClick={() => setXemHet(true)}
-          className="w-full text-left px-3 py-1.5 text-[11px] font-semibold text-hds-navy dark:text-blue-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800"
+          className="w-full text-left px-3 py-1.5 text-xs font-semibold text-hds-navy dark:text-blue-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800"
         >
           Xem thêm {conAn} đoạn bot đã đọc nhưng không dẫn
         </button>
@@ -410,7 +410,7 @@ const The: React.FC<{
         <button
           type="button"
           onClick={() => setXemHet(false)}
-          className="w-full text-left px-3 py-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800"
+          className="w-full text-left px-3 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800"
         >
           Thu gọn
         </button>
@@ -451,7 +451,7 @@ export const SourcePanel: React.FC<Props> = ({
       <button
         type="button"
         onClick={onToggle}
-        className="flex items-center justify-between w-full text-xs font-semibold px-1 py-1 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+        className="flex items-center justify-between w-full text-xs font-semibold px-1 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
         aria-expanded={open}
       >
         <span className="flex items-center gap-1.5 text-hds-navy dark:text-blue-300">
@@ -476,7 +476,7 @@ export const SourcePanel: React.FC<Props> = ({
               key={g.key}
               type="button"
               onClick={() => moToiNhom(g.key)}
-              className="inline-flex items-center gap-1.5 max-w-[260px] rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:bg-white dark:hover:bg-slate-800 hover:border-hds-navy/40 px-2.5 py-1 text-[11px] text-slate-700 dark:text-slate-200 transition-colors"
+              className="inline-flex items-center gap-1.5 max-w-[260px] rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-200 dark:hover:bg-slate-700 hover:border-hds-navy/40 px-2.5 py-1 text-xs text-slate-700 dark:text-slate-200 transition-colors"
               title={g.ten}
             >
               <span className="text-hds-navy dark:text-blue-300 shrink-0">
@@ -484,7 +484,7 @@ export const SourcePanel: React.FC<Props> = ({
               </span>
               <span className="truncate">{g.ten}</span>
               {g.soDan > 0 && (
-                <span className="shrink-0 rounded-full bg-hds-navy text-hds-gold dark:bg-blue-600 dark:text-white text-[9px] font-bold px-1.5 leading-4">
+                <span className="shrink-0 rounded-full bg-hds-navy text-hds-gold dark:bg-blue-600 dark:text-white text-xs font-bold px-1.5 leading-4">
                   {g.soDan}
                 </span>
               )}
@@ -494,7 +494,7 @@ export const SourcePanel: React.FC<Props> = ({
             <button
               type="button"
               onClick={onToggle}
-              className="inline-flex items-center rounded-full px-2 py-1 text-[11px] text-slate-500 dark:text-slate-400 hover:underline"
+              className="inline-flex items-center rounded-full px-2 py-1 text-xs text-slate-500 dark:text-slate-400 hover:underline"
             >
               +{nhom.length - HANG_CHIP_TOI_DA} nữa
             </button>

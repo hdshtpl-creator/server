@@ -1,3 +1,4 @@
+import { xacNhan } from '../common/XacNhan';
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import * as api from '../../api';
@@ -265,8 +266,9 @@ export const UserManagementTab: React.FC = () => {
   const handleToggleActive = async (u: User) => {
     const khoa = u.active !== false;
     if (khoa) {
-      const ok = window.confirm(
-        `Khoá tài khoản ${u.full_name} (${u.email})?\n\nNgười này sẽ không đăng nhập được nữa cho tới khi mở lại. Phiên đang mở (nếu có) cũng bị chặn ở lượt gọi kế tiếp.`
+      const ok = await xacNhan(
+        `Khoá tài khoản ${u.full_name} (${u.email})?\n\nNgười này sẽ không đăng nhập được nữa cho tới khi mở lại. Phiên đang mở (nếu có) cũng bị chặn ở lượt gọi kế tiếp.`,
+        { nutXacNhan: 'Khoá tài khoản', nguyHiem: true }
       );
       if (!ok) return;
     }
@@ -290,8 +292,9 @@ export const UserManagementTab: React.FC = () => {
   /** Đặt lại mật khẩu cho người quên: máy chủ sinh mật khẩu tạm, trả về một
    *  lần; người dùng bị bắt đổi ngay lần đăng nhập kế tiếp. */
   const handleResetPassword = async (u: User) => {
-    const ok = window.confirm(
-      `Đặt lại mật khẩu cho ${u.full_name} (${u.email})?\n\nMật khẩu hiện tại sẽ mất hiệu lực ngay. Mật khẩu tạm mới chỉ hiện MỘT LẦN — hãy chép và gửi cho đúng người.`
+    const ok = await xacNhan(
+      `Đặt lại mật khẩu cho ${u.full_name} (${u.email})?\n\nMật khẩu hiện tại sẽ mất hiệu lực ngay. Mật khẩu tạm mới chỉ hiện MỘT LẦN — hãy chép và gửi cho đúng người.`,
+      { nutXacNhan: 'Đặt lại mật khẩu', nguyHiem: true }
     );
     if (!ok) return;
     setActionBusyId(u.id);
@@ -373,8 +376,7 @@ export const UserManagementTab: React.FC = () => {
               <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
                 Thêm người dùng
               </h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">POST /users</p>
-            </div>
+                          </div>
           </div>
 
           <form onSubmit={handleCreateUser} className="space-y-3.5 text-xs">
@@ -418,7 +420,7 @@ export const UserManagementTab: React.FC = () => {
               >
                 {ROLE_OPTIONS.map((r) => (
                   <option key={r} value={r}>
-                    {ROLE_META[r].label} ({r})
+                    {ROLE_META[r].label}
                   </option>
                 ))}
               </select>
@@ -429,7 +431,7 @@ export const UserManagementTab: React.FC = () => {
               <label htmlFor="new-user-client" className="font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between gap-2">
                 <span>Khách hàng liên kết</span>
                 {isClientRoleSelected && (
-                  <span className="text-[10px] text-hds-red dark:text-red-400 font-bold uppercase">
+                  <span className="text-xs text-hds-red dark:text-red-400 font-bold uppercase">
                     Bắt buộc
                   </span>
                 )}
@@ -464,17 +466,17 @@ export const UserManagementTab: React.FC = () => {
                     {departments.map((d) => (
                       <label
                         key={d.id}
-                        className="flex items-center gap-2 cursor-pointer text-[11px] text-slate-700 dark:text-slate-300"
+                        className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 dark:text-slate-300"
                       >
                         <input
                           type="checkbox"
                           checked={selectedDeptIds.includes(d.id)}
                           onChange={() => toggleId(setSelectedDeptIds, d.id)}
-                          className="rounded accent-[#1f3864]"
+                          className="rounded accent-hds-navy"
                         />
                         <span>
                           {d.name}{' '}
-                          <span className="font-mono text-slate-400">({d.code})</span>
+                          <span className="font-mono text-slate-500 dark:text-slate-400">({d.code})</span>
                         </span>
                       </label>
                     ))}
@@ -489,13 +491,13 @@ export const UserManagementTab: React.FC = () => {
                     {departments.map((d) => (
                       <label
                         key={d.id}
-                        className="flex items-center gap-2 cursor-pointer text-[11px] text-slate-700 dark:text-slate-300"
+                        className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 dark:text-slate-300"
                       >
                         <input
                           type="checkbox"
                           checked={selectedHeadOfIds.includes(d.id)}
                           onChange={() => toggleId(setSelectedHeadOfIds, d.id)}
-                          className="rounded accent-[#1f3864]"
+                          className="rounded accent-hds-navy"
                         />
                         <span className="flex items-center gap-1">
                           <Crown className="w-3 h-3 text-hds-gold shrink-0" />
@@ -525,7 +527,7 @@ export const UserManagementTab: React.FC = () => {
                     return (
                       <label
                         key={tn.ma}
-                        className="flex items-start gap-2 cursor-pointer text-[11px] text-slate-700 dark:text-slate-300"
+                        className="flex items-start gap-2 cursor-pointer text-xs text-slate-700 dark:text-slate-300"
                       >
                         <input
                           type="checkbox"
@@ -533,11 +535,11 @@ export const UserManagementTab: React.FC = () => {
                           onChange={(e) =>
                             setFeatureTick((prev) => ({ ...prev, [tn.ma]: e.target.checked }))
                           }
-                          className="rounded accent-[#1f3864] mt-0.5"
+                          className="rounded accent-hds-navy mt-0.5"
                         />
                         <span>
                           <span className="font-semibold">{tn.ten}</span>
-                          <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+                          <span className="block text-xs text-slate-500 dark:text-slate-400">
                             {tn.mo_ta}
                           </span>
                         </span>
@@ -545,7 +547,7 @@ export const UserManagementTab: React.FC = () => {
                     );
                   })}
                 </div>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   {isClientRoleSelected
                     ? 'Tài khoản khách mặc định chỉ được hỏi đáp. Tick thêm để mở từng chức năng.'
                     : 'Nhân viên nội bộ mặc định mở hết; bỏ tick để khoá bớt.'}
@@ -567,7 +569,7 @@ export const UserManagementTab: React.FC = () => {
                   onChange={(e) => setMonthlyQuota(Math.max(0, Number(e.target.value)))}
                   className={inputClass}
                 />
-                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   Đặt 0 nghĩa là không giới hạn.
                 </p>
               </div>
@@ -579,7 +581,7 @@ export const UserManagementTab: React.FC = () => {
                 <span className="font-semibold text-slate-900 dark:text-slate-100 block">
                   Cấp quyền duyệt
                 </span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
                   Duyệt nhãn tài liệu và hội thoại AI
                 </span>
               </span>
@@ -587,14 +589,14 @@ export const UserManagementTab: React.FC = () => {
                 type="checkbox"
                 checked={canReview}
                 onChange={(e) => setCanReview(e.target.checked)}
-                className="w-4 h-4 rounded accent-[#1f3864] shrink-0"
+                className="w-4 h-4 rounded accent-hds-navy shrink-0"
               />
             </label>
 
             <div>
               <label htmlFor="new-user-password" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Mật khẩu khởi tạo{' '}
-                <span className="font-normal text-slate-400">(không bắt buộc)</span>
+                <span className="font-normal text-slate-500 dark:text-slate-400">(không bắt buộc)</span>
               </label>
               <input
                 id="new-user-password"
@@ -607,7 +609,7 @@ export const UserManagementTab: React.FC = () => {
               />
             </div>
 
-            <div className="flex items-start gap-2 text-[10px] text-slate-500 dark:text-slate-400 bg-hds-soft dark:bg-slate-800/60 border border-blue-100 dark:border-slate-700 rounded-lg p-2.5">
+            <div className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400 bg-hds-soft dark:bg-slate-800/60 border border-blue-100 dark:border-slate-700 rounded-lg p-2.5">
               <Info className="w-3.5 h-3.5 shrink-0 mt-px text-hds-blue" />
               <span>
                 Mật khẩu tạm hiện <b>đúng một lần</b> sau khi tạo — chép và gửi riêng cho người
@@ -655,14 +657,14 @@ export const UserManagementTab: React.FC = () => {
                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded">
+                      <span className="font-mono text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded">
                         #{u.id}
                       </span>
                       <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 break-words">
                         {u.full_name}
                       </h4>
                       <span
-                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${
+                        className={`text-xs font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${
                           meta?.badge ||
                           'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300'
                         }`}
@@ -670,20 +672,20 @@ export const UserManagementTab: React.FC = () => {
                         {meta?.label || u.role}
                       </span>
                       {u.active === false && (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-slate-100 text-slate-500 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700">
+                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full border bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700">
                           Đã khoá
                         </span>
                       )}
                       {u.active !== false && u.must_change_password && (
                         <span
-                          className="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                          className="text-xs font-semibold px-2 py-0.5 rounded-full border bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
                           title="Đang dùng mật khẩu tạm do quản trị cấp — sẽ bị bắt đổi khi đăng nhập"
                         >
                           Chưa đổi mật khẩu tạm
                         </span>
                       )}
                       {currentUser?.id === u.id && (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-hds-soft text-hds-navy border-blue-200 dark:bg-slate-800 dark:text-blue-300 dark:border-slate-700">
+                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full border bg-hds-soft text-hds-navy border-blue-200 dark:bg-slate-800 dark:text-blue-300 dark:border-slate-700">
                           Bạn
                         </span>
                       )}
@@ -711,30 +713,30 @@ export const UserManagementTab: React.FC = () => {
                             clients.find((c) => c.id === u.client_id)?.name ||
                             `Khách #${u.client_id}`}
                           {u.client_code && (
-                            <span className="font-mono text-[10px] text-slate-400">
+                            <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
                               ({u.client_code})
                             </span>
                           )}
                         </span>
                       )}
                       {u.has_api_key && (
-                        <span className="flex items-center gap-1 text-[11px] text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-indigo-800 font-semibold">
+                        <span className="flex items-center gap-1 text-xs text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-indigo-800 font-semibold">
                           <KeyRound className="w-3 h-3 shrink-0" />
                           Có khoá API
                           {u.api_key_at && <span className="font-mono">({u.api_key_at})</span>}
                         </span>
                       )}
                       {typeof u.monthly_quota === 'number' && u.monthly_quota > 0 && (
-                        <span className="text-[11px] font-mono bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 px-1.5 py-0.5 rounded border border-blue-100 dark:border-slate-700">
+                        <span className="text-xs font-mono bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 px-1.5 py-0.5 rounded border border-blue-100 dark:border-slate-700">
                           {u.monthly_quota} câu hỏi/tháng
                           {typeof u.used_this_month === 'number' && (
-                            <span className="text-slate-400"> · đã dùng {u.used_this_month}</span>
+                            <span className="text-slate-500 dark:text-slate-400"> · đã dùng {u.used_this_month}</span>
                           )}
                         </span>
                       )}
                       {'last_login_at' in u && (
                         <span
-                          className="flex items-center gap-1 text-[11px]"
+                          className="flex items-center gap-1 text-xs"
                           title="Mốc đăng nhập gần nhất"
                         >
                           <Clock className="w-3 h-3 shrink-0" />
@@ -749,7 +751,7 @@ export const UserManagementTab: React.FC = () => {
                         ngay, không phải vào màn hình khác. */}
                     {tinhNang.length > 0 && u.features && (
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 mr-0.5">
+                        <span className="text-xs uppercase font-bold text-slate-500 dark:text-slate-400 mr-0.5">
                           Chức năng
                         </span>
                         {tinhNang.map((tn) => {
@@ -761,10 +763,10 @@ export const UserManagementTab: React.FC = () => {
                               disabled={featureBusyId === u.id}
                               onClick={() => toggleFeature(u, tn.ma, !bat)}
                               title={`${tn.ten} — ${tn.mo_ta}`}
-                              className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold transition-colors disabled:opacity-50 ${
+                              className={`px-2 py-0.5 rounded-full border text-xs font-semibold transition-colors disabled:opacity-50 ${
                                 bat
                                   ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
-                                  : 'bg-slate-100 text-slate-500 border-slate-300 line-through dark:bg-slate-800 dark:text-slate-500 dark:border-slate-700'
+                                  : 'bg-slate-100 text-slate-600 border-slate-300 line-through dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
                               }`}
                             >
                               {tn.ten}
@@ -783,10 +785,10 @@ export const UserManagementTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setEditingId(editingId === u.id ? null : u.id)}
-                        className={`px-2.5 py-1.5 rounded-xl font-bold text-[11px] border inline-flex items-center gap-1 transition-colors ${
+                        className={`px-2.5 py-1.5 rounded-xl font-bold text-xs border inline-flex items-center gap-1 transition-colors ${
                           editingId === u.id
                             ? 'bg-hds-navy text-white border-hds-navy'
-                            : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                            : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
                         }`}
                         title="Sửa họ tên, vai, phòng ban, hồ sơ khách"
                       >
@@ -797,7 +799,7 @@ export const UserManagementTab: React.FC = () => {
                         type="button"
                         disabled={actionBusyId === u.id}
                         onClick={() => handleResetPassword(u)}
-                        className="px-2.5 py-1.5 rounded-xl font-bold text-[11px] border bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+                        className="px-2.5 py-1.5 rounded-xl font-bold text-xs border bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 inline-flex items-center gap-1 transition-colors disabled:opacity-50"
                         title="Cấp mật khẩu tạm mới cho người quên mật khẩu"
                       >
                         <KeyRound className="w-3.5 h-3.5" />
@@ -807,7 +809,7 @@ export const UserManagementTab: React.FC = () => {
                         type="button"
                         disabled={actionBusyId === u.id || currentUser?.id === u.id}
                         onClick={() => handleToggleActive(u)}
-                        className={`px-2.5 py-1.5 rounded-xl font-bold text-[11px] border inline-flex items-center gap-1 transition-colors disabled:opacity-50 ${
+                        className={`px-2.5 py-1.5 rounded-xl font-bold text-xs border inline-flex items-center gap-1 transition-colors disabled:opacity-50 ${
                           u.active === false
                             ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100'
                             : 'bg-white dark:bg-slate-800 text-hds-red dark:text-red-400 border-red-200 dark:border-red-900 hover:bg-red-50 dark:hover:bg-red-950/40'
@@ -836,7 +838,7 @@ export const UserManagementTab: React.FC = () => {
                       className={`px-3 py-1.5 rounded-xl font-bold text-xs border flex items-center gap-1.5 justify-between transition-colors ${
                         u.can_review
                           ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100'
-                          : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                          : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
                       }`}
                       title="Bấm để cấp hoặc thu quyền duyệt"
                       aria-pressed={u.can_review}
@@ -864,7 +866,7 @@ export const UserManagementTab: React.FC = () => {
                         className={`px-3 py-1.5 rounded-xl font-bold text-xs border flex items-center gap-1.5 justify-between transition-colors disabled:opacity-50 ${
                           u.has_api_key
                             ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800 hover:bg-indigo-100'
-                            : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                            : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
                         }`}
                         title={
                           u.has_api_key
@@ -891,7 +893,7 @@ export const UserManagementTab: React.FC = () => {
                         className={`px-3 py-1.5 rounded-xl font-bold text-xs border flex items-center gap-1.5 justify-between transition-colors ${
                           u.can_view_finance
                             ? 'bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-100'
-                            : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                            : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
                         }`}
                         title="Quyền đọc tài liệu công nợ, tài chính của khách"
                         aria-pressed={Boolean(u.can_view_finance)}
@@ -932,7 +934,7 @@ export const UserManagementTab: React.FC = () => {
                   {/* Khoá API / mật khẩu tạm vừa cấp — hiện đúng một lần, backend chỉ giữ bản băm */}
                   {secret?.uid === u.id && (
                     <div className="mt-3 p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 rounded-xl space-y-2">
-                      <p className="text-[11px] font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                      <p className="text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                         {secret.kind === 'password'
                           ? `Mật khẩu tạm của ${secret.who} — chép ngay, không hiển thị lại lần nào nữa`
@@ -954,19 +956,19 @@ export const UserManagementTab: React.FC = () => {
                               )
                               .catch(() => showToast('Không sao chép được, hãy chọn và copy tay.', 'error'));
                           }}
-                          className="px-2.5 py-1 bg-hds-navy hover:bg-hds-navy-light text-white text-[11px] font-bold rounded-lg inline-flex items-center gap-1 transition-colors"
+                          className="px-2.5 py-1 bg-hds-navy hover:bg-hds-navy-light text-white text-xs font-bold rounded-lg inline-flex items-center gap-1 transition-colors"
                         >
                           <Copy className="w-3 h-3" />
                           Sao chép
                         </button>
                         <button
                           onClick={() => setSecret(null)}
-                          className="px-2.5 py-1 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-700 text-[11px] font-semibold rounded-lg transition-colors"
+                          className="px-2.5 py-1 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-700 text-xs font-semibold rounded-lg transition-colors"
                         >
                           Tôi đã lưu, ẩn đi
                         </button>
                       </div>
-                      <p className="text-[10px] text-amber-800 dark:text-amber-300 leading-relaxed">
+                      <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
                         {secret.kind === 'password' ? (
                           <>
                             Gửi riêng cho đúng người (không gửi vào nhóm chung). Lần đăng nhập

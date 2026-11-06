@@ -262,7 +262,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     api.onMockFallback((baseUrl: string) => {
       showToast(
-        `Mất kết nối backend tại ${baseUrl}. Hệ thống không chuyển sang dữ liệu giả lập.`,
+        `Mất kết nối máy chủ tại ${baseUrl}. Hệ thống không chuyển sang dữ liệu giả lập.`,
         'error'
       );
     });

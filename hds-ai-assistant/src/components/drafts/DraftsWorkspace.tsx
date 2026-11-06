@@ -1,3 +1,4 @@
+import { xacNhan } from '../common/XacNhan';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import * as api from '../../api';
 import { useApp } from '../../context/AppContext';
@@ -455,7 +456,7 @@ export const DraftsWorkspace: React.FC = () => {
       draft.status === 'approved'
         ? `Xoá bản ĐÃ DUYỆT "${draft.title}"? Mọi phiên bản và ghi nhận phê duyệt sẽ mất, không khôi phục được.`
         : `Xoá bản nháp "${draft.title}"? Mọi phiên bản của nó sẽ mất, không khôi phục được.`;
-    if (!window.confirm(message)) return;
+    if (!(await xacNhan(message, { nutXacNhan: 'Xoá', nguyHiem: true }))) return;
     setBusy('delete');
     setError(null);
     try {
@@ -581,7 +582,7 @@ export const DraftsWorkspace: React.FC = () => {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="font-bold text-sm text-slate-900 dark:text-slate-100">Bản nháp</h2>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   {drafts.length} tài liệu
                 </p>
               </div>
@@ -590,7 +591,7 @@ export const DraftsWorkspace: React.FC = () => {
                   type="button"
                   onClick={() => loadDrafts()}
                   disabled={loading}
-                  className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                   title="Làm mới"
                 >
                   <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -609,14 +610,14 @@ export const DraftsWorkspace: React.FC = () => {
 
           <div className="flex-1 overflow-y-auto p-2">
             {loading && drafts.length === 0 ? (
-              <div className="py-12 flex items-center justify-center gap-2 text-xs text-slate-500">
+              <div className="py-12 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                 <Loader2 className="w-4 h-4 animate-spin" /> Đang tải…
               </div>
             ) : drafts.length === 0 ? (
               <button
                 type="button"
                 onClick={openCreate}
-                className="w-full py-12 px-5 text-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 hover:border-hds-blue"
+                className="w-full py-12 px-5 text-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-hds-blue"
               >
                 <FilePlus2 className="w-8 h-8 mx-auto mb-2 opacity-50" />
                 <span className="block text-xs font-semibold">Tạo bản nháp đầu tiên</span>
@@ -631,7 +632,7 @@ export const DraftsWorkspace: React.FC = () => {
                       className={`flex items-stretch gap-1 rounded-xl border transition-colors ${
                         selected?.id === draft.id
                           ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-300 dark:border-blue-800'
-                          : 'bg-white dark:bg-slate-900 border-transparent hover:bg-slate-50 dark:hover:bg-slate-800'
+                          : 'bg-white dark:bg-slate-900 border-transparent hover:bg-slate-200/70 dark:hover:bg-slate-800'
                       }`}
                     >
                       <button
@@ -643,10 +644,10 @@ export const DraftsWorkspace: React.FC = () => {
                           {draft.title}
                         </span>
                         <span className="mt-2 flex items-center justify-between gap-2">
-                          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${meta.cls}`}>
+                          <span className={`text-xs font-bold px-1.5 py-0.5 rounded border ${meta.cls}`}>
                             {meta.label}
                           </span>
-                          <span className="text-[9px] text-slate-400">{displayDate(draft.updated_at)}</span>
+                          <span className="text-xs text-slate-500 dark:text-slate-400">{displayDate(draft.updated_at)}</span>
                         </span>
                       </button>
                       {canDelete(draft) && (
@@ -654,7 +655,7 @@ export const DraftsWorkspace: React.FC = () => {
                           type="button"
                           onClick={() => void removeDraft(draft)}
                           disabled={Boolean(busy)}
-                          className="shrink-0 self-start mt-2 mr-1.5 p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="shrink-0 self-start mt-2 mr-1.5 p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                           title="Xoá bản nháp này (không khôi phục được)"
                           aria-label={`Xoá bản nháp ${draft.title}`}
                         >
@@ -669,7 +670,7 @@ export const DraftsWorkspace: React.FC = () => {
 
             {daLuuList.length > 0 && (
               <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <p className="px-1 pb-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400 flex items-center gap-1.5">
+                <p className="px-1 pb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <FolderClock className="w-3.5 h-3.5" /> Bộ hồ sơ đã điền · giữ 7 ngày
                 </p>
                 <div className="space-y-1">
@@ -678,13 +679,13 @@ export const DraftsWorkspace: React.FC = () => {
                       key={ho.ma}
                       type="button"
                       onClick={() => setMoDaLuu(ho.ma)}
-                      className="w-full text-left p-3 rounded-xl border border-transparent hover:bg-slate-50 dark:hover:bg-slate-800"
+                      className="w-full text-left p-3 rounded-xl border border-transparent hover:bg-slate-100 dark:hover:bg-slate-800"
                     >
                       <span className="block text-xs font-bold text-slate-800 dark:text-slate-100 line-clamp-2">
                         {ho.ten}
                       </span>
                       <span className="mt-1.5 flex items-center justify-between gap-2">
-                        <span className="text-[9px] text-slate-500 flex items-center gap-1">
+                        <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
                           <Package className="w-3 h-3" />
                           {ho.so_file_con}/{ho.so_file} file
                           {ho.so_thieu > 0 && (
@@ -694,8 +695,8 @@ export const DraftsWorkspace: React.FC = () => {
                           )}
                         </span>
                         <span
-                          className={`text-[9px] ${
-                            ho.con_lai_ngay < 1 ? 'text-hds-red font-bold' : 'text-slate-400'
+                          className={`text-xs ${
+                            ho.con_lai_ngay < 1 ? 'text-hds-red font-bold' : 'text-slate-500 dark:text-slate-400'
                           }`}
                         >
                           {ho.con_lai_ngay < 1
@@ -736,9 +737,9 @@ export const DraftsWorkspace: React.FC = () => {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="font-bold text-base text-slate-900 dark:text-slate-100 break-words">{selected.title}</h2>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${statusMeta.cls}`}>{statusMeta.label}</span>
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded border ${statusMeta.cls}`}>{statusMeta.label}</span>
                   </div>
-                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                     {DOC_TYPE_LABELS[selected.document_type || selected.draft_type || 'other'] || selected.document_type || selected.draft_type}
                     {selected.current_version ? ` · Phiên bản ${selected.current_version}` : ''}
                     {selected.client_name ? ` · ${selected.client_name}` : ''}
@@ -820,7 +821,7 @@ export const DraftsWorkspace: React.FC = () => {
                     <div className="min-h-[420px] flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-center p-8">
                       <Sparkles className="w-9 h-9 text-hds-gold opacity-70" />
                       <p className="mt-3 text-sm font-bold text-slate-700 dark:text-slate-200">Chưa sinh nội dung</p>
-                      <p className="mt-1 text-xs text-slate-500">AI sẽ chỉ dùng bộ nguồn đã gắn và đánh dấu [CẦN BỔ SUNG] khi thiếu dữ liệu.</p>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">AI sẽ chỉ dùng bộ nguồn đã gắn và đánh dấu [CẦN BỔ SUNG] khi thiếu dữ liệu.</p>
                     </div>
                   )}
                 </section>
@@ -828,7 +829,7 @@ export const DraftsWorkspace: React.FC = () => {
                 <aside className="space-y-3">
                   <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800">
                     <h3 className="font-bold text-xs flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-600" /> Kiểm soát chất lượng</h3>
-                    <div className="mt-3 space-y-2 text-[11px] text-slate-600 dark:text-slate-300">
+                    <div className="mt-3 space-y-2 text-xs text-slate-600 dark:text-slate-300">
                       <p>Grounding: <strong>{latestGrounding || 'Chưa kiểm tra'}</strong></p>
                       <p>Chỗ cần bổ sung: <strong>{latestPlaceholders || selected.missing_fields?.length || 0}</strong></p>
                       {selected.instructions && <p className="pt-2 border-t border-slate-100 dark:border-slate-800 whitespace-pre-wrap">Yêu cầu: {selected.instructions}</p>}
@@ -844,20 +845,20 @@ export const DraftsWorkspace: React.FC = () => {
                     return (
                       <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800">
                         <h3 className="font-bold text-xs flex items-center gap-2"><ShieldAlert className="w-4 h-4 text-amber-600" /> Kiểm tra mâu thuẫn pháp lý</h3>
-                        <div className="mt-2 text-[11px] text-slate-600 dark:text-slate-300 space-y-2">
+                        <div className="mt-2 text-xs text-slate-600 dark:text-slate-300 space-y-2">
                           {!content ? (
-                            <p className="text-slate-500">Chạy sau khi có nội dung.</p>
+                            <p className="text-slate-500 dark:text-slate-400">Chạy sau khi có nội dung.</p>
                           ) : !cur ? (
-                            <p className="text-slate-500">Chưa kiểm tra bản này.</p>
+                            <p className="text-slate-500 dark:text-slate-400">Chưa kiểm tra bản này.</p>
                           ) : cur.status === 'running' ? (
-                            <p className="flex items-center gap-1.5 text-slate-500"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Đang trích cam kết, thời hạn, con số và đối chiếu luật… (1–3 phút)</p>
+                            <p className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Đang trích cam kết, thời hạn, con số và đối chiếu luật… (1–3 phút)</p>
                           ) : cur.status === 'error' ? (
                             <p className="text-red-600">Lỗi: {cur.error || 'không rõ'}</p>
                           ) : (
                             <>
                               <p className="flex flex-wrap items-center gap-2">
                                 <span className={`px-2 py-0.5 rounded-full font-bold ${meta?.cls || ''}`}>{meta?.label || cur.ket_luan}</span>
-                                <span className="text-slate-500">{cur.so_canh_bao} cảnh báo / {cur.so_muc} mục · v{cur.version_no}{cur.phuong_phap ? ` · ${cur.phuong_phap === 'quy_tac' ? 'quy tắc' : 'quy tắc + AI'}` : ''}</span>
+                                <span className="text-slate-500 dark:text-slate-400">{cur.so_canh_bao} cảnh báo / {cur.so_muc} mục · v{cur.version_no}{cur.phuong_phap ? ` · ${cur.phuong_phap === 'quy_tac' ? 'quy tắc' : 'quy tắc + AI'}` : ''}</span>
                               </p>
                               {shown.length > 0 && (
                                 <ul className="space-y-1.5 max-h-[320px] overflow-y-auto">
@@ -866,13 +867,13 @@ export const DraftsWorkspace: React.FC = () => {
                                     return (
                                       <li key={i} className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800">
                                         <p className="flex flex-wrap items-center gap-1.5">
-                                          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${m.cls}`}>{m.label}</span>
+                                          <span className={`text-xs font-bold px-1.5 py-0.5 rounded ${m.cls}`}>{m.label}</span>
                                           <span className="font-semibold">{LOAI_MUC_LABEL[it.loai] || it.loai}</span>
-                                          {it.vi_tri && <span className="text-slate-400">· {it.vi_tri}</span>}
+                                          {it.vi_tri && <span className="text-slate-500 dark:text-slate-400">· {it.vi_tri}</span>}
                                         </p>
-                                        {it.trich && <p className="mt-1 italic text-slate-500 border-l-2 border-slate-300 pl-2 break-words">{it.trich}</p>}
+                                        {it.trich && <p className="mt-1 italic text-slate-500 dark:text-slate-400 border-l-2 border-slate-300 pl-2 break-words">{it.trich}</p>}
                                         {it.ly_do && <p className="mt-1">{it.ly_do}</p>}
-                                        {it.can_cu && <p className="mt-0.5 text-[10px] text-slate-500">Căn cứ: {it.can_cu}</p>}
+                                        {it.can_cu && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Căn cứ: {it.can_cu}</p>}
                                       </li>
                                     );
                                   })}
@@ -884,7 +885,7 @@ export const DraftsWorkspace: React.FC = () => {
                                 </button>
                               )}
                               {showAllCheckItems && items.length > 0 && (
-                                <button type="button" onClick={() => setShowAllCheckItems(false)} className="text-slate-500 hover:underline">Thu gọn</button>
+                                <button type="button" onClick={() => setShowAllCheckItems(false)} className="text-slate-500 dark:text-slate-400 hover:underline">Thu gọn</button>
                               )}
                             </>
                           )}
@@ -893,7 +894,7 @@ export const DraftsWorkspace: React.FC = () => {
                               type="button"
                               onClick={() => void runCheck()}
                               disabled={Boolean(busy) || cur?.status === 'running'}
-                              className="mt-1 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-400 text-amber-800 dark:text-amber-300 font-bold text-[11px] disabled:opacity-50"
+                              className="mt-1 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-400 text-amber-800 dark:text-amber-300 font-bold text-xs disabled:opacity-50"
                             >
                               {busy === 'check' ? <Loader2 className="w-3 h-3 animate-spin" /> : <ShieldAlert className="w-3 h-3" />} Kiểm tra lại
                             </button>
@@ -908,15 +909,15 @@ export const DraftsWorkspace: React.FC = () => {
                     {evidence.length ? (
                       <div className="mt-3 space-y-2 max-h-[420px] overflow-y-auto">
                         {evidence.map((source, index) => (
-                          <div key={`${source.chunk_id ?? source.document_id ?? index}`} className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-[10px]">
+                          <div key={`${source.chunk_id ?? source.document_id ?? index}`} className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-xs">
                             <p className="font-bold text-slate-700 dark:text-slate-200">{source.title || source.document_title || 'Tài liệu nguồn'}</p>
-                            {(source.page_number ?? source.page) != null && <p className="mt-0.5 text-slate-500">Trang {source.page_number ?? source.page}</p>}
+                            {(source.page_number ?? source.page) != null && <p className="mt-0.5 text-slate-500 dark:text-slate-400">Trang {source.page_number ?? source.page}</p>}
                             {(source.quote ?? source.snippet) && <p className="mt-1.5 border-l-2 border-hds-gold pl-2 leading-relaxed text-slate-600 dark:text-slate-300">{source.quote ?? source.snippet}</p>}
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
+                      <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                         Chưa có snapshot bằng chứng. Không phê duyệt nếu tài liệu có kết luận chưa truy vết được.
                       </p>
                     )}
@@ -934,13 +935,13 @@ export const DraftsWorkspace: React.FC = () => {
             <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 sticky top-0 bg-white dark:bg-slate-900 rounded-t-2xl">
               <div className="min-w-0">
                 <h3 className="font-bold text-sm flex items-center gap-2"><GitCompare className="w-4 h-4 text-hds-gold" /> So sánh phiên bản — {selected.title}</h3>
-                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">Phần xoá gạch đỏ, phần thêm xanh; xuất Word có track changes để chấp nhận / từ chối từng chỗ.</p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Phần xoá gạch đỏ, phần thêm xanh; xuất Word có track changes để chấp nhận / từ chối từng chỗ.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <select value={cmpTu} onChange={(e) => setCmpTu(Number(e.target.value))} className="px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 dark:bg-slate-800">
                   {Array.from({ length: selected.current_version || 0 }, (_, i) => i + 1).map((v) => <option key={v} value={v}>v{v}</option>)}
                 </select>
-                <span className="text-slate-400">→</span>
+                <span className="text-slate-500 dark:text-slate-400">→</span>
                 <select value={cmpDen} onChange={(e) => setCmpDen(Number(e.target.value))} className="px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 dark:bg-slate-800">
                   {Array.from({ length: selected.current_version || 0 }, (_, i) => i + 1).map((v) => <option key={v} value={v}>v{v}</option>)}
                 </select>
@@ -957,9 +958,9 @@ export const DraftsWorkspace: React.FC = () => {
             </div>
             <div className="p-5">
               {cmpBusy ? (
-                <div className="py-10 flex items-center justify-center gap-2 text-xs text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Đang so sánh…</div>
+                <div className="py-10 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400"><Loader2 className="w-4 h-4 animate-spin" /> Đang so sánh…</div>
               ) : cmpTu === cmpDen ? (
-                <p className="text-xs text-slate-500">Chọn hai phiên bản khác nhau.</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Chọn hai phiên bản khác nhau.</p>
               ) : cmpResult ? (
                 <DiffView ketQua={cmpResult} labelCu={`Phiên bản ${cmpResult.tu}`} labelMoi={`Phiên bản ${cmpResult.den}`} />
               ) : null}
@@ -980,7 +981,7 @@ export const DraftsWorkspace: React.FC = () => {
                     ? `Điền bộ hồ sơ «${boMauChon.ten}»`
                     : 'Tạo bản nháp'}
                 </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   {theoBanCu
                     ? 'Không cần mã chỗ trống — AI đọc bộ cũ rồi thay thông tin sang khách mới.'
                     : boMauChon
@@ -1049,12 +1050,12 @@ export const DraftsWorkspace: React.FC = () => {
                     </optgroup>
                   </select>
                   {theoBanCu ? (
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       Tải lên bộ hồ sơ của một khách đã làm xong + thông tin khách mới; AI đọc hiểu
                       rồi thay thông tin chủ thể, giữ nguyên định dạng và điều khoản.
                     </p>
                   ) : boMauChon ? (
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       {boMauChon.mo_ta
                         ? `${boMauChon.mo_ta} — `
                         : ''}
@@ -1063,7 +1064,7 @@ export const DraftsWorkspace: React.FC = () => {
                     </p>
                   ) : (
                     selectedTemplate?.description && (
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400">{selectedTemplate.description}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{selectedTemplate.description}</p>
                     )
                 )}
               </label>
@@ -1099,7 +1100,7 @@ export const DraftsWorkspace: React.FC = () => {
                       const label = spec.label || spec.name || spec.key || `Trường ${index + 1}`;
                       return (
                         <label key={key} className="space-y-1">
-                          <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                             {label}{spec.required !== false ? ' *' : ''}
                           </span>
                           <input
@@ -1125,7 +1126,7 @@ export const DraftsWorkspace: React.FC = () => {
                     <p className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                       <ScanLine className="w-4 h-4 text-hds-gold" /> Tự điền từ hồ sơ
                     </p>
-                    <p className="mt-0.5 text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">
+                    <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                       Tải CCCD / sơ yếu lý lịch / CV (PDF, ảnh chụp, DOCX) — hệ thống bóc họ tên,
                       số CCCD, địa chỉ… điền sẵn; ô bạn đã gõ tay được giữ nguyên.
                     </p>
@@ -1139,7 +1140,7 @@ export const DraftsWorkspace: React.FC = () => {
                   />
                   <label
                     htmlFor="autofill-file-input"
-                    className={`shrink-0 px-3 py-2 rounded-xl border text-[11px] font-bold cursor-pointer flex items-center gap-1.5 ${
+                    className={`shrink-0 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer flex items-center gap-1.5 ${
                       autofillBusy
                         ? 'opacity-60 pointer-events-none border-slate-300 dark:border-slate-700'
                         : 'border-hds-navy text-hds-navy dark:text-blue-300 dark:border-blue-700 hover:bg-hds-soft dark:hover:bg-slate-800'
@@ -1164,7 +1165,7 @@ export const DraftsWorkspace: React.FC = () => {
                     <div className="mt-3 grid sm:grid-cols-2 gap-3">
                       {extraEntries.map(([key, value]) => (
                         <label key={key} className="space-y-1">
-                          <span className="flex items-center justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                          <span className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300">
                             <span>{fieldLabels[key] || key}</span>
                             <button
                               type="button"
@@ -1176,7 +1177,7 @@ export const DraftsWorkspace: React.FC = () => {
                                   return { ...prev, input_data: next };
                                 })
                               }
-                              className="text-slate-400 hover:text-hds-red"
+                              className="text-slate-500 dark:text-slate-400 hover:text-hds-red"
                             >
                               <X className="w-3 h-3" />
                             </button>
@@ -1214,7 +1215,7 @@ export const DraftsWorkspace: React.FC = () => {
               <div>
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Tài liệu nguồn ({form.source_document_ids?.length || 0})</span>
-                  {Boolean(form.source_document_ids?.length) && <button type="button" onClick={() => setForm((prev) => ({ ...prev, source_document_ids: [] }))} className="text-[10px] text-hds-red font-semibold">Bỏ chọn</button>}
+                  {Boolean(form.source_document_ids?.length) && <button type="button" onClick={() => setForm((prev) => ({ ...prev, source_document_ids: [] }))} className="text-xs text-hds-red font-semibold">Bỏ chọn</button>}
                 </div>
                 <div className="mt-2 flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                   <Search className="w-4 h-4 text-slate-400" />
@@ -1224,13 +1225,13 @@ export const DraftsWorkspace: React.FC = () => {
                   {filteredSources.length ? filteredSources.map((doc) => {
                     const checked = form.source_document_ids?.includes(doc.id) || false;
                     return (
-                      <label key={doc.id} className={`flex items-start gap-2 p-2 rounded-lg cursor-pointer ${checked ? 'bg-blue-50 dark:bg-blue-950/40' : 'hover:bg-slate-50 dark:hover:bg-slate-800'}`}>
+                      <label key={doc.id} className={`flex items-start gap-2 p-2 rounded-lg cursor-pointer ${checked ? 'bg-blue-50 dark:bg-blue-950/40' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
                         <input type="checkbox" className="sr-only" checked={checked} onChange={() => setForm((prev) => ({ ...prev, source_document_ids: checked ? (prev.source_document_ids || []).filter((id) => id !== doc.id) : [...(prev.source_document_ids || []), doc.id] }))} />
                         <span className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 ${checked ? 'bg-hds-navy border-hds-navy text-hds-gold' : 'border-slate-300 dark:border-slate-600'}`}>{checked && <Check className="w-3 h-3" />}</span>
-                        <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 break-words">{doc.title}</span>
+                        <span className="text-xs font-medium text-slate-700 dark:text-slate-200 break-words">{doc.title}</span>
                       </label>
                     );
-                  }) : <p className="py-5 text-center text-[11px] text-slate-500">Không có nguồn phù hợp.</p>}
+                  }) : <p className="py-5 text-center text-xs text-slate-500 dark:text-slate-400">Không có nguồn phù hợp.</p>}
                 </div>
               </div>
               </>
@@ -1238,7 +1239,7 @@ export const DraftsWorkspace: React.FC = () => {
             </div>
 
             <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
-              <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
                 {boMauChon || theoBanCu ? 'Đóng' : 'Huỷ'}
               </button>
               {!boMauChon && !theoBanCu && (
@@ -1277,7 +1278,7 @@ export const DraftsWorkspace: React.FC = () => {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="font-bold text-sm">Tạo phiên bản sửa</h3>
-                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                   Bản hiện tại được giữ nguyên để truy vết; hệ thống tạo một version mới.
                 </p>
               </div>
@@ -1295,7 +1296,7 @@ export const DraftsWorkspace: React.FC = () => {
               className="mt-4 w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 dark:bg-slate-800 text-xs resize-y outline-none focus:ring-2 focus:ring-hds-blue"
             />
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setShowRevise(false)} className="px-4 py-2 text-xs font-semibold text-slate-500">
+              <button type="button" onClick={() => setShowRevise(false)} className="px-4 py-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 Huỷ
               </button>
               <button type="submit" disabled={!revisionInstructions.trim() || busy === 'revise'} className="px-4 py-2 rounded-xl bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-2 disabled:opacity-50">
@@ -1323,7 +1324,7 @@ export const DraftsWorkspace: React.FC = () => {
                 <h3 className="font-bold text-sm flex items-center gap-2">
                   <ListChecks className="w-4 h-4 text-hds-gold" /> Điền chỗ trống ({placeholders.length})
                 </h3>
-                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                   Giá trị bạn điền thay thẳng vào bản nháp và lưu thành phiên bản mới.
                   Ô bỏ trống giữ nguyên dấu [CẦN BỔ SUNG] để điền sau.
                 </p>
@@ -1336,7 +1337,7 @@ export const DraftsWorkspace: React.FC = () => {
             <div className="mt-4 space-y-3">
               {placeholders.map((item, index) => (
                 <label key={`${index}-${item.hint}`} className="block space-y-1">
-                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                     {index + 1}. {item.hint || 'Chỗ trống chưa ghi rõ cần gì'}
                   </span>
                   <input
@@ -1357,7 +1358,7 @@ export const DraftsWorkspace: React.FC = () => {
             </div>
 
             <div className="mt-5 flex justify-end gap-2">
-              <button type="button" onClick={() => setShowFill(false)} className="px-4 py-2 text-xs font-semibold text-slate-500">
+              <button type="button" onClick={() => setShowFill(false)} className="px-4 py-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 Huỷ
               </button>
               <button
@@ -1387,7 +1388,7 @@ export const DraftsWorkspace: React.FC = () => {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="font-bold text-sm">Phê duyệt phiên bản {selected.current_version}</h3>
-                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                   Sau khi duyệt, bản này bị khoá và mới được xem là tài liệu hoàn tất.
                 </p>
               </div>
@@ -1403,9 +1404,9 @@ export const DraftsWorkspace: React.FC = () => {
                     type="checkbox"
                     checked={allowPlaceholders}
                     onChange={(event) => setAllowPlaceholders(event.target.checked)}
-                    className="mt-0.5 accent-[#1f3864]"
+                    className="mt-0.5 accent-hds-navy"
                   />
-                  <span className="text-[11px] leading-relaxed text-amber-900 dark:text-amber-200">
+                  <span className="text-xs leading-relaxed text-amber-900 dark:text-amber-200">
                     Tôi xác nhận đã kiểm tra và chấp nhận <strong>{latestPlaceholders}</strong> chỗ [CẦN BỔ SUNG].
                   </span>
                 </label>
@@ -1417,9 +1418,9 @@ export const DraftsWorkspace: React.FC = () => {
                     type="checkbox"
                     checked={confirmNeedsReview}
                     onChange={(event) => setConfirmNeedsReview(event.target.checked)}
-                    className="mt-0.5 accent-[#1f3864]"
+                    className="mt-0.5 accent-hds-navy"
                   />
-                  <span className="text-[11px] leading-relaxed text-red-900 dark:text-red-200">
+                  <span className="text-xs leading-relaxed text-red-900 dark:text-red-200">
                     Grounding hiện là <strong>{latestGrounding || 'chưa kiểm tra'}</strong>. Tôi đã tự đối chiếu bản gốc và chịu trách nhiệm phê duyệt.
                   </span>
                 </label>
@@ -1438,7 +1439,7 @@ export const DraftsWorkspace: React.FC = () => {
             </div>
 
             <div className="mt-5 flex justify-end gap-2">
-              <button type="button" onClick={closeApprove} className="px-4 py-2 text-xs font-semibold text-slate-500">Huỷ</button>
+              <button type="button" onClick={closeApprove} className="px-4 py-2 text-xs font-semibold text-slate-500 dark:text-slate-400">Huỷ</button>
               <button
                 type="submit"
                 disabled={

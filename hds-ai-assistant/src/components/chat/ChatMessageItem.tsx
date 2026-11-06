@@ -55,7 +55,7 @@ const TimingPanel: React.FC<{ t: ChatTimings }> = ({ t }) => {
     tok && ms ? `${Math.round(tok / (ms / 1000))} token/giây` : '—';
 
   return (
-    <div className="text-[11px] bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-3 space-y-1.5">
+    <div className="text-xs bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-3 space-y-1.5">
       <div className="font-semibold text-slate-700 dark:text-slate-200">Thời gian đi vào đâu</div>
       {rows.map(([label, ms, hint]) =>
         typeof ms === 'number' ? (
@@ -308,7 +308,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({ message }) => 
                   {message.text}
                 </p>
               </div>
-              <div className="flex items-center justify-end gap-2 mt-1 pr-1 text-[10px] text-slate-400 dark:text-slate-500">
+              <div className="flex items-center justify-end gap-2 mt-1 pr-1 text-xs text-slate-500 dark:text-slate-400">
                 {usedFiles.length > 0 && (
                   <span className="flex items-center gap-0.5 truncate">
                     <FileText className="w-3 h-3 shrink-0" />
@@ -347,7 +347,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({ message }) => 
               {isUser ? 'Bạn' : 'Trợ lý AI HDS'}
             </span>
 
-            <div className="flex items-center gap-2 text-[11px] text-slate-400 dark:text-slate-500 shrink-0">
+            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 shrink-0">
               {typeof message.latency_ms === 'number' && (
                 <button
                   type="button"
@@ -368,7 +368,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({ message }) => 
           {showTiming && message.timings && <TimingPanel t={message.timings} />}
 
           {(message.used_method || usedFiles.length > 0) && (
-            <div className="flex flex-wrap gap-1.5 text-[10px] font-medium">
+            <div className="flex flex-wrap gap-1.5 text-xs font-medium">
               {message.used_method && (
                 <span className="bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800 px-2 py-0.5 rounded-md flex items-center gap-1">
                   <Sliders className="w-3 h-3" />
@@ -389,7 +389,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({ message }) => 
 
           {!message.isStreaming && groundingMeta && (
             <div
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[10px] font-bold ${groundingMeta.cls}`}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold ${groundingMeta.cls}`}
             >
               {message.grounding_status === 'grounded' || message.grounding_status === 'verified' ? (
                 <CheckCircle2 className="w-3.5 h-3.5" />
@@ -401,7 +401,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({ message }) => 
           )}
 
           {!message.isStreaming && message.answer_mode && answerModeLabel[message.answer_mode] && (
-            <div className="inline-flex items-center gap-1.5 ml-1.5 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-semibold">
+            <div className="inline-flex items-center gap-1.5 ml-1.5 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold">
               <FileText className="w-3.5 h-3.5" />
               {answerModeLabel[message.answer_mode]}
             </div>
@@ -522,20 +522,20 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({ message }) => 
 
           {/* Hàng thao tác: lưu ghi chú + báo cáo chất lượng — mỗi cái có Hoàn tác */}
           {canNote && (
-            <div className="flex flex-wrap items-center gap-x-1 gap-y-1.5 pt-1 opacity-50 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-1.5 pt-1">
               {/* Lưu note / đã ghi chú + hoàn tác */}
               {notedId == null ? (
                 <button
                   onClick={handleSaveNote}
                   title="Lưu câu trả lời này vào ghi chú"
                   aria-label="Lưu vào ghi chú"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-hds-navy dark:hover:text-blue-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-hds-navy dark:hover:text-blue-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 >
                   <StickyNote className="w-3.5 h-3.5" />
                   Lưu note
                 </button>
               ) : (
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-hds-green dark:text-emerald-400">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-hds-green dark:text-emerald-400">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   Đã ghi chú
                   <button
@@ -552,7 +552,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({ message }) => 
                 <>
                   <span className="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-1" />
                   {sent ? (
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                       {sent === 'good' ? (
                         <>
                           <ThumbsUp className="w-3.5 h-3.5 text-hds-green" />
@@ -579,7 +579,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({ message }) => 
                         disabled={sending}
                         title="Câu trả lời tốt"
                         aria-label="Báo cáo: câu trả lời tốt"
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-hds-green hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors"
+                        className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-hds-green hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors"
                       >
                         <ThumbsUp className="w-3.5 h-3.5" />
                       </button>
@@ -588,7 +588,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({ message }) => 
                         disabled={sending}
                         title="Báo cáo câu trả lời chưa ổn"
                         aria-label="Báo cáo: câu trả lời chưa tốt"
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-hds-red hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                        className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-hds-red hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
                       >
                         <ThumbsDown className="w-3.5 h-3.5" />
                       </button>
@@ -604,7 +604,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({ message }) => 
       {/* Popup báo cáo — mở khi bấm 👎 */}
       {noteOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
           onClick={() => {
             setNoteOpen(false);
             setNote('');
@@ -622,7 +622,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({ message }) => 
                 <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
                   Báo cáo câu trả lời chưa ổn
                 </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
                   Ghi rõ sai ở đâu, thiếu căn cứ nào. Quản trị sẽ sửa lại và dạy AI để lần sau gặp
                   câu tương tự trả lời đúng.
                 </p>

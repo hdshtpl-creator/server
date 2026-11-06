@@ -43,10 +43,10 @@ const CitationChip: React.FC<{
     disabled={!valid}
     onClick={() => valid && onClick?.(n)}
     title={valid ? `Mở Nguồn ${n}` : `Nguồn ${n} không có trong danh sách`}
-    className={`inline-flex items-center justify-center align-super text-[9px] font-bold rounded-full min-w-[16px] h-4 px-0.5 mx-0.5 border transition-colors ${
+    className={`relative after:absolute after:top-1/2 after:left-1/2 after:w-6 after:h-6 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] inline-flex items-center justify-center align-super text-[9px] font-bold rounded-full min-w-[16px] h-4 px-0.5 mx-0.5 border transition-colors ${
       valid
         ? 'bg-hds-soft dark:bg-blue-950 text-hds-navy dark:text-blue-300 border-blue-200 dark:border-blue-800 hover:bg-hds-navy hover:text-white dark:hover:bg-blue-600 cursor-pointer'
-        : 'bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700 cursor-default'
+        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 cursor-default'
     }`}
   >
     {n}

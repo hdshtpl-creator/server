@@ -3,6 +3,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { Header } from './components/Header';
 import { BanMoiBanner } from './components/BanMoiBanner';
 import { ToastContainer } from './components/ToastContainer';
+import { XacNhanHost } from './components/common/XacNhan';
 import { ChatLayout } from './components/chat/ChatLayout';
 import { AdminLayout } from './components/admin/AdminLayout';
 import { LoginScreen } from './components/auth/LoginScreen';
@@ -78,7 +79,7 @@ const MainContent: React.FC = () => {
         ) : showLegal ? (
           <React.Suspense
             fallback={
-              <div className="flex-1 flex items-center justify-center gap-2 text-sm text-slate-500">
+              <div className="flex-1 flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
                 <Loader2 className="w-5 h-5 animate-spin" /> Đang mở khu kiểm tra pháp lý…
               </div>
             }
@@ -88,7 +89,7 @@ const MainContent: React.FC = () => {
         ) : showDrafts ? (
           <React.Suspense
             fallback={
-              <div className="flex-1 flex items-center justify-center gap-2 text-sm text-slate-500">
+              <div className="flex-1 flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
                 <Loader2 className="w-5 h-5 animate-spin" /> Đang mở khu soạn tài liệu…
               </div>
             }
@@ -108,6 +109,7 @@ export default function App() {
   return (
     <AppProvider>
       <MainContent />
+      <XacNhanHost />
     </AppProvider>
   );
 }

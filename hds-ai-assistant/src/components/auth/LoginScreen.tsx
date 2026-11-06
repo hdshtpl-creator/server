@@ -78,7 +78,7 @@ export const LoginScreen: React.FC = () => {
               <span>Đăng nhập hệ thống</span>
             </h2>
             {isMockMode && (
-              <span className="text-[10px] bg-hds-gold/20 text-amber-200 px-2 py-0.5 rounded font-bold border border-hds-gold/40 shrink-0">
+              <span className="text-xs bg-hds-gold/20 text-amber-200 px-2 py-0.5 rounded font-bold border border-hds-gold/40 shrink-0">
                 Dữ liệu giả lập
               </span>
             )}
@@ -109,7 +109,7 @@ export const LoginScreen: React.FC = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="ten.ban@hdslaw.vn"
-                  className="w-full pl-9 pr-3 py-2.5 bg-slate-900/80 border border-slate-700 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-hds-gold focus:ring-2 focus:ring-hds-gold/30 text-xs font-mono transition-colors"
+                  className="w-full pl-9 pr-3 py-2.5 bg-slate-900/80 border border-slate-700 rounded-xl text-slate-100 placeholder-slate-400 focus:outline-none focus:border-hds-gold focus:ring-2 focus:ring-hds-gold/30 text-xs font-mono transition-colors"
                 />
               </div>
             </div>
@@ -128,7 +128,7 @@ export const LoginScreen: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-9 pr-10 py-2.5 bg-slate-900/80 border border-slate-700 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-hds-gold focus:ring-2 focus:ring-hds-gold/30 text-xs transition-colors"
+                  className="w-full pl-9 pr-10 py-2.5 bg-slate-900/80 border border-slate-700 rounded-xl text-slate-100 placeholder-slate-400 focus:outline-none focus:border-hds-gold focus:ring-2 focus:ring-hds-gold/30 text-xs transition-colors"
                 />
                 <button
                   type="button"
@@ -161,7 +161,7 @@ export const LoginScreen: React.FC = () => {
           </form>
 
           <div className="pt-4 border-t border-slate-700">
-            <div className="flex items-start gap-2 text-[11px] text-slate-400 bg-slate-900/50 border border-slate-700 rounded-lg p-2.5">
+            <div className="flex items-start gap-2 text-xs text-slate-400 bg-slate-900/50 border border-slate-700 rounded-lg p-2.5">
               <Info className="w-3.5 h-3.5 shrink-0 mt-px text-hds-gold" />
               <span>
                 Tài khoản do quản trị viên của HDS cấp. Quên mật khẩu hoặc chưa có tài khoản:
@@ -171,9 +171,8 @@ export const LoginScreen: React.FC = () => {
           </div>
         </div>
 
-        <p className="text-[11px] text-slate-500 text-center">
-          © {new Date().getFullYear()} HDS Law Firm — Phân quyền dữ liệu bằng PostgreSQL Row Level
-          Security
+        <p className="text-xs text-slate-400 text-center">
+          © {new Date().getFullYear()} HDS Law Firm
         </p>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { xacNhan } from '../common/XacNhan';
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import * as api from '../../api';
@@ -149,7 +150,7 @@ export const ConversationSidebar: React.FC = () => {
       showToast('Hãy chờ câu trả lời hiện tại được lưu xong.', 'info');
       return;
     }
-    if (!window.confirm(`Xoá hội thoại "${title}"? Toàn bộ tin nhắn trong đó sẽ mất.`)) return;
+    if (!(await xacNhan(`Xoá hội thoại "${title}"?\n\nToàn bộ tin nhắn trong đó sẽ mất.`, { nutXacNhan: 'Xoá', nguyHiem: true }))) return;
     try {
       await deleteConversation(id);
     } catch (err: any) {
@@ -161,7 +162,7 @@ export const ConversationSidebar: React.FC = () => {
     <>
       {isSidebarOpen && (
         <div
-          className="lg:hidden fixed inset-0 top-16 bg-slate-900/50 z-20 animate-fade-in"
+          className="lg:hidden fixed inset-0 top-16 bg-slate-950/60 backdrop-blur-sm z-20 animate-fade-in"
           onClick={() => setSidebarOpen(false)}
           role="presentation"
         />
@@ -199,7 +200,7 @@ export const ConversationSidebar: React.FC = () => {
           </div>
 
           {searching && (
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-400 px-1">
+            <div className="flex items-center gap-1.5 text-xs text-slate-400 px-1">
               <Loader2 className="w-3 h-3 animate-spin" />
               Đang tìm…
             </div>
@@ -208,7 +209,7 @@ export const ConversationSidebar: React.FC = () => {
           {searched && !searching && (
             <div className="space-y-1 max-h-48 overflow-y-auto">
               {results.length === 0 ? (
-                <p className="text-[11px] text-slate-500 px-1 py-1">Không thấy đoạn nào khớp.</p>
+                <p className="text-xs text-slate-300 px-1 py-1">Không thấy đoạn nào khớp.</p>
               ) : (
                 results.map((r) => (
                   <button
@@ -217,16 +218,16 @@ export const ConversationSidebar: React.FC = () => {
                     className="w-full text-left bg-white/5 hover:bg-white/10 rounded-lg p-2 transition-colors"
                   >
                     <span className="flex items-center justify-between gap-2">
-                      <span className="text-[9px] font-bold uppercase tracking-wider text-hds-gold/80">
+                      <span className="text-xs font-bold uppercase tracking-wider text-hds-gold/80">
                         {r.role === 'user' ? 'Bạn hỏi' : 'Trợ lý'}
                       </span>
                       {r.conversation_title && (
-                        <span className="text-[9px] text-slate-400 truncate max-w-[55%]">
+                        <span className="text-xs text-slate-400 truncate max-w-[55%]">
                           {r.conversation_title}
                         </span>
                       )}
                     </span>
-                    <span className="block text-[11px] text-slate-300 leading-snug line-clamp-2 mt-0.5">
+                    <span className="block text-xs text-slate-300 leading-snug line-clamp-2 mt-0.5">
                       {r.content}
                     </span>
                   </button>
@@ -238,13 +239,13 @@ export const ConversationSidebar: React.FC = () => {
 
         {/* Danh sách hội thoại */}
         <div className="flex-1 flex flex-col min-h-0">
-          <div className="px-3 pt-3 pb-1 flex items-center gap-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+          <div className="px-3 pt-3 pb-1 flex items-center gap-1.5 text-xs font-bold text-slate-400 uppercase tracking-wider">
             <MessageSquare className="w-3.5 h-3.5 text-hds-gold" />
             Cuộc trò chuyện
           </div>
           <div className="flex-1 overflow-y-auto px-2 pb-2 space-y-0.5 min-h-0">
             {conversations.length === 0 ? (
-              <p className="text-[11px] text-slate-500 px-2 py-2 leading-relaxed">
+              <p className="text-xs text-slate-300 px-2 py-2 leading-relaxed">
                 Chưa có hội thoại nào. Bấm "Cuộc trò chuyện mới" và đặt câu hỏi để bắt đầu.
               </p>
             ) : (
@@ -290,7 +291,7 @@ export const ConversationSidebar: React.FC = () => {
                         >
                           {c.title}
                         </span>
-                        <span className="block text-[9px] text-slate-500 mt-0.5">
+                        <span className="block text-xs text-slate-300 mt-0.5">
                           {c.message_count} tin nhắn
                         </span>
                       </button>
@@ -336,7 +337,7 @@ export const ConversationSidebar: React.FC = () => {
 
           {/* Ghi chú cá nhân — khối ở dưới, cuộn riêng */}
           <div className="border-t border-white/10 flex flex-col max-h-[38%]">
-            <div className="px-3 pt-2.5 pb-1 flex items-center gap-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+            <div className="px-3 pt-2.5 pb-1 flex items-center gap-1.5 text-xs font-bold text-slate-400 uppercase tracking-wider">
               <StickyNote className="w-3.5 h-3.5 text-hds-gold" />
               Ghi chú của tôi
             </div>
@@ -354,7 +355,7 @@ export const ConversationSidebar: React.FC = () => {
                     }
                   }}
                   placeholder="Ghi nhanh điều cần nhớ… (Ctrl+Enter để lưu)"
-                  className="flex-1 px-2.5 py-1.5 bg-white/5 border border-white/10 rounded-lg text-[11px] text-slate-100 placeholder-slate-400 focus:ring-2 focus:ring-hds-gold/60 focus:outline-none resize-none"
+                  className="flex-1 px-2.5 py-1.5 bg-white/5 border border-white/10 rounded-lg text-xs text-slate-100 placeholder-slate-400 focus:ring-2 focus:ring-hds-gold/60 focus:outline-none resize-none"
                 />
                 <button
                   onClick={handleAddNote}
@@ -373,7 +374,7 @@ export const ConversationSidebar: React.FC = () => {
 
             <div className="flex-1 overflow-y-auto px-3 pb-3 space-y-1.5 min-h-0">
               {notes.length === 0 ? (
-                <p className="text-[11px] text-slate-500 px-1 py-1 leading-relaxed">
+                <p className="text-xs text-slate-300 px-1 py-1 leading-relaxed">
                   Chưa có ghi chú. Ghi ở trên, hoặc bấm "Lưu note" dưới một câu trả lời.
                 </p>
               ) : (
@@ -383,12 +384,12 @@ export const ConversationSidebar: React.FC = () => {
                     className="group bg-white/5 hover:bg-white/[0.08] border border-white/10 rounded-lg p-2.5 transition-colors"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-[11px] text-slate-200 leading-relaxed break-words whitespace-pre-wrap flex-1">
+                      <p className="text-xs text-slate-200 leading-relaxed break-words whitespace-pre-wrap flex-1">
                         {n.content}
                       </p>
                       <button
                         onClick={() => removeNote(n.id).catch(() => showToast('Không xoá được.', 'error'))}
-                        className="p-1 rounded text-slate-500 hover:text-red-300 hover:bg-red-500/15 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-all shrink-0"
+                        className="p-1 rounded text-slate-300 hover:text-red-300 hover:bg-red-500/15 opacity-70 group-hover:opacity-100 focus-visible:opacity-100 transition-all shrink-0"
                         title="Xoá ghi chú"
                         aria-label="Xoá ghi chú"
                       >
@@ -396,11 +397,11 @@ export const ConversationSidebar: React.FC = () => {
                       </button>
                     </div>
                     <div className="flex items-center gap-2 mt-1.5">
-                      <span className="text-[9px] text-slate-500 font-mono">{n.created_at}</span>
+                      <span className="text-xs text-slate-300 font-mono">{n.created_at}</span>
                       {n.source_message_id && (
                         <button
                           onClick={() => jumpToMessage(n.source_message_id as number)}
-                          className="text-[9px] text-hds-gold/80 hover:text-hds-gold inline-flex items-center gap-0.5"
+                          className="text-xs text-hds-gold/80 hover:text-hds-gold inline-flex items-center gap-0.5"
                           title="Tới câu trả lời gốc"
                         >
                           <CornerDownLeft className="w-2.5 h-2.5" />

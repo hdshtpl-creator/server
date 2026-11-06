@@ -633,7 +633,7 @@ export const ChatLayout: React.FC = () => {
             </h2>
 
             {attachments.length > 0 && (
-              <span className="hidden sm:flex items-center gap-1 bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 border border-blue-300 dark:border-blue-800 text-[11px] px-2.5 py-1 rounded-full shrink-0">
+              <span className="hidden sm:flex items-center gap-1 bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 border border-blue-300 dark:border-blue-800 text-xs px-2.5 py-1 rounded-full shrink-0">
                 <FileText className="w-3.5 h-3.5 shrink-0" />
                 <span className="font-medium">
                   {attachments.length} file đính kèm
@@ -645,7 +645,7 @@ export const ChatLayout: React.FC = () => {
           <div className="flex items-center gap-2 shrink-0">
             {/* Hạn mức câu hỏi — chỉ hiện với tài khoản khách hàng */}
             {isClient && quota && (
-              <span className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800">
+              <span className="text-xs font-semibold px-2.5 py-1 rounded-lg border bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800">
                 Đã dùng {quota.used}/{quota.limit} lượt tháng này
               </span>
             )}
@@ -662,10 +662,10 @@ export const ChatLayout: React.FC = () => {
                   type="checkbox"
                   checked={useMethod}
                   onChange={(e) => setUseMethod(e.target.checked)}
-                  className="w-3.5 h-3.5 accent-[#1f3864] cursor-pointer"
+                  className="w-4 h-4 accent-hds-navy cursor-pointer"
                 />
                 <Sliders className="w-3.5 h-3.5 text-hds-navy dark:text-blue-400" />
-                <span className="font-semibold text-slate-700 dark:text-slate-300 hidden sm:inline">
+                <span className="font-semibold text-slate-700 dark:text-slate-300 hidden lg:inline">
                   Mẫu phương pháp
                 </span>
               </label>
@@ -692,12 +692,12 @@ export const ChatLayout: React.FC = () => {
                 className={`flex items-center gap-1.5 font-semibold text-xs px-3 py-1.5 rounded-xl border transition-colors disabled:opacity-50 ${
                   selectedSourceIds.length > 0
                     ? 'bg-blue-50 dark:bg-blue-950/60 text-hds-navy dark:text-blue-200 border-blue-300 dark:border-blue-800'
-                    : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
                 title="Giới hạn câu trả lời trong các tài liệu đã chọn"
               >
                 <BookOpen className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">
+                <span className="hidden lg:inline">
                   {selectedSourceIds.length > 0
                     ? `Nguồn đã chọn (${selectedSourceIds.length})`
                     : 'Chọn nguồn'}
@@ -719,7 +719,7 @@ export const ChatLayout: React.FC = () => {
                 ) : (
                   <Paperclip className="w-3.5 h-3.5" />
                 )}
-                <span className="hidden sm:inline">Đính kèm file</span>
+                <span className="hidden lg:inline">Đính kèm file</span>
               </button>
             )}
           </div>
@@ -840,7 +840,7 @@ export const ChatLayout: React.FC = () => {
                       </span>
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     Đang tra cứu tài liệu và dữ liệu công ty — câu hỏi phức tạp có thể mất vài chục giây.
                   </p>
                 </div>
@@ -860,7 +860,7 @@ export const ChatLayout: React.FC = () => {
                 {attachments.map((a, idx) => (
                   <span
                     key={`${a.filename}-${idx}`}
-                    className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900 text-blue-900 dark:text-blue-200 text-[11px] font-medium px-2 py-1 rounded-lg max-w-full"
+                    className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900 text-blue-900 dark:text-blue-200 text-xs font-medium px-2 py-1 rounded-lg max-w-full"
                   >
                     {a.status === 'uploading' ? (
                       <Loader2 className="w-3 h-3 shrink-0 animate-spin" />
@@ -912,7 +912,7 @@ export const ChatLayout: React.FC = () => {
                   .map((a, idx) => (
                     <div key={`w-${a.filename}-${idx}`} className="flex items-start gap-2">
                       <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-px" />
-                      <p className="text-[11px] leading-relaxed text-amber-900 dark:text-amber-200">
+                      <p className="text-xs leading-relaxed text-amber-900 dark:text-amber-200">
                         <b className="break-all">{a.filename}</b>: {a.warnings.join(' · ')}
                       </p>
                     </div>
@@ -932,7 +932,7 @@ export const ChatLayout: React.FC = () => {
                 disabled={isChatStreaming}
                 placeholder="Nhập câu hỏi pháp lý… (Enter để gửi, Shift+Enter để xuống dòng)"
                 aria-label="Câu hỏi gửi tới trợ lý AI"
-                className="flex-1 px-2 py-1.5 bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none resize-none min-w-0"
+                className="flex-1 px-2 py-1.5 bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none resize-none min-w-0"
               />
 
               <div className="flex items-center gap-1 shrink-0 pb-0.5">
@@ -942,7 +942,7 @@ export const ChatLayout: React.FC = () => {
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={!canUpload || uploading}
-                      className="p-2 text-slate-400 hover:text-hds-navy dark:hover:text-blue-400 hover:bg-slate-200/70 dark:hover:bg-slate-700 rounded-xl transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                      className="p-2 text-slate-500 dark:text-slate-400 hover:text-hds-navy dark:hover:text-blue-400 hover:bg-slate-200/70 dark:hover:bg-slate-700 rounded-xl transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                       title="Đính kèm file cho bot đọc (kéo thả hoặc dán cũng được)"
                       aria-label="Đính kèm file"
                     >
@@ -992,7 +992,7 @@ export const ChatLayout: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 text-[11px] text-slate-400 dark:text-slate-500 px-1">
+            <div className="flex items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 px-1">
               <span className="flex items-center gap-2 min-w-0">
                 {/* Bộ chọn model — chỉ nhân viên nội bộ, khi máy chủ có model */}
                 {!isClient && (genModels.length > 0 || cloudModels.length > 0) && (
@@ -1071,14 +1071,14 @@ export const ChatLayout: React.FC = () => {
                 <h3 id="source-picker-title" className="font-bold text-sm text-slate-900 dark:text-slate-100">
                   Chọn bộ nguồn cho hội thoại
                 </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Khi có lựa chọn, backend chỉ tra cứu trong các tài liệu này.
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Khi có lựa chọn, trợ lý chỉ tra cứu trong các tài liệu này.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowSourcePicker(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 aria-label="Đóng bộ chọn nguồn"
               >
                 <X className="w-5 h-5" />
@@ -1099,11 +1099,11 @@ export const ChatLayout: React.FC = () => {
 
             <div className="flex-1 overflow-y-auto p-3">
               {sourcesLoading ? (
-                <div className="py-12 flex items-center justify-center gap-2 text-xs text-slate-500">
+                <div className="py-12 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                   <Loader2 className="w-4 h-4 animate-spin" /> Đang tải kho tài liệu…
                 </div>
               ) : visibleSourceDocs.length === 0 ? (
-                <p className="py-12 text-center text-xs text-slate-500">
+                <p className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
                   Không có tài liệu có quyền mở phù hợp.
                 </p>
               ) : (
@@ -1116,7 +1116,7 @@ export const ChatLayout: React.FC = () => {
                         className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
                           checked
                             ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-300 dark:border-blue-800'
-                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                         }`}
                       >
                         <input
@@ -1143,7 +1143,7 @@ export const ChatLayout: React.FC = () => {
                             {doc.title}
                           </span>
                           {(doc.doc_type || doc.department) && (
-                            <span className="block mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                            <span className="block mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                               {[doc.doc_type, doc.department].filter(Boolean).join(' · ')}
                             </span>
                           )}
@@ -1160,7 +1160,7 @@ export const ChatLayout: React.FC = () => {
                 type="button"
                 onClick={() => setSelectedSourceIds([])}
                 disabled={selectedSourceIds.length === 0}
-                className="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-hds-red disabled:opacity-40"
+                className="px-3 py-2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-hds-red disabled:opacity-40"
               >
                 Bỏ chọn tất cả
               </button>

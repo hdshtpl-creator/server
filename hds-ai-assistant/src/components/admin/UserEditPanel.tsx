@@ -120,7 +120,7 @@ export const UserEditPanel: React.FC<Props> = ({
           >
             Vai trò
             {isSelf && (
-              <span className="ml-1 font-normal text-slate-400">(không tự đổi được)</span>
+              <span className="ml-1 font-normal text-slate-500 dark:text-slate-400">(không tự đổi được)</span>
             )}
           </label>
           <select
@@ -146,7 +146,7 @@ export const UserEditPanel: React.FC<Props> = ({
             className="font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between"
           >
             <span>Khách hàng liên kết</span>
-            <span className="text-[10px] text-hds-red dark:text-red-400 font-bold uppercase">
+            <span className="text-xs text-hds-red dark:text-red-400 font-bold uppercase">
               Bắt buộc
             </span>
           </label>
@@ -175,16 +175,16 @@ export const UserEditPanel: React.FC<Props> = ({
                 {departments.map((d) => (
                   <label
                     key={d.id}
-                    className="flex items-center gap-2 cursor-pointer text-[11px] text-slate-700 dark:text-slate-300"
+                    className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 dark:text-slate-300"
                   >
                     <input
                       type="checkbox"
                       checked={deptIds.includes(d.id)}
                       onChange={() => toggle(setDeptIds, d.id)}
-                      className="rounded accent-[#1f3864]"
+                      className="rounded accent-hds-navy"
                     />
                     <span>
-                      {d.name} <span className="font-mono text-slate-400">({d.code})</span>
+                      {d.name} <span className="font-mono text-slate-500 dark:text-slate-400">({d.code})</span>
                     </span>
                   </label>
                 ))}
@@ -198,10 +198,10 @@ export const UserEditPanel: React.FC<Props> = ({
                 {departments.map((d) => (
                   <label
                     key={d.id}
-                    className={`flex items-center gap-2 text-[11px] ${
+                    className={`flex items-center gap-2 text-xs ${
                       deptIds.includes(d.id)
                         ? 'cursor-pointer text-slate-700 dark:text-slate-300'
-                        : 'text-slate-400 cursor-not-allowed'
+                        : 'text-slate-500 dark:text-slate-400 cursor-not-allowed'
                     }`}
                     title={deptIds.includes(d.id) ? '' : 'Phải thuộc phòng này trước'}
                   >
@@ -210,7 +210,7 @@ export const UserEditPanel: React.FC<Props> = ({
                       disabled={!deptIds.includes(d.id)}
                       checked={headOf.includes(d.id) && deptIds.includes(d.id)}
                       onChange={() => toggle(setHeadOf, d.id)}
-                      className="rounded accent-[#1f3864]"
+                      className="rounded accent-hds-navy"
                     />
                     <span className="flex items-center gap-1">
                       <Crown className="w-3 h-3 text-hds-gold shrink-0" />

@@ -36,7 +36,7 @@ const inlineNew = (d: SoSanhDoan) => (
 export const DiffStats: React.FC<{ ketQua: SoSanhKetQua }> = ({ ketQua }) => {
   const t = ketQua.thong_ke;
   return (
-    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+    <div className="flex flex-wrap items-center gap-2 text-xs">
       <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 font-bold">+{t.them} từ</span>
       <span className="px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-950/50 text-red-800 dark:text-red-300 font-bold">−{t.xoa} từ</span>
       <span className="text-slate-500 dark:text-slate-400">
@@ -68,7 +68,7 @@ export const DiffView: React.FC<{ ketQua: SoSanhKetQua; labelCu?: string; labelM
   if (gap) rows.push({ gap });
 
   if (!doan.length) {
-    return <p className="text-xs text-slate-500 italic">Hai bản trống.</p>;
+    return <p className="text-xs text-slate-500 dark:text-slate-400 italic">Hai bản trống.</p>;
   }
   const allEqual = doan.every((d) => d.op === 'equal');
   return (
@@ -76,21 +76,21 @@ export const DiffView: React.FC<{ ketQua: SoSanhKetQua; labelCu?: string; labelM
       <div className="flex items-center justify-between gap-2">
         <DiffStats ketQua={ketQua} />
         {hidden > 0 && (
-          <button type="button" onClick={() => setShowAll((v) => !v)} className="text-[11px] font-semibold text-hds-navy dark:text-blue-300 hover:underline">
+          <button type="button" onClick={() => setShowAll((v) => !v)} className="text-xs font-semibold text-hds-navy dark:text-blue-300 hover:underline">
             {showAll ? 'Ẩn đoạn không đổi' : `Hiện ${hidden} đoạn không đổi`}
           </button>
         )}
       </div>
       {allEqual && <p className="text-xs text-emerald-700 dark:text-emerald-300 font-semibold">Hai phiên bản giống hệt nhau.</p>}
       <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden text-xs">
-        <div className="grid grid-cols-2 bg-slate-100 dark:bg-slate-800 font-bold text-[11px]">
+        <div className="grid grid-cols-2 bg-slate-100 dark:bg-slate-800 font-bold text-xs">
           <div className="px-3 py-1.5 border-r border-slate-200 dark:border-slate-700">{labelCu}</div>
           <div className="px-3 py-1.5">{labelMoi}</div>
         </div>
         <div className="max-h-[60vh] overflow-y-auto">
           {rows.map((r, i) =>
             'gap' in r ? (
-              <div key={`g${i}`} className="grid grid-cols-2 text-[10px] text-slate-400 bg-slate-50 dark:bg-slate-900/60">
+              <div key={`g${i}`} className="grid grid-cols-2 text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/60">
                 <div className="px-3 py-1 border-r border-slate-100 dark:border-slate-800">… {r.gap} đoạn không đổi …</div>
                 <div className="px-3 py-1">… {r.gap} đoạn không đổi …</div>
               </div>

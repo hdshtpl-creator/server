@@ -149,7 +149,7 @@ export const FeedbackReviewTab: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-2">
                     <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${
                         isBad
                           ? 'bg-red-100 dark:bg-red-950 text-hds-red dark:text-red-300 border-red-300 dark:border-red-800'
                           : 'bg-emerald-100 dark:bg-emerald-950 text-hds-green dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
@@ -163,13 +163,13 @@ export const FeedbackReviewTab: React.FC = () => {
                     </span>
                     {role && (
                       <span
-                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${role.badge}`}
+                        className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${role.badge}`}
                       >
                         {role.label}
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] text-slate-400 dark:text-slate-500 font-mono">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
                     {f.created_at}
                   </span>
                 </div>
@@ -250,7 +250,7 @@ export const FeedbackReviewTab: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex flex-wrap items-center justify-end gap-2 max-sm:flex-col max-sm:items-stretch pt-2 border-t border-slate-100 dark:border-slate-800">
                   <button
                     onClick={() => handle(f.id, 'reject')}
                     disabled={st.isSubmitting}

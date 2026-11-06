@@ -1,3 +1,4 @@
+import { xacNhan } from '../common/XacNhan';
 import React, { useEffect, useState } from 'react';
 import * as api from '../../api';
 import { useApp } from '../../context/AppContext';
@@ -51,7 +52,7 @@ export const LichChayCard: React.FC = () => {
     const bat = l.trang_thai !== 'bat';
     if (!bat) {
       const hoi = `Tắt "${l.ten}"?\n\n${l.khi_tat || ''}\n\nLượt đang chạy (nếu có) vẫn chạy tới hết; các lượt sau sẽ bỏ cho tới khi bật lại.`;
-      if (!window.confirm(hoi)) return;
+      if (!(await xacNhan(hoi, { nutXacNhan: 'Tắt', nguyHiem: true }))) return;
     }
     setBusy(l.ma);
     try {
@@ -86,7 +87,7 @@ export const LichChayCard: React.FC = () => {
             <AlarmClock className="w-4 h-4 text-hds-gold" />
             Lịch chạy tự động
           </h3>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 max-w-3xl leading-relaxed">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-3xl leading-relaxed">
             Các việc máy chủ tự làm theo giờ. Tắt khi cần tạm dừng — ví dụ tắt <strong>Quét kho tài liệu</strong> trong
             lúc chép lô hồ sơ từ USB, chép xong bật lại. Tắt không dừng lượt đang chạy.
           </p>
@@ -94,7 +95,7 @@ export const LichChayCard: React.FC = () => {
         <button
           onClick={load}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Tải lại
         </button>
@@ -106,7 +107,7 @@ export const LichChayCard: React.FC = () => {
         </p>
       )}
       {loading && ds.length === 0 && !loi && (
-        <p className="text-xs text-slate-500 flex items-center gap-2">
+        <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
           <Loader2 className="w-4 h-4 animate-spin" /> Đang đọc lịch trên máy chủ…
         </p>
       )}
@@ -120,26 +121,26 @@ export const LichChayCard: React.FC = () => {
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-2">
                   {l.ten}
-                  <span className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold border ${chip.cls}`}>{chip.text}</span>
+                  <span className={`px-2 py-0.5 rounded-lg text-xs font-semibold border ${chip.cls}`}>{chip.text}</span>
                   {l.dang_chay && (
-                    <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold border bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-900 inline-flex items-center gap-1">
+                    <span className="px-2 py-0.5 rounded-lg text-xs font-semibold border bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-900 inline-flex items-center gap-1">
                       <Loader2 className="w-3 h-3 animate-spin" /> đang chạy
                     </span>
                   )}
                   {l.nguy_hiem && !dangBat && (
-                    <span className="text-[10px] font-semibold text-hds-red dark:text-red-400 inline-flex items-center gap-1">
+                    <span className="text-xs font-semibold text-hds-red dark:text-red-400 inline-flex items-center gap-1">
                       <AlertTriangle className="w-3 h-3" /> nên bật lại sớm
                     </span>
                   )}
                 </p>
-                {l.mo_ta && <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">{l.mo_ta}</p>}
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                {l.mo_ta && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">{l.mo_ta}</p>}
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   {l.lich_mo_ta || l.lich || '—'}
                   {dangBat && l.ke_tiep ? ` · lần tới ${fmtLuc(l.ke_tiep)}` : ''}
                   {` · chạy gần nhất ${fmtLuc(l.lan_cuoi)}`}
                 </p>
                 {l.ket_qua_cuoi && (
-                  <p className="text-[10.5px] font-mono text-slate-400 dark:text-slate-500 mt-0.5 break-all">{l.ket_qua_cuoi}</p>
+                  <p className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5 break-all">{l.ket_qua_cuoi}</p>
                 )}
               </div>
               <div className="shrink-0 flex items-center gap-2 pt-0.5">
@@ -154,7 +155,7 @@ export const LichChayCard: React.FC = () => {
                       Cài lại
                     </button>
                   ) : (
-                    <span className="text-[11px] text-slate-500">Nhờ IT cài</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">Nhờ IT cài</span>
                   )
                 ) : (
                   <button

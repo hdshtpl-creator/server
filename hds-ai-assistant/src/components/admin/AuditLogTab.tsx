@@ -48,11 +48,11 @@ export const AuditLogTab: React.FC = () => {
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <ScrollText className="w-4 h-4 text-hds-gold" /> Nhật ký hệ thống
             </h2>
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {total.toLocaleString('vi-VN')} bản ghi · ai làm gì, lúc nào. Bảng chỉ ghi thêm — không sửa, không xoá được, kể cả admin.
             </p>
           </div>
-          <button type="button" onClick={() => load()} disabled={loading} className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" title="Làm mới">
+          <button type="button" onClick={() => load()} disabled={loading} className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="Làm mới">
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
@@ -80,12 +80,12 @@ export const AuditLogTab: React.FC = () => {
 
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
         {loading && !items.length ? (
-          <div className="py-12 text-center text-slate-400"><Loader2 className="w-5 h-5 animate-spin mx-auto" /></div>
+          <div className="py-12 text-center text-slate-500 dark:text-slate-400"><Loader2 className="w-5 h-5 animate-spin mx-auto" /></div>
         ) : !items.length ? (
-          <p className="p-8 text-center text-xs text-slate-500">Không có bản ghi nào khớp.</p>
+          <p className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">Không có bản ghi nào khớp.</p>
         ) : (
           <table className="w-full text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800 text-[10px] uppercase text-slate-500">
+            <thead className="bg-slate-50 dark:bg-slate-800 text-xs uppercase text-slate-500 dark:text-slate-400">
               <tr>
                 <th className="text-left px-3 py-2 w-36">Thời điểm</th>
                 <th className="text-left px-3 py-2 w-44">Người</th>
@@ -96,15 +96,15 @@ export const AuditLogTab: React.FC = () => {
               {items.map((row) => (
                 <React.Fragment key={row.id}>
                   <tr
-                    className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer"
+                    className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-800/60 cursor-pointer"
                     onClick={() => setOpen(open === row.id ? null : row.id)}
                   >
-                    <td className="px-3 py-2 font-mono text-[10px] text-slate-500 whitespace-nowrap">{String(row.created_at).slice(0, 19).replace('T', ' ')}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">{String(row.created_at).slice(0, 19).replace('T', ' ')}</td>
                     <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
                       {row.user_name || (row.user_id == null ? 'Hệ thống' : `#${row.user_id}`)}
-                      {row.user_email && <span className="block text-[10px] text-slate-400">{row.user_email}</span>}
+                      {row.user_email && <span className="block text-xs text-slate-500 dark:text-slate-400">{row.user_email}</span>}
                       {row.client_name && (
-                        <span className="block text-[10px] text-hds-navy dark:text-blue-300 font-semibold">
+                        <span className="block text-xs text-hds-navy dark:text-blue-300 font-semibold">
                           Khách: {row.client_name}
                         </span>
                       )}
@@ -114,7 +114,7 @@ export const AuditLogTab: React.FC = () => {
                   {open === row.id && (
                     <tr className="bg-slate-50 dark:bg-slate-900/70">
                       <td colSpan={3} className="px-3 py-2">
-                        <pre className="text-[10px] whitespace-pre-wrap break-words text-slate-600 dark:text-slate-300 font-mono">
+                        <pre className="text-xs whitespace-pre-wrap break-words text-slate-600 dark:text-slate-300 font-mono">
                           #{row.id} · {row.action}{row.entity ? ` · ${row.entity}#${row.entity_id ?? ''}` : ''}{'\n'}
                           {JSON.stringify(row.detail || {}, null, 2)}
                         </pre>
@@ -126,7 +126,7 @@ export const AuditLogTab: React.FC = () => {
             </tbody>
           </table>
         )}
-        <div className="flex items-center justify-between px-3 py-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500">
+        <div className="flex items-center justify-between px-3 py-2 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
           <span>{offset + 1}–{Math.min(offset + PAGE, total)} / {total.toLocaleString('vi-VN')}</span>
           <div className="flex gap-1">
             <button type="button" disabled={offset === 0 || loading} onClick={() => setOffset(Math.max(0, offset - PAGE))} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"><ChevronLeft className="w-4 h-4" /></button>

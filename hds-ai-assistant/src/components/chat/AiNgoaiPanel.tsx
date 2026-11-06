@@ -259,7 +259,7 @@ export const AiNgoaiPanel: React.FC<Props> = ({ message, onPreview, onDownload }
   const tenKhac = khac?.ten_model || cfg?.ten_khac || 'ChatGPT';
 
   const nutCls =
-    'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors disabled:opacity-60';
+    'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-60';
 
   return (
     <div className="space-y-2 pt-1">
@@ -320,7 +320,7 @@ export const AiNgoaiPanel: React.FC<Props> = ({ message, onPreview, onDownload }
       </div>
 
       {soatLoi && (
-        <div className="flex items-start gap-1.5 text-[11px] text-red-700 dark:text-red-300">
+        <div className="flex items-start gap-1.5 text-xs text-red-700 dark:text-red-300">
           <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />
           <span>{soatLoi}</span>
           <button
@@ -350,7 +350,7 @@ export const AiNgoaiPanel: React.FC<Props> = ({ message, onPreview, onDownload }
                     return (
                       <li key={i} className="flex items-start gap-2">
                         <span
-                          className={`shrink-0 mt-px px-1.5 py-0.5 rounded border text-[10px] font-bold ${md.cls}`}
+                          className={`shrink-0 mt-px px-1.5 py-0.5 rounded border text-xs font-bold ${md.cls}`}
                         >
                           {md.nhan}
                         </span>
@@ -369,7 +369,7 @@ export const AiNgoaiPanel: React.FC<Props> = ({ message, onPreview, onDownload }
               )}
             </>
           )}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1.5 border-t border-slate-200 dark:border-slate-700 text-[10px] text-slate-500 dark:text-slate-400">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1.5 border-t border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400">
             <span>{soat.ten_model || soat.model}</span>
             {soat.ms ? <span>· {fmtSec(soat.ms)}</span> : null}
             {soat.cost_usd != null && <span>· {fmtUsd(soat.cost_usd)}</span>}
@@ -393,7 +393,7 @@ export const AiNgoaiPanel: React.FC<Props> = ({ message, onPreview, onDownload }
               </button>
             )}
           </div>
-          <p className="text-[10px] italic text-slate-400 dark:text-slate-500">
+          <p className="text-xs italic text-slate-500 dark:text-slate-400">
             Nhận xét của model ngoài để tham khảo — luật sư đối chiếu nguồn trước khi dùng.
           </p>
         </div>
@@ -408,7 +408,7 @@ export const AiNgoaiPanel: React.FC<Props> = ({ message, onPreview, onDownload }
               <span className="truncate">Câu trả lời khác — {tenKhac}</span>
               {(khac?.tim_web ?? (khacDang && cfg?.tim_web)) && (
                 <span
-                  className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[9px] font-bold uppercase bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-200 border-teal-200 dark:border-teal-800"
+                  className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-xs font-bold uppercase bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-200 border-teal-200 dark:border-teal-800"
                   title="Model được tra cứu Internet để bổ sung thông tin mới"
                 >
                   <Globe className="w-3 h-3" />
@@ -417,7 +417,7 @@ export const AiNgoaiPanel: React.FC<Props> = ({ message, onPreview, onDownload }
               )}
               {!!khac?.nho_lich_su && (
                 <span
-                  className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[9px] font-semibold bg-white/70 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                  className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-xs font-semibold bg-white/70 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                   title="Số lượt hỏi–đáp trước trong hội thoại này được gửi kèm để model nhớ ngữ cảnh"
                 >
                   <History className="w-3 h-3" />
@@ -425,7 +425,7 @@ export const AiNgoaiPanel: React.FC<Props> = ({ message, onPreview, onDownload }
                 </span>
               )}
             </span>
-            <span className="flex items-center gap-2 shrink-0 text-[11px]">
+            <span className="flex items-center gap-2 shrink-0 text-xs">
               {khacDang ? (
                 <button
                   type="button"
@@ -478,7 +478,7 @@ export const AiNgoaiPanel: React.FC<Props> = ({ message, onPreview, onDownload }
                     validSources={validKhac}
                   />
                   {khacDang && khacStatus && (
-                    <div className="mt-1.5 flex items-center gap-2 text-[11px] italic text-slate-500 dark:text-slate-400">
+                    <div className="mt-1.5 flex items-center gap-2 text-xs italic text-slate-500 dark:text-slate-400">
                       <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
                       {khacStatus}
                     </div>
@@ -486,7 +486,7 @@ export const AiNgoaiPanel: React.FC<Props> = ({ message, onPreview, onDownload }
                 </div>
               ) : null}
               {khac?.trang_thai === 'xong' && (khac.truy_van || []).length > 0 && (
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-start gap-1.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 flex items-start gap-1.5">
                   <Globe className="w-3 h-3 shrink-0 mt-0.5" />
                   <span>
                     Đã tìm trên web: {(khac.truy_van || []).map((q) => `“${q}”`).join(' · ')}
@@ -505,14 +505,14 @@ export const AiNgoaiPanel: React.FC<Props> = ({ message, onPreview, onDownload }
                 />
               )}
               {moTaLoc(locKhac) && (
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-start gap-1.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 flex items-start gap-1.5">
                   <Lock className="w-3 h-3 shrink-0 mt-0.5" />
                   Không dựa trên {moTaLoc(locKhac)} — phạm vi dữ liệu không cho gửi ra ngoài máy chủ.
                 </p>
               )}
               {khac?.trang_thai === 'xong' &&
                 (khac.grounding_status === 'partial' || khac.grounding_status === 'uncited') && (
-                  <p className="text-[11px] text-amber-700 dark:text-amber-300 flex items-start gap-1.5">
+                  <p className="text-xs text-amber-700 dark:text-amber-300 flex items-start gap-1.5">
                     <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
                     Một phần câu trả lời này không đối chiếu được với nguồn.
                   </p>
@@ -530,7 +530,7 @@ export const AiNgoaiPanel: React.FC<Props> = ({ message, onPreview, onDownload }
                 />
               )}
               {khac?.trang_thai === 'xong' && (
-                <div className="flex flex-wrap gap-x-2 text-[10px] text-slate-500 dark:text-slate-400">
+                <div className="flex flex-wrap gap-x-2 text-xs text-slate-500 dark:text-slate-400">
                   <span>{khac.model}</span>
                   {khac.ms ? <span>· {fmtSec(khac.ms)}</span> : null}
                   {khac.cost_usd != null && <span>· {fmtUsd(khac.cost_usd)}</span>}
@@ -541,7 +541,7 @@ export const AiNgoaiPanel: React.FC<Props> = ({ message, onPreview, onDownload }
           )}
 
           {khacLoi && (
-            <div className="flex items-start gap-1.5 text-[11px] text-red-700 dark:text-red-300">
+            <div className="flex items-start gap-1.5 text-xs text-red-700 dark:text-red-300">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />
               <span>{khacLoi}</span>
               {coKhac && (
@@ -555,7 +555,7 @@ export const AiNgoaiPanel: React.FC<Props> = ({ message, onPreview, onDownload }
               )}
             </div>
           )}
-          <p className="text-[10px] italic text-slate-400 dark:text-slate-500">
+          <p className="text-xs italic text-slate-500 dark:text-slate-400">
             Ý kiến thứ hai từ model ngoài, chỉ để so sánh — không thay câu trả lời của bot. Nguồn
             web do model ngoài tự tìm: mở trang gốc đối chiếu trước khi dùng làm căn cứ.
           </p>

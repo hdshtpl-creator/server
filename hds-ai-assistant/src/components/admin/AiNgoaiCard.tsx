@@ -243,14 +243,14 @@ export const AiNgoaiCard: React.FC<Props> = ({ values, dirty, patch, save, savin
         </div>
         <button
           onClick={() => void taiTrangThai()}
-          className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 hover:text-hds-navy dark:hover:text-blue-300 transition-colors"
+          className="flex items-center gap-1 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400 hover:text-hds-navy dark:hover:text-blue-300 transition-colors"
         >
           <RefreshCw className={`w-3 h-3 ${dangTai ? 'animate-spin' : ''}`} />
           Kiểm tra lại
         </button>
       </div>
 
-      <div className="flex items-start gap-2 text-[11px] text-slate-600 dark:text-slate-300 bg-hds-soft dark:bg-slate-800/60 border border-blue-100 dark:border-slate-700 rounded-lg p-2.5">
+      <div className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300 bg-hds-soft dark:bg-slate-800/60 border border-blue-100 dark:border-slate-700 rounded-lg p-2.5">
         <Info className="w-3.5 h-3.5 shrink-0 mt-px text-hds-blue" />
         <span className="leading-relaxed">
           Câu trả lời chính vẫn do model trên máy chủ viết. Hai tính năng này gửi dữ liệu{' '}
@@ -261,7 +261,7 @@ export const AiNgoaiCard: React.FC<Props> = ({ values, dirty, patch, save, savin
 
       {/* Trạng thái khoá + mức dùng tháng này */}
       {qt && (
-        <div className="grid sm:grid-cols-2 gap-2 text-[11px]">
+        <div className="grid sm:grid-cols-2 gap-2 text-xs">
           <div
             className={`flex items-start gap-2 rounded-lg border p-2.5 ${
               thieuKhoa
@@ -322,7 +322,7 @@ export const AiNgoaiCard: React.FC<Props> = ({ values, dirty, patch, save, savin
 
       {NHOM.map((nhom) => (
         <div key={nhom.tieu_de} className="space-y-3">
-          <h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             {nhom.tieu_de}
           </h4>
           {nhom.fields.map((f) => (
@@ -335,12 +335,12 @@ export const AiNgoaiCard: React.FC<Props> = ({ values, dirty, patch, save, savin
                   {f.label}
                 </label>
                 {dirty(f.key) && (
-                  <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 border border-amber-300 dark:border-amber-800 px-1.5 py-0.5 rounded">
+                  <span className="text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 border border-amber-300 dark:border-amber-800 px-1.5 py-0.5 rounded">
                     chưa lưu
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">{f.hint}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{f.hint}</p>
               {f.kind === 'select' ? (
                 <select
                   id={`ai-ngoai-${f.key}`}

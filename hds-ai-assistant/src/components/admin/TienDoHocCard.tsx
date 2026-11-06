@@ -66,7 +66,7 @@ const O_SO: React.FC<{
     </span>
     <div>
       <div className="text-sm font-black leading-none text-slate-900 dark:text-slate-100">{so}</div>
-      <div className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">{nhan}</div>
+      <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{nhan}</div>
     </div>
   </div>
 );
@@ -135,17 +135,17 @@ export const TienDoHocCard: React.FC<{ onMoKho?: () => void }> = ({ onMoKho }) =
             <Activity className="w-5 h-5 text-hds-gold" />
             Đang học tài liệu
             {dangChay ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Đang quét
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 <Pause className="w-3 h-3" /> Nghỉ
               </span>
             )}
           </h3>
-          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             {dangChay
               ? `Bộ quét chạy được ${baoLau(quet?.started_at)}${
                   quet?.nguon === 'ngoai' ? ' (khởi động từ máy chủ)' : ''
@@ -184,7 +184,7 @@ export const TienDoHocCard: React.FC<{ onMoKho?: () => void }> = ({ onMoKho }) =
             <AlertTriangle className="w-4 h-4" /> {loi}
           </p>
         ) : !data ? (
-          <p className="text-xs text-slate-500 flex items-center gap-1.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
             <Loader2 className="w-4 h-4 animate-spin" /> Đang đọc tiến độ…
           </p>
         ) : (
@@ -217,7 +217,7 @@ export const TienDoHocCard: React.FC<{ onMoKho?: () => void }> = ({ onMoKho }) =
               />
             </div>
 
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Kho tri thức đang có <b>{tong?.tai_lieu || 0}</b> tài liệu
               {(nhip?.cap_nhat_gio_1 || 0) > 0 && (
                 <> · {nhip?.cap_nhat_gio_1} tài liệu được cập nhật lại trong 1 giờ qua</>
@@ -227,17 +227,17 @@ export const TienDoHocCard: React.FC<{ onMoKho?: () => void }> = ({ onMoKho }) =
 
             {dangChay && logTail.length > 0 && (
               <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-950/90 p-3 overflow-x-auto">
-                <p className="text-[10px] font-semibold text-slate-400 mb-1">
+                <p className="text-xs font-semibold text-slate-400 mb-1">
                   Bộ quét đang làm gì (nhật ký máy chủ)
                 </p>
-                <pre className="text-[10px] leading-relaxed text-emerald-300 whitespace-pre-wrap break-words">
+                <pre className="text-xs leading-relaxed text-emerald-300 whitespace-pre-wrap break-words">
                   {logTail.join('\n')}
                 </pre>
               </div>
             )}
 
             {!dangChay && lanCuoi && (
-              <p className="text-[11px] text-slate-600 dark:text-slate-300">
+              <p className="text-xs text-slate-600 dark:text-slate-300">
                 Lượt quét gần nhất {truoc(lanCuoi.finished_at)}: soi <b>{lanCuoi.quet}</b> tệp →{' '}
                 <b className="text-emerald-700 dark:text-emerald-300">{lanCuoi.moi} học mới</b>,{' '}
                 {lanCuoi.cap_nhat} cập nhật, {lanCuoi.khong_doi} không đổi
@@ -249,7 +249,7 @@ export const TienDoHocCard: React.FC<{ onMoKho?: () => void }> = ({ onMoKho }) =
             )}
 
             {!dangChay && quet?.ket_thuc && quet.ket_thuc.ma_thoat !== 0 && (
-              <p className="text-[11px] text-hds-red">
+              <p className="text-xs text-hds-red">
                 Lượt quét bấm từ web kết thúc bất thường (mã {quet.ket_thuc.ma_thoat}) — xem nhật ký
                 ở <b>Kho tài liệu đã học</b>.
               </p>
@@ -259,7 +259,7 @@ export const TienDoHocCard: React.FC<{ onMoKho?: () => void }> = ({ onMoKho }) =
               <button
                 type="button"
                 onClick={onMoKho}
-                className="w-full text-left p-2.5 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/30 text-[11px] text-rose-800 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-950/60"
+                className="w-full text-left p-2.5 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/30 text-xs text-rose-800 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-950/60"
               >
                 <AlertTriangle className="w-3.5 h-3.5 inline mr-1" />
                 <b>{tong?.loi}</b> tệp chưa học được (hỏng, thiếu quyền đọc, định dạng lạ) —
@@ -268,7 +268,7 @@ export const TienDoHocCard: React.FC<{ onMoKho?: () => void }> = ({ onMoKho }) =
             )}
 
             {(tong?.cho_duyet || 0) > 0 && (
-              <p className="text-[11px] text-amber-800 dark:text-amber-300">
+              <p className="text-xs text-amber-800 dark:text-amber-300">
                 {tong?.cho_duyet} tài liệu đã đọc xong nhưng <b>chờ duyệt nhãn</b> — bot chưa dùng
                 để trả lời cho tới khi được duyệt.
               </p>

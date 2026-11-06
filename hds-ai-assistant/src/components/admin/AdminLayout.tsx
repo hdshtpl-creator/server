@@ -59,7 +59,7 @@ const TABS: TabDef[] = [
   { id: 'learn', label: 'Duyệt câu trả lời bị báo cáo', icon: MessageSquareText, group: 'operate' },
   // Khách để lại liên hệ qua khung chat website — BẬT LẠI cho nghiệm thu
   // (F-07, 03/10/2026). Hiện đúng nhóm mà GET /leads cho phép.
-  { id: 'leads', label: 'Khách quan tâm (website)', icon: UserRound, group: 'operate', visibleTo: canSeeLeads },
+  { id: 'leads', label: 'Khách quan tâm', icon: UserRound, group: 'operate', visibleTo: canSeeLeads },
   // ĐÃ GỠ KHỎI THANH 18/09/2026 (chủ dự án: "bỏ thẻ không cần thiết"):
   //   { id: 'feedback', label: 'Đánh giá của người dùng', icon: ThumbsUp, group: 'operate' },
   // Màn hình vẫn còn nguyên mã và vẫn render được (xem khối tabpanel bên
@@ -108,7 +108,7 @@ export const AdminLayout: React.FC = () => {
         role="tab"
         aria-selected={isActive}
         onClick={() => setAdminTab(tab.id)}
-        className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl font-semibold text-xs whitespace-nowrap shrink-0 transition-colors ${
+        className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl font-semibold text-xs whitespace-nowrap shrink-0 transition-colors ${
           isActive
             ? 'bg-hds-navy text-hds-gold shadow-sm'
             : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -129,10 +129,9 @@ export const AdminLayout: React.FC = () => {
             <div>
               <p className="font-bold">Chế độ xem hạn chế</p>
               <p className="mt-0.5 leading-relaxed">
-                Tài khoản <strong>{currentUser?.full_name}</strong> chưa được cấp quyền kiểm duyệt (
-                <code className="font-mono">can_review = false</code>). Các thao tác duyệt tài liệu,
-                duyệt hội thoại và xem kho tri thức sẽ bị backend từ chối với mã 403. Liên hệ quản
-                trị viên nếu bạn cần quyền này.
+                Tài khoản <strong>{currentUser?.full_name}</strong> chưa được cấp quyền kiểm duyệt. Các
+                thao tác duyệt tài liệu, duyệt hội thoại và xem kho tri thức sẽ bị từ chối. Liên hệ
+                quản trị viên nếu bạn cần quyền này.
               </p>
             </div>
           </div>
@@ -144,11 +143,11 @@ export const AdminLayout: React.FC = () => {
             if (groupTabs.length === 0) return null;
             return (
               <div key={group}>
-                <div className="px-2 pb-1 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                <div className="px-2 pb-1 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                   {GROUP_LABEL[group]}
                 </div>
                 <div
-                  className="flex gap-1 overflow-x-auto no-scrollbar"
+                  className="flex gap-1 overflow-x-auto no-scrollbar mep-mo sm:flex-wrap sm:overflow-visible"
                   role="tablist"
                   aria-label={GROUP_LABEL[group]}
                 >

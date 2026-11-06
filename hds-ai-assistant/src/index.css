@@ -99,6 +99,37 @@
     color: #e2e8f0;
   }
 
+  /* Chữ gợi ý trong ô nhập đủ tương phản ở cả hai chế độ. Mặc định của Tailwind
+     chỉ 3.41:1. Ô trên nền đậm tự đặt placeholder-* riêng. */
+  ::placeholder {
+    color: var(--color-slate-500);
+    opacity: 1;
+  }
+  html.dark ::placeholder {
+    color: var(--color-slate-400);
+  }
+
+  /* Ô chọn vẽ tối thiểu 16px: mặc định của trình duyệt chỉ 13px. */
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  /* Vùng bấm tối thiểu 24px trên màn hẹp và màn cảm ứng. Phần tử đã đặt chiều cao
+     riêng (số trích dẫn, công tắc…) được giữ nguyên, min-height sẽ đè height của nó. */
+  @media (max-width: 639.98px), (pointer: coarse) {
+    button:not([class*='h-']),
+    select,
+    a.inline-flex,
+    input:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden']):not([class*='h-']) {
+      min-height: 1.5rem;
+    }
+    button:not([class*='w-']) {
+      min-width: 1.5rem;
+    }
+  }
+
   /* Viền focus thống nhất, luôn nhìn thấy trên cả nền sáng và nền navy */
   :focus-visible {
     outline: 2px solid var(--color-hds-gold);
@@ -118,6 +149,14 @@
 }
 
 @layer utilities {
+  /* Hàng cuộn ngang ở màn hẹp: mờ mép phải để biết còn mục, chừa chỗ để mục cuối không bị mờ. */
+  @media (max-width: 639.98px) {
+    .mep-mo {
+      mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+      padding-right: 2rem;
+    }
+  }
+
   /* Ẩn thanh cuộn nhưng vẫn cuộn được — dùng cho dải tab quản trị trên mobile */
   .no-scrollbar {
     scrollbar-width: none;

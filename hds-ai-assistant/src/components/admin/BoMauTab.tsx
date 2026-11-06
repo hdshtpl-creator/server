@@ -1,3 +1,4 @@
+import { xacNhan } from '../common/XacNhan';
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import * as api from '../../api';
@@ -144,7 +145,7 @@ export const BoMauTab: React.FC = () => {
   };
 
   const handleDeleteFile = async (bo: BoMau, fileId: number, tenFile: string) => {
-    if (!window.confirm(`Gỡ «${tenFile}» khỏi bộ «${bo.ten}»?`)) return;
+    if (!(await xacNhan(`Gỡ «${tenFile}» khỏi bộ «${bo.ten}»?`, { nutXacNhan: 'Gỡ', nguyHiem: true }))) return;
     try {
       await api.deleteBoMauFile(bo.id, fileId);
       await fetchAll();
@@ -154,7 +155,7 @@ export const BoMauTab: React.FC = () => {
   };
 
   const handleDeleteSet = async (bo: BoMau) => {
-    if (!window.confirm(`Xoá bộ «${bo.ten}» cùng ${bo.so_file} file mẫu? Không hoàn tác được.`)) return;
+    if (!(await xacNhan(`Xoá bộ «${bo.ten}» cùng ${bo.so_file} file mẫu?\n\nKhông hoàn tác được.`, { nutXacNhan: 'Xoá bộ', nguyHiem: true }))) return;
     try {
       await api.deleteBoMau(bo.id);
       showToast(`Đã xoá bộ «${bo.ten}».`, 'success');
@@ -229,7 +230,7 @@ export const BoMauTab: React.FC = () => {
               </span>
               <div>
                 <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">Tạo bộ mẫu mới</h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Đặt tên bộ, chọn luôn các file .docx mẫu — bấm một nút là xong.
                 </p>
               </div>
@@ -272,9 +273,9 @@ export const BoMauTab: React.FC = () => {
                   multiple
                   accept=".docx"
                   onChange={(e) => setFileMoi(Array.from(e.target.files || []))}
-                  className="w-full text-[11px] file:mr-2 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-hds-navy file:text-hds-gold file:font-bold file:cursor-pointer"
+                  className="w-full text-xs file:mr-2 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-hds-navy file:text-hds-gold file:font-bold file:cursor-pointer"
                 />
-                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   {fileMoi.length
                     ? `${fileMoi.length} file sẽ được tải vào bộ ngay sau khi tạo.`
                     : 'Bỏ trống cũng được — tạo bộ xong vẫn tải file vào sau được.'}
@@ -306,7 +307,7 @@ export const BoMauTab: React.FC = () => {
                 {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
                 Tạo bộ
               </button>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Mẹo: trong file Word đặt chỗ trống dạng <code>{'{{Tên bên A}}'}</code>,{' '}
                 <code>{'{{Mã số thuế}}'}</code>… AI sẽ điền đúng chỗ. Không có thì AI tự tìm chuỗi
                 cần thay, dễ sót hơn.
@@ -371,7 +372,7 @@ export const BoMauTab: React.FC = () => {
                           <div className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
                             {bo.ten}
                           </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                             {bo.so_file} file .docx · {deptName(bo.department_id)}
                             {bo.mo_ta && <span> · {bo.mo_ta}</span>}
                           </div>
@@ -383,7 +384,7 @@ export const BoMauTab: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setDienBo(bo)}
-                          className="px-2.5 py-1.5 rounded-lg bg-hds-navy text-hds-gold text-[11px] font-bold flex items-center gap-1.5"
+                          className="px-2.5 py-1.5 rounded-lg bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-1.5"
                           title="Tải tờ khai, điền rồi tải lên — máy điền vào từng file của bộ"
                         >
                           <Sparkles className="w-3.5 h-3.5" /> Điền bộ
@@ -402,7 +403,7 @@ export const BoMauTab: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setEditId(null)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                             title="Huỷ"
                           >
                             <X className="w-4 h-4" />
@@ -413,7 +414,7 @@ export const BoMauTab: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => startEdit(bo)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                             title="Sửa tên / mô tả / phạm vi"
                           >
                             <Pencil className="w-4 h-4" />
@@ -431,7 +432,7 @@ export const BoMauTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setOpenId(isOpen ? null : bo.id)}
-                        className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                         title={isOpen ? 'Thu gọn' : 'Xem file trong bộ'}
                       >
                         {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -467,9 +468,9 @@ export const BoMauTab: React.FC = () => {
                             Tải file .docx vào bộ
                           </button>
                           {uploadingId === bo.id && (
-                            <span className="text-[11px] text-slate-500">Đang tải… {progress}%</span>
+                            <span className="text-xs text-slate-500 dark:text-slate-400">Đang tải… {progress}%</span>
                           )}
-                          <span className="text-[11px] text-slate-400">
+                          <span className="text-xs text-slate-500 dark:text-slate-400">
                             Chọn nhiều file một lần; chỉ nhận .docx (file .doc cũ lưu lại thành .docx trước).
                           </span>
                         </div>
@@ -487,7 +488,7 @@ export const BoMauTab: React.FC = () => {
                                 <div className="font-semibold text-slate-800 dark:text-slate-100 truncate">
                                   {f.thu_tu}. {f.ten_file}
                                 </div>
-                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                <div className="text-xs text-slate-500 dark:text-slate-400">
                                   {f.so_placeholder > 0 ? (
                                     <>
                                       {f.so_placeholder} chỗ trống:{' '}
@@ -510,7 +511,7 @@ export const BoMauTab: React.FC = () => {
                                   type="button"
                                   onClick={() => void api.downloadBoMauFile(bo.id, f.id, f.ten_file).catch((err: any) =>
                                     showToast(err?.message || 'Không tải được file.', 'error'))}
-                                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                  className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                                   title="Tải bản gốc"
                                 >
                                   <Download className="w-4 h-4" />
@@ -552,7 +553,7 @@ export const BoMauTab: React.FC = () => {
             <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
               <div>
                 <h3 className="font-bold text-base">Điền bộ hồ sơ «{dienBo.ten}»</h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Điền dữ liệu vào các file Word của bộ, giữ nguyên định dạng gốc.
                 </p>
               </div>

@@ -35,7 +35,7 @@ const inputClass =
   'w-full px-3 py-2 border rounded-xl bg-white dark:bg-slate-800 dark:text-slate-100 border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-hds-blue focus:outline-none font-medium transition-colors';
 
 const selectLocClass =
-  'px-2.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-slate-100 font-medium focus:ring-2 focus:ring-hds-blue focus:outline-none';
+  'w-full xl:w-auto px-2.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-slate-100 font-medium focus:ring-2 focus:ring-hds-blue focus:outline-none';
 
 const NGUON_LABELS: Record<string, string> = {
   local: 'Kho máy chủ', drive: 'Drive (cũ)', manual: 'Tải tay',
@@ -308,7 +308,7 @@ export const DocumentReviewTab: React.FC = () => {
 
       {/* Thanh bộ lọc */}
       <div className="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:flex xl:flex-wrap xl:items-center gap-2">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
@@ -320,7 +320,7 @@ export const DocumentReviewTab: React.FC = () => {
             {q && (
               <button
                 onClick={() => setQ('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                 aria-label="Xoá ô tìm"
               >
                 <X className="w-3.5 h-3.5" />
@@ -399,7 +399,7 @@ export const DocumentReviewTab: React.FC = () => {
             {dangDuyetLo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
             <span>{dangDuyetLo ? 'Đang duyệt…' : `Duyệt nhanh ${chon.size || ''} tài liệu đã chọn`}</span>
           </button>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+          <span className="text-xs text-slate-500 dark:text-slate-400">
             Tài liệu mức "Hồ sơ khách hàng" chưa chọn khách sẽ bị giữ lại, không duyệt lẫn.
           </span>
         </div>
@@ -467,7 +467,7 @@ export const DocumentReviewTab: React.FC = () => {
                       </button>
 
                       {/* VỊ TRÍ trong cây thư mục — căn cứ chính để gán nhãn */}
-                      <div className="mt-1 flex items-start gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                      <div className="mt-1 flex items-start gap-1.5 text-xs text-slate-600 dark:text-slate-300">
                         <FolderTree className="w-3.5 h-3.5 mt-px shrink-0 text-slate-400" />
                         {doc.duong_dan ? (
                           <span className="break-all" title={doc.duong_dan}>
@@ -477,7 +477,7 @@ export const DocumentReviewTab: React.FC = () => {
                                   ? 'font-semibold text-slate-700 dark:text-slate-200' : ''}>
                                   {phan}
                                 </span>
-                                <span className="text-slate-400 mx-1">/</span>
+                                <span className="text-slate-500 dark:text-slate-400 mx-1">/</span>
                               </React.Fragment>
                             ))}
                             <span className="font-mono">{doc.ten_tep}</span>
@@ -491,8 +491,8 @@ export const DocumentReviewTab: React.FC = () => {
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                        <span className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded font-mono">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded font-mono">
                           ID: {doc.id}
                         </span>
                         <span>Nguồn: <strong className="text-slate-700 dark:text-slate-300">
@@ -510,7 +510,7 @@ export const DocumentReviewTab: React.FC = () => {
                           {confidencePct !== null ? (
                             <strong className="text-hds-green dark:text-emerald-400">{confidencePct}%</strong>
                           ) : (
-                            <strong className="text-slate-400">chưa chấm</strong>
+                            <strong className="text-slate-500 dark:text-slate-400">chưa chấm</strong>
                           )}
                         </span>
                         {doc.client_name && (
@@ -534,7 +534,7 @@ export const DocumentReviewTab: React.FC = () => {
                     {doc.extraction_status === 'warning' && (
                       <span
                         title={doc.extraction_warning || 'Trích xuất có cảnh báo — soát nội dung trước khi duyệt'}
-                        className="text-[10px] bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 border border-red-300 dark:border-red-800 px-2 py-0.5 rounded-full font-bold"
+                        className="text-xs bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 border border-red-300 dark:border-red-800 px-2 py-0.5 rounded-full font-bold"
                       >
                         ⚠ Học không ổn — soát nội dung
                       </span>
@@ -542,13 +542,13 @@ export const DocumentReviewTab: React.FC = () => {
                     {racPct !== null && racPct > 20 && (
                       <span
                         title="Lượt duyệt hàng loạt đã giữ tài liệu này lại: phần lớn chữ đọc ra không thành từ. Mở bản gốc đối chiếu trước khi duyệt."
-                        className="text-[10px] bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 border border-red-300 dark:border-red-800 px-2 py-0.5 rounded-full font-bold"
+                        className="text-xs bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 border border-red-300 dark:border-red-800 px-2 py-0.5 rounded-full font-bold"
                       >
                         ⚠ Đọc lỗi {racPct}%
                       </span>
                     )}
                     {doc.extraction_status === 'edited' && (
-                      <span className="text-[10px] bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 px-2 py-0.5 rounded-full font-bold">
+                      <span className="text-xs bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 px-2 py-0.5 rounded-full font-bold">
                         ✓ Đã sửa tay
                       </span>
                     )}
@@ -610,7 +610,7 @@ export const DocumentReviewTab: React.FC = () => {
                         <option key={a.value} value={a.value}>{a.label}</option>
                       ))}
                     </select>
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-snug">
                       {ACCESS_LEVELS.find((a) => a.value === form.access_level)?.hint}
                     </p>
                   </div>
@@ -622,7 +622,7 @@ export const DocumentReviewTab: React.FC = () => {
                     >
                       <span>Khách hàng sở hữu</span>
                       {needsClient && (
-                        <span className="text-[10px] text-hds-red dark:text-red-400 font-bold uppercase">
+                        <span className="text-xs text-hds-red dark:text-red-400 font-bold uppercase">
                           Bắt buộc
                         </span>
                       )}
@@ -643,7 +643,7 @@ export const DocumentReviewTab: React.FC = () => {
                       ))}
                     </select>
                     {clients.length === 0 && (
-                      <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-1">
+                      <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
                         Chưa tải được danh sách khách hàng.
                       </p>
                     )}
@@ -661,7 +661,7 @@ export const DocumentReviewTab: React.FC = () => {
                         if (tiep.has(doc.id)) tiep.delete(doc.id); else tiep.add(doc.id);
                         return tiep;
                       })}
-                      className="flex items-center gap-1.5 text-[11px] font-semibold text-hds-navy dark:text-blue-300 hover:underline"
+                      className="flex items-center gap-1.5 text-xs font-semibold text-hds-navy dark:text-blue-300 hover:underline"
                     >
                       <ChevronDown
                         className={`w-3.5 h-3.5 transition-transform ${moDanhTinh.has(doc.id) ? '' : '-rotate-90'}`}
@@ -709,10 +709,10 @@ export const DocumentReviewTab: React.FC = () => {
                 )}
 
                 {/* Hàng nút — luôn hiện, không giấu sau thao tác rê chuột */}
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                <div className="flex flex-wrap items-center justify-end gap-2 max-sm:flex-col max-sm:items-stretch pt-1">
                   <button
                     onClick={() => setMoDoiChieu(doc.id)}
-                    className="flex items-center gap-1.5 px-3 py-2 text-[11px] font-semibold rounded-xl bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 transition-colors"
                     title="Xem bản gốc và nội dung AI đọc cạnh nhau, sửa được nội dung"
                   >
                     <Columns2 className="w-3.5 h-3.5" />
@@ -721,7 +721,7 @@ export const DocumentReviewTab: React.FC = () => {
                   <button
                     onClick={() => api.previewDocument(doc.id).catch((e: any) =>
                       showToast(e?.message || 'Không mở được bản xem trước.', 'error'))}
-                    className="flex items-center gap-1.5 px-3 py-2 text-[11px] font-semibold rounded-xl bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 transition-colors"
                     title="Mở bản gốc ở tab riêng"
                   >
                     <Eye className="w-3.5 h-3.5" />
@@ -754,7 +754,7 @@ export const DocumentReviewTab: React.FC = () => {
               <button
                 onClick={taiThem}
                 disabled={dangTaiThem}
-                className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl font-semibold text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl font-semibold text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 {dangTaiThem ? <Loader2 className="w-4 h-4 animate-spin" /> : <ChevronDown className="w-4 h-4" />}
                 <span>Tải thêm {MOI_TRANG} tài liệu</span>

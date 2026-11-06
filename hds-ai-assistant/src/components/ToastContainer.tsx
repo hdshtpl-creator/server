@@ -27,7 +27,7 @@ export const ToastContainer: React.FC = () => {
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 w-full max-w-sm px-4 sm:px-0 sm:right-6 pointer-events-none"
+      className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 z-50 flex flex-col gap-2 sm:w-full sm:max-w-sm pointer-events-none"
       role="region"
       aria-label="Thông báo hệ thống"
     >

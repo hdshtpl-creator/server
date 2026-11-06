@@ -104,9 +104,6 @@ export const MethodTemplatesTab: React.FC = () => {
               <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
                 Thêm mẫu phương pháp
               </h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                POST /methods
-              </p>
             </div>
           </div>
 
@@ -199,7 +196,7 @@ export const MethodTemplatesTab: React.FC = () => {
                       </div>
 
                       {method.approved && (
-                        <span className="bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-[11px] font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1 shrink-0">
+                        <span className="bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-xs font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1 shrink-0">
                           <CheckCircle2 className="w-3 h-3" />
                           Đã duyệt
                         </span>
@@ -207,7 +204,7 @@ export const MethodTemplatesTab: React.FC = () => {
                     </div>
 
                     <div className="space-y-1.5">
-                      <div className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider flex items-center gap-1">
+                      <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1">
                         <ListOrdered className="w-3.5 h-3.5" />
                         <span>Các bước quy trình</span>
                       </div>

@@ -66,36 +66,36 @@ const VersionHistory: React.FC<{ docId: number; title: string; showToast: (m: st
         Lịch sử sửa nội dung
       </h4>
       {items.length === 0 ? (
-        <p className="text-slate-400 italic">Nội dung chưa từng được sửa tay — đang dùng bản trích xuất ban đầu.</p>
+        <p className="text-slate-500 dark:text-slate-400 italic">Nội dung chưa từng được sửa tay — đang dùng bản trích xuất ban đầu.</p>
       ) : (
         <>
           <ul className="space-y-1">
             {items.map((v) => (
-              <li key={v.version_no} className="flex flex-wrap items-center gap-2 text-[11px]">
+              <li key={v.version_no} className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="font-mono font-bold">v{v.version_no}</span>
                 <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">{v.edit_reason_label || v.edit_reason}</span>
-                <span className="text-slate-500">{v.edited_by_name} · {String(v.created_at).slice(0, 16).replace('T', ' ')}</span>
+                <span className="text-slate-500 dark:text-slate-400">{v.edited_by_name} · {String(v.created_at).slice(0, 16).replace('T', ' ')}</span>
                 {v.edit_note && <span className="text-slate-600 dark:text-slate-300">— {v.edit_note}</span>}
               </li>
             ))}
           </ul>
           {items.length >= 2 && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <select value={tu ?? ''} onChange={(e) => setTu(Number(e.target.value))} className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-[11px]">
+              <select value={tu ?? ''} onChange={(e) => setTu(Number(e.target.value))} className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs">
                 {items.map((v) => <option key={v.version_no} value={v.version_no}>v{v.version_no}</option>)}
               </select>
-              <span className="text-slate-400">→</span>
-              <select value={den ?? ''} onChange={(e) => setDen(Number(e.target.value))} className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-[11px]">
+              <span className="text-slate-500 dark:text-slate-400">→</span>
+              <select value={den ?? ''} onChange={(e) => setDen(Number(e.target.value))} className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs">
                 {items.map((v) => <option key={v.version_no} value={v.version_no}>v{v.version_no}</option>)}
               </select>
-              <button type="button" onClick={compare} disabled={busy || tu === den} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-hds-navy text-hds-gold text-[11px] font-bold disabled:opacity-50">
+              <button type="button" onClick={compare} disabled={busy || tu === den} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-hds-navy text-hds-gold text-xs font-bold disabled:opacity-50">
                 {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <GitCompare className="w-3 h-3" />} So sánh
               </button>
               {ketQua && (
                 <button
                   type="button"
                   onClick={() => api.exportDocumentCompare(docId, ketQua.tu, ketQua.den, `${title}-so-sanh-v${ketQua.tu}-v${ketQua.den}.docx`).catch((e: any) => showToast(e?.message || 'Không xuất được.', 'error'))}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold"
                 >
                   <Download className="w-3 h-3" /> Word (track changes)
                 </button>
@@ -135,7 +135,7 @@ const RelationRow: React.FC<{
   return (
     <li className="flex items-start justify-between gap-2 py-2 border-b border-slate-100 dark:border-slate-800 last:border-0">
       <div className="min-w-0 text-xs">
-        <span className="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 font-bold text-[10px] uppercase whitespace-nowrap">
+        <span className="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 font-bold text-xs uppercase whitespace-nowrap">
           {chieu === 'nguoc' ? `bị ${rel.loai_vn}` : rel.loai_vn}
         </span>
         <span className="font-semibold text-slate-800 dark:text-slate-100 break-words">{ten}</span>
@@ -143,18 +143,18 @@ const RelationRow: React.FC<{
           <span className="ml-1 text-slate-500 dark:text-slate-400">— số {soHieu}</span>
         )}
         {rel.document_id == null && (
-          <span className="ml-1 text-[10px] text-slate-400">(chưa có trong kho)</span>
+          <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">(chưa có trong kho)</span>
         )}
         {rel.trang_thai_hieu_luc && rel.trang_thai_hieu_luc !== 'chua_ro' && (
-          <span className={`ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${HIEU_LUC_BADGE_CLASS[rel.trang_thai_hieu_luc] || ''}`}>
+          <span className={`ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold uppercase ${HIEU_LUC_BADGE_CLASS[rel.trang_thai_hieu_luc] || ''}`}>
             {HIEU_LUC_LABELS[rel.trang_thai_hieu_luc] || rel.trang_thai_hieu_luc}
           </span>
         )}
         {rel.nguon === 'manual' && (
-          <span className="ml-1.5 text-[9px] text-purple-600 dark:text-purple-400 font-semibold">thêm tay</span>
+          <span className="ml-1.5 text-xs text-purple-600 dark:text-purple-400 font-semibold">thêm tay</span>
         )}
         {rel.ghi_chu && (
-          <span className="block text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{rel.ghi_chu}</span>
+          <span className="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">{rel.ghi_chu}</span>
         )}
       </div>
       <span className="flex items-center gap-1.5 shrink-0">
@@ -162,7 +162,7 @@ const RelationRow: React.FC<{
           <button
             type="button"
             onClick={() => onOpen(rel.document_id!)}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-hds-navy dark:text-blue-300 hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-hds-navy dark:text-blue-300 hover:underline"
             title="Mở bản gốc văn bản này"
           >
             <Eye className="w-3 h-3" />
@@ -173,7 +173,7 @@ const RelationRow: React.FC<{
           <button
             type="button"
             onClick={() => onDelete(rel.id)}
-            className="text-slate-400 hover:text-red-600 transition-colors"
+            className="text-slate-500 dark:text-slate-400 hover:text-red-600 transition-colors"
             title="Gỡ quan hệ này"
           >
             <Trash2 className="w-3 h-3" />
@@ -271,7 +271,7 @@ export const DocumentDetailModal: React.FC<Props> = ({ docId, canReview, onClose
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
       onClick={dong}
       role="dialog"
       aria-modal="true"
@@ -287,18 +287,18 @@ export const DocumentDetailModal: React.FC<Props> = ({ docId, canReview, onClose
               <span className="break-words">{detail?.ten_day_du || 'Chi tiết tài liệu'}</span>
             </h3>
             {detail && detail.ten_day_du !== detail.title && (
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 break-words">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-words">
                 Tên file: {detail.title}
               </p>
             )}
           </div>
-          <button type="button" onClick={dong} className="text-slate-400 hover:text-slate-600 shrink-0" aria-label="Đóng">
+          <button type="button" onClick={dong} className="text-slate-500 dark:text-slate-400 hover:text-slate-600 shrink-0" aria-label="Đóng">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {isLoading || !detail ? (
-          <div className="p-10 text-center text-slate-400">
+          <div className="p-10 text-center text-slate-500 dark:text-slate-400">
             <Loader2 className="w-5 h-5 animate-spin mx-auto" />
           </div>
         ) : (
@@ -307,38 +307,38 @@ export const DocumentDetailModal: React.FC<Props> = ({ docId, canReview, onClose
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {detail.so_hieu && (
                 <div>
-                  <span className="block text-[10px] uppercase font-bold text-slate-400">Số hiệu</span>
+                  <span className="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Số hiệu</span>
                   <span className="font-semibold text-slate-800 dark:text-slate-100">{detail.so_hieu}</span>
                 </div>
               )}
               {detail.loai_van_ban && (
                 <div>
-                  <span className="block text-[10px] uppercase font-bold text-slate-400">Loại văn bản</span>
+                  <span className="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Loại văn bản</span>
                   <span className="font-semibold text-slate-800 dark:text-slate-100">{detail.loai_van_ban}</span>
                 </div>
               )}
               <div>
-                <span className="block text-[10px] uppercase font-bold text-slate-400">Hiệu lực</span>
+                <span className="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Hiệu lực</span>
                 {canReview ? (
                   <select
                     value={detail.trang_thai_hieu_luc || 'chua_ro'}
                     onChange={(e) => handleStatusChange(e.target.value)}
                     disabled={saving}
-                    className="mt-0.5 text-[11px] font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-1.5 py-1"
+                    className="mt-0.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-1.5 py-1"
                   >
                     {HIEU_LUC_STATUS.map((s) => (
                       <option key={s.value} value={s.value}>{s.label}</option>
                     ))}
                   </select>
                 ) : (
-                  <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${HIEU_LUC_BADGE_CLASS[detail.trang_thai_hieu_luc || 'chua_ro'] || ''}`}>
+                  <span className={`inline-block px-1.5 py-0.5 rounded text-xs font-bold ${HIEU_LUC_BADGE_CLASS[detail.trang_thai_hieu_luc || 'chua_ro'] || ''}`}>
                     {HIEU_LUC_LABELS[detail.trang_thai_hieu_luc || 'chua_ro'] || detail.trang_thai_hieu_luc}
                   </span>
                 )}
               </div>
               {detail.ngay_ban_hanh && (
                 <div>
-                  <span className="block text-[10px] uppercase font-bold text-slate-400">
+                  <span className="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400">
                     <Calendar className="inline w-3 h-3 mr-0.5 -mt-0.5" />Ngày ban hành
                   </span>
                   <span className="font-mono text-slate-700 dark:text-slate-300">{detail.ngay_ban_hanh}</span>
@@ -346,14 +346,14 @@ export const DocumentDetailModal: React.FC<Props> = ({ docId, canReview, onClose
               )}
               {detail.ngay_hieu_luc && (
                 <div>
-                  <span className="block text-[10px] uppercase font-bold text-slate-400">
+                  <span className="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400">
                     <Calendar className="inline w-3 h-3 mr-0.5 -mt-0.5" />Ngày hiệu lực
                   </span>
                   <span className="font-mono text-slate-700 dark:text-slate-300">{detail.ngay_hieu_luc}</span>
                 </div>
               )}
               <div>
-                <span className="block text-[10px] uppercase font-bold text-slate-400">Số đoạn đã học</span>
+                <span className="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Số đoạn đã học</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-100">{detail.so_doan}</span>
               </div>
             </div>
@@ -368,7 +368,7 @@ export const DocumentDetailModal: React.FC<Props> = ({ docId, canReview, onClose
               <button
                 type="button"
                 onClick={() => openPreview(detail.id)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 font-bold rounded-lg border border-blue-200 dark:border-slate-700 text-[11px] transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1 bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 font-bold rounded-lg border border-blue-200 dark:border-slate-700 text-xs transition-colors"
               >
                 <Eye className="w-3 h-3" />
                 {detail.duoi === '.md' ? 'Xem văn bản' : 'Xem bản gốc'}
@@ -376,14 +376,14 @@ export const DocumentDetailModal: React.FC<Props> = ({ docId, canReview, onClose
               <button
                 type="button"
                 onClick={load}
-                className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
               >
                 <RefreshCw className="w-3 h-3" />
                 Tải lại
               </button>
             </div>
             {detail.duoi === '.md' && (
-              <p className="-mt-3 text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="-mt-3 text-xs text-slate-500 dark:text-slate-400">
                 Kho chỉ lưu <b>bản chữ</b> của văn bản này (tệp .md), không có bản PDF/Word gốc —
                 trang xem và tệp Word tải về được dàn lại từ bản chữ đó.
               </p>
@@ -399,14 +399,14 @@ export const DocumentDetailModal: React.FC<Props> = ({ docId, canReview, onClose
                 Văn bản liên quan
               </h4>
               {detail.quan_he_nguoc.length === 0 && detail.quan_he_xuoi.length === 0 ? (
-                <p className="text-slate-400 italic">
+                <p className="text-slate-500 dark:text-slate-400 italic">
                   Chưa ghi nhận quan hệ nào{detail.so_hieu ? '' : ' — tài liệu chưa có số hiệu'}.
                 </p>
               ) : (
                 <>
                   {detail.quan_he_nguoc.length > 0 && (
                     <div className="mb-2">
-                      <span className="text-[10px] uppercase font-bold text-slate-400">
+                      <span className="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">
                         Văn bản khác nói về tài liệu này
                       </span>
                       <ul>
@@ -420,7 +420,7 @@ export const DocumentDetailModal: React.FC<Props> = ({ docId, canReview, onClose
                   )}
                   {detail.quan_he_xuoi.length > 0 && (
                     <div>
-                      <span className="text-[10px] uppercase font-bold text-slate-400">
+                      <span className="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">
                         Tài liệu này dẫn tới
                       </span>
                       <ul>
@@ -442,7 +442,7 @@ export const DocumentDetailModal: React.FC<Props> = ({ docId, canReview, onClose
                       <select
                         value={newRel.loai}
                         onChange={(e) => setNewRel({ ...newRel, loai: e.target.value })}
-                        className="text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-1.5 py-1.5"
+                        className="text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-1.5 py-1.5"
                       >
                         {RELATION_TYPES.map((r) => (
                           <option key={r.value} value={r.value}>{r.label}</option>
@@ -452,30 +452,30 @@ export const DocumentDetailModal: React.FC<Props> = ({ docId, canReview, onClose
                         value={newRel.so_hieu_dich}
                         onChange={(e) => setNewRel({ ...newRel, so_hieu_dich: e.target.value })}
                         placeholder="Số hiệu đích (45/2019/QH14)"
-                        className="text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5"
+                        className="text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5"
                       />
                       <input
                         value={newRel.ten_dich}
                         onChange={(e) => setNewRel({ ...newRel, ten_dich: e.target.value })}
                         placeholder="Tên văn bản đích (nếu chưa rõ số)"
-                        className="text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5"
+                        className="text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5"
                       />
                     </div>
-                    <p className="text-[10px] text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       Chiều đọc: <b>tài liệu này</b> {`→ ${RELATION_TYPES.find((r) => r.value === newRel.loai)?.label.toLowerCase()} → văn bản đích`}.
                     </p>
                     <div className="flex gap-2">
                       <button
                         type="submit"
                         disabled={saving}
-                        className="px-3 py-1.5 bg-hds-navy hover:bg-hds-navy-light text-white font-semibold text-[11px] rounded-lg disabled:opacity-50"
+                        className="px-3 py-1.5 bg-hds-navy hover:bg-hds-navy-light text-white font-semibold text-xs rounded-lg disabled:opacity-50"
                       >
                         {saving ? 'Đang lưu…' : 'Thêm quan hệ'}
                       </button>
                       <button
                         type="button"
                         onClick={() => setAddOpen(false)}
-                        className="px-3 py-1.5 text-[11px] font-semibold text-slate-500 hover:text-slate-700"
+                        className="px-3 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-700"
                       >
                         Huỷ
                       </button>
@@ -485,7 +485,7 @@ export const DocumentDetailModal: React.FC<Props> = ({ docId, canReview, onClose
                   <button
                     type="button"
                     onClick={() => setAddOpen(true)}
-                    className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-hds-navy dark:text-blue-300 hover:underline"
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-hds-navy dark:text-blue-300 hover:underline"
                   >
                     <Plus className="w-3 h-3" />
                     Thêm quan hệ

@@ -136,7 +136,7 @@ export const UploadToKnowledgeModal: React.FC<UploadToKnowledgeModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in"
+      className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in"
       onClick={handleClose}
       role="presentation"
     >
@@ -163,7 +163,7 @@ export const UploadToKnowledgeModal: React.FC<UploadToKnowledgeModalProps> = ({
           </div>
           <button
             onClick={handleClose}
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
+            className="text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
             aria-label="Đóng"
           >
             <X className="w-5 h-5" />
@@ -171,7 +171,7 @@ export const UploadToKnowledgeModal: React.FC<UploadToKnowledgeModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
-          <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5">
+          <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5">
             Tài liệu ở đây thành tri thức LÂU DÀI, mọi người trong phạm vi truy cập đều tra
             được. Chỉ cần bot đọc một file trong một cuộc trao đổi thì đính kèm thẳng ở khung
             chat — nhanh hơn và không để lại gì trong kho.
@@ -197,7 +197,7 @@ export const UploadToKnowledgeModal: React.FC<UploadToKnowledgeModalProps> = ({
                 <span className="text-xs font-semibold text-hds-navy dark:text-blue-300 break-all px-2">
                   {selectedFile ? selectedFile.name : 'Nhấp để chọn tệp từ máy tính'}
                 </span>
-                <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
                   {selectedFile
                     ? `${(selectedFile.size / 1024).toFixed(1)} KB`
                     : `Tối đa ${(SAVE_MAX / 1024 / 1024).toFixed(0)} MB`}
@@ -246,7 +246,7 @@ export const UploadToKnowledgeModal: React.FC<UploadToKnowledgeModalProps> = ({
               <div>
                 <label className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   <span>Khách hàng sở hữu</span>
-                  <span className="text-[10px] text-hds-red dark:text-red-400 font-bold uppercase">
+                  <span className="text-xs text-hds-red dark:text-red-400 font-bold uppercase">
                     Bắt buộc
                   </span>
                 </label>
@@ -268,12 +268,12 @@ export const UploadToKnowledgeModal: React.FC<UploadToKnowledgeModalProps> = ({
             )}
 
             {canReview && (
-              <label className="flex items-center gap-2 cursor-pointer text-[11px] text-slate-700 dark:text-slate-300">
+              <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 dark:text-slate-300">
                 <input
                   type="checkbox"
                   checked={autoApprove}
                   onChange={(e) => setAutoApprove(e.target.checked)}
-                  className="rounded accent-[#1f3864]"
+                  className="rounded accent-hds-navy"
                 />
                 <span>Duyệt luôn, không qua hàng chờ (dùng được ngay)</span>
               </label>
@@ -281,7 +281,7 @@ export const UploadToKnowledgeModal: React.FC<UploadToKnowledgeModalProps> = ({
           </div>
 
           {errorMsg && (
-            <div className="p-2.5 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-lg text-red-800 dark:text-red-200 flex items-start gap-2 text-[11px]">
+            <div className="p-2.5 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-lg text-red-800 dark:text-red-200 flex items-start gap-2 text-xs">
               <AlertCircle className="w-4 h-4 shrink-0 mt-px" />
               <span>{errorMsg}</span>
             </div>
@@ -297,7 +297,7 @@ export const UploadToKnowledgeModal: React.FC<UploadToKnowledgeModalProps> = ({
             <button
               type="button"
               onClick={handleClose}
-              className="px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               Huỷ
             </button>

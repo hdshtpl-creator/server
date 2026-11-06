@@ -1,3 +1,4 @@
+import { xacNhan } from '../common/XacNhan';
 import React, { useRef, useState } from 'react';
 import * as api from '../../api';
 import { useApp } from '../../context/AppContext';
@@ -115,9 +116,10 @@ export const DienTheoBanCuPanel: React.FC<Props> = ({ onSaved }) => {
     if (!token) return;
     if (
       soThay === 0 &&
-      !window.confirm(
-        `«${ten}» chưa thay được chỗ nào — nội dung vẫn là của khách CŨ.\n\nVẫn tải về?`
-      )
+      !(await xacNhan(
+        `«${ten}» chưa thay được chỗ nào — nội dung vẫn là của khách CŨ.\n\nVẫn tải về?`,
+        { nutXacNhan: 'Vẫn tải về', nguyHiem: true }
+      ))
     ) {
       return;
     }
@@ -146,10 +148,11 @@ export const DienTheoBanCuPanel: React.FC<Props> = ({ onSaved }) => {
     const chuaThay = (ketQua.chua_thay_duoc || []).length;
     if (
       chuaThay > 0 &&
-      !window.confirm(
+      !(await xacNhan(
         `${chuaThay} file chưa thay được chỗ nào — nội dung vẫn là của khách CŨ.` +
-          '\n\nVẫn lưu bản này?'
-      )
+          '\n\nVẫn lưu bản này?',
+        { nutXacNhan: 'Vẫn lưu', nguyHiem: true }
+      ))
     ) {
       return;
     }
@@ -192,7 +195,7 @@ export const DienTheoBanCuPanel: React.FC<Props> = ({ onSaved }) => {
           <p className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
             {icon} {nhan}
           </p>
-          <p className="mt-0.5 text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
             {mo_ta}
           </p>
         </div>
@@ -212,7 +215,7 @@ export const DienTheoBanCuPanel: React.FC<Props> = ({ onSaved }) => {
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={busy}
-          className="shrink-0 px-3 py-2 rounded-xl border border-hds-navy text-hds-navy dark:text-blue-300 dark:border-blue-700 text-[11px] font-bold flex items-center gap-1.5 hover:bg-hds-soft dark:hover:bg-slate-800 disabled:opacity-40"
+          className="shrink-0 px-3 py-2 rounded-xl border border-hds-navy text-hds-navy dark:text-blue-300 dark:border-blue-700 text-xs font-bold flex items-center gap-1.5 hover:bg-hds-soft dark:hover:bg-slate-800 disabled:opacity-40"
         >
           <Upload className="w-3.5 h-3.5" /> Chọn file
         </button>
@@ -222,7 +225,7 @@ export const DienTheoBanCuPanel: React.FC<Props> = ({ onSaved }) => {
           {ds.map((f) => (
             <li
               key={`${f.name}-${f.size}`}
-              className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-[11px]"
+              className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-xs"
             >
               <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <span className="flex-1 truncate">{f.name}</span>
@@ -230,7 +233,7 @@ export const DienTheoBanCuPanel: React.FC<Props> = ({ onSaved }) => {
                 type="button"
                 aria-label={`Bỏ ${f.name}`}
                 onClick={() => dat((truoc) => truoc.filter((x) => x !== f))}
-                className="text-slate-400 hover:text-hds-red"
+                className="text-slate-500 dark:text-slate-400 hover:text-hds-red"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -248,7 +251,7 @@ export const DienTheoBanCuPanel: React.FC<Props> = ({ onSaved }) => {
           <FolderClock className="w-4 h-4 text-hds-gold" /> Làm theo bộ hồ sơ khách cũ — không cần
           mã chỗ trống
         </p>
-        <p className="mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+        <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
           Dùng khi công ty <b>chưa có bộ mẫu đặt sẵn</b>: tải lên trọn bộ hồ sơ của một khách đã
           làm xong + thông tin khách mới. Máy đọc hiểu từng văn bản, giữ nguyên định dạng Word và
           chỉ thay những chỗ mang <b>thông tin chủ thể</b> (tên, mã số thuế, địa chỉ, người đại
@@ -287,7 +290,7 @@ export const DienTheoBanCuPanel: React.FC<Props> = ({ onSaved }) => {
           placeholder="Ví dụ: Tên công ty mới là CÔNG TY CỔ PHẦN XYZ, MST 0209988776, người đại diện bà Lê Thị B — Chủ tịch HĐQT, ký ngày 20/09/2026."
           className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 dark:bg-slate-800 text-xs resize-y outline-none focus:ring-2 focus:ring-hds-blue"
         />
-        <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+        <span className="block text-xs text-slate-500 dark:text-slate-400">
           Máy chỉ được phép điền những giá trị <b>có mặt</b> trong hai bước trên — chữ nào không
           thấy ở đâu thì bỏ qua và báo lại, không tự bịa.
         </span>
@@ -315,13 +318,13 @@ export const DienTheoBanCuPanel: React.FC<Props> = ({ onSaved }) => {
               {(ketQua.files || []).length} file từ bộ hồ sơ cũ
             </p>
             {(ketQua.truong_doc_duoc || []).length > 0 && (
-              <p className="mt-1 text-[10px] text-emerald-900/80 dark:text-emerald-200/80">
+              <p className="mt-1 text-xs text-emerald-900/80 dark:text-emerald-200/80">
                 Đọc được từ hồ sơ mới:{' '}
                 {ketQua.truong_doc_duoc.map((t) => `${t.nhan}: ${t.gia_tri}`).join(' · ')}
               </p>
             )}
             {(ketQua.loi_tai_len || []).map((l) => (
-              <p key={l.ten_file} className="mt-1 text-[10px] text-hds-red">
+              <p key={l.ten_file} className="mt-1 text-xs text-hds-red">
                 «{l.ten_file}»: {l.loi}
               </p>
             ))}
@@ -334,7 +337,7 @@ export const DienTheoBanCuPanel: React.FC<Props> = ({ onSaved }) => {
               </p>
               <ul className="mt-1 space-y-0.5">
                 {ketQua.canh_bao.map((c, i) => (
-                  <li key={i} className="text-[10px] text-amber-900 dark:text-amber-200/90">
+                  <li key={i} className="text-xs text-amber-900 dark:text-amber-200/90">
                     · {c}
                   </li>
                 ))}
@@ -346,7 +349,7 @@ export const DienTheoBanCuPanel: React.FC<Props> = ({ onSaved }) => {
             <button
               type="button"
               onClick={() => tai(ketQua.zip_token, 'bo ho so khach moi.zip', 1)}
-              className="w-full px-3 py-2 rounded-xl border border-hds-navy text-hds-navy dark:text-blue-300 dark:border-blue-700 text-[11px] font-bold flex items-center justify-center gap-1.5 hover:bg-hds-soft dark:hover:bg-slate-800"
+              className="w-full px-3 py-2 rounded-xl border border-hds-navy text-hds-navy dark:text-blue-300 dark:border-blue-700 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-hds-soft dark:hover:bg-slate-800"
             >
               <Package className="w-3.5 h-3.5" /> Tải cả bộ (.zip)
             </button>
@@ -357,13 +360,13 @@ export const DienTheoBanCuPanel: React.FC<Props> = ({ onSaved }) => {
               <li key={f.ten_file} className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
                 <div className="flex items-center gap-2">
                   <FileText className="w-4 h-4 text-slate-400 shrink-0" />
-                  <span className="flex-1 text-[11px] font-semibold truncate">{f.ten_file}</span>
+                  <span className="flex-1 text-xs font-semibold truncate">{f.ten_file}</span>
                   {f.token ? (
                     <>
                       <button
                         type="button"
                         onClick={() => xemNhanh(f.token, f.ten_file)}
-                        className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[10px] font-bold flex items-center gap-1 hover:bg-slate-50 dark:hover:bg-slate-800"
+                        className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold flex items-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-800"
                       >
                         {xemBusy === f.token ? (
                           <Loader2 className="w-3 h-3 animate-spin" />
@@ -379,26 +382,26 @@ export const DienTheoBanCuPanel: React.FC<Props> = ({ onSaved }) => {
                             showToast(e?.message || 'Không mở được bản PDF.', 'error')
                           )
                         }
-                        className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[10px] font-bold hover:bg-slate-50 dark:hover:bg-slate-800"
+                        className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800"
                       >
                         PDF
                       </button>
                       <button
                         type="button"
                         onClick={() => tai(f.token, f.ten_ket_qua || f.ten_file, f.so_thay)}
-                        className="px-2 py-1 rounded-lg bg-hds-navy text-hds-gold text-[10px] font-bold flex items-center gap-1"
+                        className="px-2 py-1 rounded-lg bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-1"
                       >
                         <Download className="w-3 h-3" /> Tải
                       </button>
                     </>
                   ) : (
-                    <span className="text-[10px] text-hds-red">{f.loi || 'không tạo được'}</span>
+                    <span className="text-xs text-hds-red">{f.loi || 'không tạo được'}</span>
                   )}
                 </div>
                 <button
                   type="button"
                   onClick={() => setMoBang(moBang === f.ten_file ? null : f.ten_file)}
-                  className={`mt-1 text-[10px] font-semibold ${
+                  className={`mt-1 text-xs font-semibold ${
                     f.so_thay === 0 ? 'text-hds-red' : 'text-hds-navy dark:text-blue-300'
                   } hover:underline`}
                 >
@@ -409,18 +412,18 @@ export const DienTheoBanCuPanel: React.FC<Props> = ({ onSaved }) => {
                 {moBang === f.ten_file && (
                   <div className="mt-1.5 space-y-1">
                     {f.da_thay.map((x, i) => (
-                      <p key={i} className="text-[10px] text-slate-600 dark:text-slate-300">
+                      <p key={i} className="text-xs text-slate-600 dark:text-slate-300">
                         «{x.cu}» <ArrowRight className="w-3 h-3 inline" />{' '}
                         <b>{x.moi}</b> ({x.so_cho} chỗ)
                       </p>
                     ))}
                     {f.khong_thay.map((x, i) => (
-                      <p key={`k${i}`} className="text-[10px] text-amber-700 dark:text-amber-300">
+                      <p key={`k${i}`} className="text-xs text-amber-700 dark:text-amber-300">
                         bỏ «{String(x.cu).slice(0, 60)}»: {x.ly_do}
                       </p>
                     ))}
                     {!f.da_thay.length && !f.khong_thay.length && (
-                      <p className="text-[10px] text-slate-500">Không có chỗ nào được đề xuất thay.</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Không có chỗ nào được đề xuất thay.</p>
                     )}
                   </div>
                 )}
@@ -438,27 +441,27 @@ export const DienTheoBanCuPanel: React.FC<Props> = ({ onSaved }) => {
                   setDaLuu(false);
                 }}
                 placeholder="Tên hồ sơ để tìm lại (ví dụ: Khách mới — Công ty An Phát)"
-                className="flex-1 min-w-[180px] px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-[11px] outline-none focus:ring-2 focus:ring-hds-blue"
+                className="flex-1 min-w-[180px] px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs outline-none focus:ring-2 focus:ring-hds-blue"
               />
               <button
                 type="button"
                 onClick={luuLai}
                 disabled={luuBusy}
-                className="px-3 py-2 rounded-xl bg-hds-navy text-hds-gold text-[11px] font-bold flex items-center gap-1.5 disabled:opacity-50"
+                className="px-3 py-2 rounded-xl bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
                 title="Giữ bộ này lại để mở ở cột trái trong 7 ngày"
               >
                 {luuBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                 {daLuu ? 'Đã lưu · lưu lại' : 'Lưu bộ hồ sơ'}
               </button>
             </div>
-            <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {daLuu
                 ? 'Đã lưu. Mở lại ở cột «Bộ hồ sơ đã điền» bên trái.'
                 : 'Lưu để mở lại ở cột trái trong 7 ngày; đóng cửa sổ mà chưa lưu là mất dấu bộ này.'}
             </p>
           </div>
 
-          <p className="text-[10px] text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             File kết quả là <b>của riêng bạn</b> và <b>tự xoá sau 7 ngày</b>, không vào kho tri
             thức. Hồ sơ dựng theo bản của khách khác — <b>rà toàn văn</b> để chắc chắn không còn
             sót tên, số giấy tờ hay điều khoản riêng của khách cũ.
@@ -489,7 +492,7 @@ export const DienTheoBanCuPanel: React.FC<Props> = ({ onSaved }) => {
                 </p>
               ))}
               {xem.cat_bot && (
-                <p className="pt-2 text-[11px] italic text-slate-500">
+                <p className="pt-2 text-xs italic text-slate-500 dark:text-slate-400">
                   … (bản xem nhanh chỉ hiển thị phần đầu — tải file về để xem trọn vẹn)
                 </p>
               )}

@@ -96,7 +96,7 @@ const ModelSection: React.FC = () => {
         </div>
         <button
           onClick={load}
-          className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 hover:text-hds-navy dark:hover:text-blue-300 transition-colors"
+          className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 hover:text-hds-navy dark:hover:text-blue-300 transition-colors"
         >
           <RefreshCw className="w-3 h-3" />
           Quét lại
@@ -126,7 +126,7 @@ const ModelSection: React.FC = () => {
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
               Model sinh câu trả lời
             </label>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Chọn trong số model đã cài trên máy chủ. Model càng lớn càng thông minh nhưng chậm và
               tốn RAM hơn.
             </p>
@@ -163,7 +163,7 @@ const ModelSection: React.FC = () => {
             </div>
             {/* Model đang chọn không có trên server → cảnh báo, chat sẽ lỗi */}
             {info.current && !info.current_ready && (
-              <p className="text-[11px] text-hds-red dark:text-red-400 flex items-center gap-1 pt-1">
+              <p className="text-xs text-hds-red dark:text-red-400 flex items-center gap-1 pt-1">
                 <CircleAlert className="w-3.5 h-3.5 shrink-0" />
                 Model "{info.current}" đang chọn nhưng chưa cài trên máy chủ. Chạy{' '}
                 <code className="font-mono">ollama pull {info.current}</code>.
@@ -172,7 +172,7 @@ const ModelSection: React.FC = () => {
           </div>
 
           {/* Model tạo vector — chỉ hiển thị, không cho đổi */}
-          <div className="flex items-start gap-2 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5">
+          <div className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5">
             <Info className="w-3.5 h-3.5 shrink-0 mt-px text-hds-blue" />
             <span>
               Model tạo vector:{' '}
@@ -193,14 +193,14 @@ const ModelSection: React.FC = () => {
                 <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Tốc độ máy chủ
                 </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Đo model đang chọn xử lý được bao nhiêu token mỗi giây. Chạy mất vài chục giây.
                 </p>
               </div>
               <button
                 onClick={runBenchmark}
                 disabled={benching}
-                className="px-3 py-2 rounded-xl font-bold text-[11px] border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0 transition-colors"
+                className="px-3 py-2 rounded-xl font-bold text-xs border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0 transition-colors"
               >
                 {benching ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -213,7 +213,7 @@ const ModelSection: React.FC = () => {
 
             {bench &&
               (bench.ok ? (
-                <div className="text-[11px] bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg p-3 space-y-1">
+                <div className="text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg p-3 space-y-1">
                   <div className="flex justify-between gap-3">
                     <span className="text-slate-500 dark:text-slate-400">
                       Đọc ngữ cảnh (quyết định phần lớn thời gian chờ)
@@ -247,7 +247,7 @@ const ModelSection: React.FC = () => {
                     </div>
                   )}
                   {bench.uoc_tinh_dien_giai && (
-                    <p className="text-[10px] text-slate-400 dark:text-slate-500 text-right -mt-1">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 text-right -mt-1">
                       {bench.uoc_tinh_dien_giai}
                     </p>
                   )}
@@ -269,7 +269,7 @@ const ModelSection: React.FC = () => {
                   )}
                 </div>
               ) : (
-                <p className="text-[11px] text-hds-red dark:text-red-400">
+                <p className="text-xs text-hds-red dark:text-red-400">
                   Không đo được: {bench.error}
                 </p>
               ))}
@@ -618,12 +618,12 @@ const JsonSection: React.FC<{
       <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
         <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">{title}</h3>
         {isDirty && (
-          <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 border border-amber-300 dark:border-amber-800 px-1.5 py-0.5 rounded">
+          <span className="text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 border border-amber-300 dark:border-amber-800 px-1.5 py-0.5 rounded">
             chưa lưu
           </span>
         )}
       </div>
-      <div className="flex items-start gap-2 text-[11px] text-slate-500 dark:text-slate-400 bg-hds-soft dark:bg-slate-800/60 border border-blue-100 dark:border-slate-700 rounded-lg p-2.5">
+      <div className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400 bg-hds-soft dark:bg-slate-800/60 border border-blue-100 dark:border-slate-700 rounded-lg p-2.5">
         <Info className="w-3.5 h-3.5 shrink-0 mt-px text-hds-blue" />
         <span>{hint}</span>
       </div>
@@ -635,7 +635,7 @@ const JsonSection: React.FC<{
           validate(e.target.value);
         }}
         spellCheck={false}
-        className={`w-full p-3 border rounded-xl text-[11px] font-mono leading-relaxed focus:ring-2 focus:ring-hds-blue focus:outline-none resize-y dark:bg-slate-800 dark:text-slate-100 ${
+        className={`w-full p-3 border rounded-xl text-xs font-mono leading-relaxed focus:ring-2 focus:ring-hds-blue focus:outline-none resize-y dark:bg-slate-800 dark:text-slate-100 ${
           error
             ? 'border-red-400 dark:border-red-700'
             : isDirty
@@ -644,7 +644,7 @@ const JsonSection: React.FC<{
         }`}
       />
       {error && (
-        <p className="text-[11px] text-hds-red dark:text-red-400 flex items-center gap-1">
+        <p className="text-xs text-hds-red dark:text-red-400 flex items-center gap-1">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
           JSON không hợp lệ: {error}
         </p>
@@ -652,7 +652,7 @@ const JsonSection: React.FC<{
       <div className="flex justify-between items-center">
         <button
           onClick={() => reset(settingKey)}
-          className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 hover:text-hds-navy dark:hover:text-blue-300 transition-colors"
+          className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 hover:text-hds-navy dark:hover:text-blue-300 transition-colors"
         >
           <RotateCcw className="w-3 h-3" />
           Về mặc định
@@ -752,6 +752,17 @@ export const AiSettingsTab: React.FC = () => {
   const coBangGia = editableKeys.includes('bang_gia_dich_vu');
   const giaDirty = (values.bang_gia_dich_vu ?? '') !== (original.bang_gia_dich_vu ?? '');
 
+  const mucLuc: Array<[string, string]> = [
+    ['cd-lich-chay', 'Lịch chạy'],
+    ['cd-model', 'Model AI'],
+    ...(editableKeys.includes('ai_soat_che_do') ? ([['cd-ai-ngoai', 'ChatGPT / Gemini']] as Array<[string, string]>) : []),
+    ['cd-phong-cach', 'Phong cách tư vấn'],
+    ['cd-tham-so', 'Tham số'],
+    ...(coBangGia ? ([['cd-bang-gia', 'Bảng giá']] as Array<[string, string]>) : []),
+    ['cd-ban-do', 'Bản đồ thư mục'],
+    ['cd-nguon', 'Nguồn văn bản'],
+  ];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
@@ -778,25 +789,48 @@ export const AiSettingsTab: React.FC = () => {
         </p>
       </div>
 
+      {/* Mục lục: trang này rất dài, dính dưới thanh trên cùng khi cuộn */}
+      <nav
+        aria-label="Các mục cài đặt"
+        className="sticky top-16 z-30 flex gap-1 overflow-x-auto no-scrollbar mep-mo sm:flex-wrap sm:overflow-visible bg-white dark:bg-slate-900 p-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm"
+      >
+        {mucLuc.map(([id, nhan]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors"
+          >
+            {nhan}
+          </button>
+        ))}
+      </nav>
+
       {/* Bật/tắt các việc định kỳ của máy chủ (cron) */}
-      <LichChayCard />
+      <div id="cd-lich-chay" className="scroll-mt-36">
+        <LichChayCard />
+      </div>
 
       {/* Chọn model AI đang chạy trên máy chủ */}
-      <ModelSection />
+      <div id="cd-model" className="scroll-mt-36">
+        <ModelSection />
+      </div>
 
       {/* ChatGPT làm việc song song — chỉ hiện khi backend đã có các khoá ai_* */}
       {editableKeys.includes('ai_soat_che_do') && (
-        <AiNgoaiCard
-          values={values}
-          dirty={dirty}
-          patch={patch}
-          save={save}
-          savingKey={savingKey}
-        />
+        <div id="cd-ai-ngoai" className="scroll-mt-36">
+          <AiNgoaiCard
+            values={values}
+            dirty={dirty}
+            patch={patch}
+            save={save}
+            savingKey={savingKey}
+          />
+        </div>
       )}
 
       {/* Phong cách tư vấn */}
-      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+      <section id="cd-phong-cach" className="scroll-mt-36 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
         <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
           <Sparkles className="w-4 h-4 text-hds-gold" />
           <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">Phong cách tư vấn &amp; rà soát</h3>
@@ -807,12 +841,12 @@ export const AiSettingsTab: React.FC = () => {
             <label className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
               <span>{f.label}</span>
               {dirty(f.key) && (
-                <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 border border-amber-300 dark:border-amber-800 px-1.5 py-0.5 rounded">
+                <span className="text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 border border-amber-300 dark:border-amber-800 px-1.5 py-0.5 rounded">
                   chưa lưu
                 </span>
               )}
             </label>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">{f.hint}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{f.hint}</p>
             <textarea
               rows={5}
               value={values[f.key] || ''}
@@ -826,7 +860,7 @@ export const AiSettingsTab: React.FC = () => {
             <div className="flex justify-end">
               <button
                 onClick={() => reset(f.key)}
-                className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 hover:text-hds-navy dark:hover:text-blue-300 transition-colors"
+                className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 hover:text-hds-navy dark:hover:text-blue-300 transition-colors"
               >
                 <RotateCcw className="w-3 h-3" />
                 Về mặc định
@@ -848,7 +882,7 @@ export const AiSettingsTab: React.FC = () => {
       </section>
 
       {/* Tham số */}
-      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+      <section id="cd-tham-so" className="scroll-mt-36 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
         <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 pb-2 border-b border-slate-100 dark:border-slate-800">
           Tham số sinh câu trả lời
         </h3>
@@ -868,7 +902,7 @@ export const AiSettingsTab: React.FC = () => {
               </label>
               <span className="flex items-center gap-2">
                 {dirty(f.key) && (
-                  <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 border border-amber-300 dark:border-amber-800 px-1.5 py-0.5 rounded">
+                  <span className="text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 border border-amber-300 dark:border-amber-800 px-1.5 py-0.5 rounded">
                     chưa lưu
                   </span>
                 )}
@@ -878,13 +912,13 @@ export const AiSettingsTab: React.FC = () => {
                 <button
                   onClick={() => reset(f.key)}
                   disabled={savingKey !== null}
-                  className="text-[10px] font-semibold text-slate-500 hover:text-hds-navy dark:hover:text-blue-300 underline disabled:opacity-50"
+                  className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-hds-navy dark:hover:text-blue-300 underline whitespace-nowrap disabled:opacity-50"
                 >
                   Về mặc định
                 </button>
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">{f.hint}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{f.hint}</p>
             {f.kind === 'select' ? (
               <select
                 id={`param-${f.key}`}
@@ -916,7 +950,7 @@ export const AiSettingsTab: React.FC = () => {
                   step={0.1}
                   value={Number(values[f.key] || 0)}
                   onChange={(e) => patch(f.key, e.target.value)}
-                  className="flex-1 accent-[#1f3864]"
+                  className="flex-1 accent-hds-navy"
                 />
                 <span className="w-10 text-center text-xs font-mono font-bold text-hds-navy dark:text-blue-300 bg-hds-soft dark:bg-slate-800 rounded px-1 py-0.5">
                   {Number(values[f.key] || 0).toFixed(1)}
@@ -951,7 +985,7 @@ export const AiSettingsTab: React.FC = () => {
 
       {/* Bảng giá dịch vụ công khai — khung chat website đọc khi khách hỏi giá */}
       {coBangGia && (
-        <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
+        <section id="cd-bang-gia" className="scroll-mt-36 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
               <Tags className="w-4 h-4 text-hds-gold" />
@@ -960,12 +994,12 @@ export const AiSettingsTab: React.FC = () => {
               </h3>
             </div>
             {giaDirty && (
-              <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 border border-amber-300 dark:border-amber-800 px-1.5 py-0.5 rounded">
+              <span className="text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 border border-amber-300 dark:border-amber-800 px-1.5 py-0.5 rounded">
                 chưa lưu
               </span>
             )}
           </div>
-          <div className="flex items-start gap-2 text-[11px] text-slate-500 dark:text-slate-400 bg-hds-soft dark:bg-slate-800/60 border border-blue-100 dark:border-slate-700 rounded-lg p-2.5">
+          <div className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400 bg-hds-soft dark:bg-slate-800/60 border border-blue-100 dark:border-slate-700 rounded-lg p-2.5">
             <Info className="w-3.5 h-3.5 shrink-0 mt-px text-hds-blue" />
             <span>
               Mỗi dòng một dịch vụ, ví dụ: Thành lập công ty TNHH — từ 3.000.000 đồng (chưa gồm lệ
@@ -980,7 +1014,7 @@ export const AiSettingsTab: React.FC = () => {
             onChange={(e) => patch('bang_gia_dich_vu', e.target.value)}
             aria-label="Bảng giá dịch vụ công khai"
             placeholder="Thành lập công ty TNHH — từ 3.000.000 đồng (chưa gồm lệ phí nhà nước)"
-            className={`w-full p-3 border rounded-xl text-xs leading-relaxed focus:ring-2 focus:ring-hds-blue focus:outline-none resize-y dark:bg-slate-800 dark:text-slate-100 placeholder-slate-400 ${
+            className={`w-full p-3 border rounded-xl text-xs leading-relaxed focus:ring-2 focus:ring-hds-blue focus:outline-none resize-y dark:bg-slate-800 dark:text-slate-100 placeholder-slate-500 dark:placeholder-slate-400 ${
               giaDirty ? 'border-amber-400 dark:border-amber-700' : 'border-slate-300 dark:border-slate-700'
             }`}
           />
@@ -988,7 +1022,7 @@ export const AiSettingsTab: React.FC = () => {
             <button
               onClick={() => reset('bang_gia_dich_vu')}
               disabled={savingKey !== null}
-              className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 hover:text-hds-navy dark:hover:text-blue-300 transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 hover:text-hds-navy dark:hover:text-blue-300 transition-colors disabled:opacity-50"
             >
               <RotateCcw className="w-3 h-3" />
               Về mặc định
@@ -1010,6 +1044,7 @@ export const AiSettingsTab: React.FC = () => {
       )}
 
       {/* Bản đồ thư mục kho tài liệu */}
+      <div id="cd-ban-do" className="scroll-mt-36">
       <JsonSection
         settingKey="drive_map"
         title="Bản đồ thư mục kho → nhãn tài liệu"
@@ -1029,7 +1064,10 @@ export const AiSettingsTab: React.FC = () => {
         save={save}
       />
 
+      </div>
+
       {/* Nguồn văn bản trên mạng — bộ quét định kỳ tải file mới về kho */}
+      <div id="cd-nguon" className="scroll-mt-36">
       <JsonSection
         settingKey="web_sources"
         title="Nguồn văn bản trên mạng (bộ quét định kỳ)"
@@ -1053,6 +1091,7 @@ export const AiSettingsTab: React.FC = () => {
         reset={reset}
         save={save}
       />
+      </div>
     </div>
   );
 };

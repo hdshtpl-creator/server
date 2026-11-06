@@ -38,7 +38,7 @@ import {
 const TINH_TRANG: Record<KhoTinhTrangKhach, { label: string; cls: string; giaiThich: string }> = {
   trong: {
     label: 'Trống',
-    cls: 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700',
+    cls: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700',
     giaiThich:
       'Chưa có tệp nào trên máy chủ (có thể chỉ có khung thư mục con). Chép tệp vào là bộ quét tự học.',
   },
@@ -100,7 +100,7 @@ const LOC: { value: string; label: string }[] = [
 const TRANG = 100;
 
 const NUT =
-  'inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold transition-colors disabled:opacity-50';
+  'inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-bold transition-colors disabled:opacity-50';
 const NUT_XANH = `${NUT} bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 border-blue-200 dark:border-slate-700`;
 
 const so = (n: number) => n.toLocaleString('vi-VN');
@@ -113,7 +113,7 @@ const TinhTrangBadge: React.FC<{ tinhTrang: KhoTinhTrangKhach; lyDo?: string | n
   return (
     <span
       title={lyDo || t.giaiThich}
-      className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${t.cls}`}
+      className={`inline-block text-xs font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${t.cls}`}
     >
       {t.label}
     </span>
@@ -239,7 +239,7 @@ export const ThuMucKhachPanel: React.FC<{ onMoHoSo?: (clientId: number) => void 
             <HardDrive className="w-4 h-4 text-hds-navy dark:text-blue-400" />
             <span>Thư mục khách trong kho trên máy chủ</span>
             {data?.goc?.length ? (
-              <span className="font-mono font-normal text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="font-mono font-normal text-xs text-slate-500 dark:text-slate-400">
                 {data.goc.join(' · ')}
               </span>
             ) : null}
@@ -258,41 +258,41 @@ export const ThuMucKhachPanel: React.FC<{ onMoHoSo?: (clientId: number) => void 
         {tong && (
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 text-xs">
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-              <div className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Thư mục khách
               </div>
               <div className="text-xl font-black text-slate-900 dark:text-slate-100">
                 {so(tong.tong_thu_muc)}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
                 có tệp {so(coTep)} · trống {so(tong.theo_tinh_trang.trong)}
               </div>
             </div>
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-              <div className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Tệp trên đĩa
               </div>
               <div className="text-xl font-black text-slate-900 dark:text-slate-100">
                 {so(tong.tong_tep)}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
                 đã học {so(daHoc)} · chờ duyệt {so(tong.dem.cho_duyet)}
               </div>
             </div>
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-              <div className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Tệp chưa vào bot
               </div>
               <div className="text-xl font-black text-amber-700 dark:text-amber-400">
                 {so(tong.dem.chua_hoc + tong.dem.loi + tong.dem.khong_ho_tro)}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
                 chưa học {so(tong.dem.chua_hoc)} · lỗi {so(tong.dem.loi)} · không hỗ trợ{' '}
                 {so(tong.dem.khong_ho_tro)}
               </div>
             </div>
             <div className="col-span-2 sm:col-span-4 lg:col-span-3 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-              <div className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">
+              <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">
                 Thư mục theo tình trạng — bấm để lọc
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -302,7 +302,7 @@ export const ThuMucKhachPanel: React.FC<{ onMoHoSo?: (clientId: number) => void 
                     type="button"
                     onClick={() => doiLoc(loc === tt ? '' : tt)}
                     title={TINH_TRANG[tt].giaiThich}
-                    className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border transition-colors ${
+                    className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full border transition-colors ${
                       TINH_TRANG[tt].cls
                     } ${loc === tt ? 'ring-2 ring-hds-blue' : 'hover:opacity-80'}`}
                   >
@@ -362,7 +362,7 @@ export const ThuMucKhachPanel: React.FC<{ onMoHoSo?: (clientId: number) => void 
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs min-w-[900px]">
-                <thead className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider text-[10px]">
+                <thead className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider text-xs">
                   <tr>
                     <th scope="col" className="p-2 w-8" />
                     <th scope="col" className="p-2 w-16">Mã</th>
@@ -410,12 +410,12 @@ export const ThuMucKhachPanel: React.FC<{ onMoHoSo?: (clientId: number) => void 
                               {d.ten}
                             </button>
                             {d.client_name && d.client_name !== d.ten_khach && (
-                              <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                              <div className="text-xs text-slate-500 dark:text-slate-400">
                                 Trong hệ thống: {d.client_name}
                               </div>
                             )}
                             {d.ly_do && (
-                              <div className="text-[10px] text-rose-700 dark:text-rose-300 flex items-start gap-1 mt-0.5">
+                              <div className="text-xs text-rose-700 dark:text-rose-300 flex items-start gap-1 mt-0.5">
                                 <Info className="w-3 h-3 shrink-0 mt-0.5" />
                                 <span>{d.ly_do}</span>
                               </div>
@@ -443,7 +443,7 @@ export const ThuMucKhachPanel: React.FC<{ onMoHoSo?: (clientId: number) => void 
                               </button>
                             ) : (
                               <span
-                                className="text-[10px] text-slate-400 dark:text-slate-500"
+                                className="text-xs text-slate-500 dark:text-slate-400"
                                 title="Khách được tạo tự động khi bộ quét học được tệp đầu tiên trong thư mục"
                               >
                                 chưa có khách
@@ -472,7 +472,7 @@ export const ThuMucKhachPanel: React.FC<{ onMoHoSo?: (clientId: number) => void 
               </table>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 p-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
               <span>
                 Hiện {so(data.offset + 1)}–{so(Math.min(data.offset + data.limit, data.tong_khop))} trên{' '}
                 {so(data.tong_khop)} thư mục
@@ -539,11 +539,11 @@ const ChiTietThuMuc: React.FC<{
   }
   return (
     <div className="px-3 py-2">
-      <div className="text-[10px] text-slate-500 dark:text-slate-400 mb-1 font-mono">
+      <div className="text-xs text-slate-500 dark:text-slate-400 mb-1 font-mono">
         {ct.path} · {so(ct.tap_tin.length)} tệp · {so(ct.so_thu_muc_con)} thư mục con
       </div>
       <table className="w-full text-left text-xs">
-        <thead className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <thead className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
           <tr>
             <th scope="col" className="py-1 pr-2">Tệp</th>
             <th scope="col" className="py-1 pr-2">Thư mục con</th>
@@ -559,10 +559,10 @@ const ChiTietThuMuc: React.FC<{
                 <td className="py-1.5 pr-2 align-top">
                   <div className="font-semibold text-slate-800 dark:text-slate-100 break-all">{t.ten}</div>
                   {t.title && t.title !== t.ten && (
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">{t.title}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">{t.title}</div>
                   )}
                   {t.loi?.message && (
-                    <div className="text-[10px] text-rose-700 dark:text-rose-300">
+                    <div className="text-xs text-rose-700 dark:text-rose-300">
                       {t.loi.message}
                       {t.loi.hint ? ` — ${t.loi.hint}` : ''}
                     </div>
@@ -609,7 +609,7 @@ const ChiTietThuMuc: React.FC<{
         </tbody>
       </table>
       {thuMuc.ly_do && (
-        <p className="mt-2 text-[11px] text-rose-700 dark:text-rose-300">
+        <p className="mt-2 text-xs text-rose-700 dark:text-rose-300">
           Bộ quét bỏ qua cả thư mục: {thuMuc.ly_do}
         </p>
       )}

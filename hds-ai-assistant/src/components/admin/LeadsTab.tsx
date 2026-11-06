@@ -61,13 +61,13 @@ export const LeadsTab: React.FC = () => {
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <UserRound className="w-4 h-4 text-hds-gold" /> Khách quan tâm từ website
             </h2>
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl">
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl">
               Người dân hỏi qua khung chat nhúng trên website HDS rồi để lại họ tên, số điện thoại / email và nhu cầu.
-              Nhúng khung chat bằng một dòng: <code className="font-mono text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">&lt;script src="{window.location.origin}/embed/hds-chat.js" defer&gt;&lt;/script&gt;</code>
+              Nhúng khung chat bằng một dòng: <code className="font-mono text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1 rounded">&lt;script src="{window.location.origin}/embed/hds-chat.js" defer&gt;&lt;/script&gt;</code>
               {' '}· Xem thử: <a className="text-hds-navy dark:text-blue-300 underline" href="/embed/chat.html" target="_blank" rel="noreferrer">/embed/chat.html</a>
             </p>
           </div>
-          <button type="button" onClick={() => load()} disabled={loading} className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" title="Làm mới">
+          <button type="button" onClick={() => load()} disabled={loading} className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="Làm mới">
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
@@ -77,8 +77,8 @@ export const LeadsTab: React.FC = () => {
               key={k}
               type="button"
               onClick={() => setFilter(k)}
-              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border ${
-                filter === k ? 'bg-hds-navy text-hds-gold border-hds-navy' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
+                filter === k ? 'bg-hds-navy text-hds-gold border-hds-navy' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
               {label}{k ? ` (${counts[k] ?? 0})` : ''}
@@ -88,9 +88,9 @@ export const LeadsTab: React.FC = () => {
       </div>
 
       {loading && !data ? (
-        <div className="py-12 text-center text-slate-400"><Loader2 className="w-5 h-5 animate-spin mx-auto" /></div>
+        <div className="py-12 text-center text-slate-500 dark:text-slate-400"><Loader2 className="w-5 h-5 animate-spin mx-auto" /></div>
       ) : !data?.items?.length ? (
-        <div className="bg-white dark:bg-slate-900 p-10 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-center text-xs text-slate-500">
+        <div className="bg-white dark:bg-slate-900 p-10 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-center text-xs text-slate-500 dark:text-slate-400">
           Chưa có khách nào để lại liên hệ{filter ? ' ở trạng thái này' : ''}.
         </div>
       ) : (
@@ -101,8 +101,8 @@ export const LeadsTab: React.FC = () => {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-sm text-slate-900 dark:text-slate-100">{lead.name}</span>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${STATUS_CLS[lead.status] || STATUS_CLS.moi}`}>{statuses[lead.status] || lead.status}</span>
-                    <span className="text-[10px] text-slate-400">{String(lead.created_at).slice(0, 16).replace('T', ' ')}</span>
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${STATUS_CLS[lead.status] || STATUS_CLS.moi}`}>{statuses[lead.status] || lead.status}</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">{String(lead.created_at).slice(0, 16).replace('T', ' ')}</span>
                   </div>
                   <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-700 dark:text-slate-300">
                     {lead.phone && <a href={`tel:${lead.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone className="w-3 h-3" />{lead.phone}</a>}
@@ -110,7 +110,7 @@ export const LeadsTab: React.FC = () => {
                   </div>
                   {lead.need && <p className="mt-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">{lead.need}</p>}
                   {lead.handled_at && (
-                    <p className="mt-1 text-[10px] text-slate-400">
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       Xử lý: {lead.handled_by_name || '—'} · {String(lead.handled_at).slice(0, 16).replace('T', ' ')}
                     </p>
                   )}
@@ -124,17 +124,17 @@ export const LeadsTab: React.FC = () => {
                   />
                   <div className="flex flex-wrap gap-1.5">
                     {lead.status !== 'da_lien_he' && (
-                      <button type="button" disabled={busy === lead.id} onClick={() => setStatus(lead, 'da_lien_he')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold disabled:opacity-50">
+                      <button type="button" disabled={busy === lead.id} onClick={() => setStatus(lead, 'da_lien_he')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-hds-green hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-50">
                         <CheckCircle2 className="w-3.5 h-3.5" /> Đã liên hệ
                       </button>
                     )}
                     {lead.status !== 'bo_qua' && (
-                      <button type="button" disabled={busy === lead.id} onClick={() => setStatus(lead, 'bo_qua')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-bold disabled:opacity-50">
+                      <button type="button" disabled={busy === lead.id} onClick={() => setStatus(lead, 'bo_qua')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold disabled:opacity-50">
                         <XCircle className="w-3.5 h-3.5" /> Bỏ qua
                       </button>
                     )}
                     {lead.status !== 'moi' && (
-                      <button type="button" disabled={busy === lead.id} onClick={() => setStatus(lead, 'moi')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-slate-500 text-[11px] font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50">
+                      <button type="button" disabled={busy === lead.id} onClick={() => setStatus(lead, 'moi')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-slate-500 dark:text-slate-400 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50">
                         <Undo2 className="w-3.5 h-3.5" /> Về Mới
                       </button>
                     )}

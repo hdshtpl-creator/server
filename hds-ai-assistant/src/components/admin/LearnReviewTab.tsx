@@ -203,12 +203,12 @@ export const LearnReviewTab: React.FC = () => {
                 {/* Thông tin tin nhắn */}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded text-[11px]">
+                    <span className="font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded text-xs">
                       ID: {msg.message_id}
                     </span>
                     <span>Tạo lúc {msg.created_at}</span>
                   </div>
-                  <span className="bg-red-50 dark:bg-red-950 text-hds-red dark:text-red-300 border border-red-200 dark:border-red-900 px-2.5 py-0.5 rounded-full font-semibold text-[11px] flex items-center gap-1">
+                  <span className="bg-red-50 dark:bg-red-950 text-hds-red dark:text-red-300 border border-red-200 dark:border-red-900 px-2.5 py-0.5 rounded-full font-semibold text-xs flex items-center gap-1">
                     <Flag className="w-3 h-3" />
                     Bị báo cáo{(msg.report_count ?? 0) > 1 ? ` ×${msg.report_count}` : ''}
                   </span>
@@ -248,12 +248,12 @@ export const LearnReviewTab: React.FC = () => {
                       <Edit3 className="w-3.5 h-3.5 text-hds-blue" />
                       <span>Nội dung câu trả lời</span>
                       {isEdited && (
-                        <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 border border-amber-300 dark:border-amber-800 px-1.5 py-0.5 rounded">
+                        <span className="text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 border border-amber-300 dark:border-amber-800 px-1.5 py-0.5 rounded">
                           đã sửa
                         </span>
                       )}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-normal">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 font-normal">
                       Sửa trực tiếp nếu cần bổ sung căn cứ pháp lý
                     </span>
                   </label>
@@ -271,7 +271,7 @@ export const LearnReviewTab: React.FC = () => {
                     "Đạt — nạp học" sau khi đã sửa). Máy chủ cũng chặn 422. */}
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                       Lý do hiệu chỉnh{isEdited ? ' *' : ''}:
                     </span>
                     {LY_DO_NHANH.map((lyDo) => {
@@ -283,10 +283,10 @@ export const LearnReviewTab: React.FC = () => {
                           onClick={() => patchState(key, { edit_reason: lyDo })}
                           disabled={state.isSubmitting}
                           aria-pressed={active}
-                          className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+                          className={`px-2.5 py-1 rounded-full border text-xs font-semibold transition-colors disabled:opacity-50 ${
                             active
                               ? 'bg-hds-navy text-hds-gold border-hds-navy'
-                              : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                              : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
                           }`}
                         >
                           {lyDo}
@@ -301,14 +301,14 @@ export const LearnReviewTab: React.FC = () => {
                     onChange={(e) => patchState(key, { edit_reason: e.target.value })}
                     aria-label="Lý do hiệu chỉnh"
                     aria-invalid={thieuLyDo || undefined}
-                    className={`w-full px-3 py-2 border dark:bg-slate-800 dark:text-slate-100 rounded-lg text-xs placeholder-slate-400 focus:ring-2 focus:ring-hds-blue focus:outline-none transition-colors ${
+                    className={`w-full px-3 py-2 border dark:bg-slate-800 dark:text-slate-100 rounded-lg text-xs placeholder-slate-500 dark:placeholder-slate-400 focus:ring-2 focus:ring-hds-blue focus:outline-none transition-colors ${
                       thieuLyDo
                         ? 'border-amber-400 dark:border-amber-700'
                         : 'border-slate-200 dark:border-slate-700'
                     }`}
                   />
                   {thieuLyDo && (
-                    <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                    <p className="text-xs text-amber-700 dark:text-amber-300">
                       Đã sửa nội dung — cần ghi lý do trước khi lưu hoặc nạp học.
                     </p>
                   )}
@@ -337,14 +337,14 @@ export const LearnReviewTab: React.FC = () => {
                     <option value="public">Công khai — cả kênh hỏi đáp người dân</option>
                   </select>
                   {state.access_level === 'public' && (
-                    <span className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 px-2 py-0.5 rounded-lg">
+                    <span className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 px-2 py-0.5 rounded-lg">
                       Người ngoài công ty sẽ đọc được nội dung này
                     </span>
                   )}
                 </div>
 
                 {/* Ba hành động */}
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex flex-wrap items-center justify-end gap-2 max-sm:flex-col max-sm:items-stretch pt-3 border-t border-slate-100 dark:border-slate-800">
                   <button
                     onClick={() => handleAction(msg.message_id, 'reject', msg.answer)}
                     disabled={state.isSubmitting}
