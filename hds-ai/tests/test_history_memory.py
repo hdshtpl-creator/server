@@ -139,11 +139,20 @@ class BuildPromptSummaryTests(unittest.TestCase):
     """Bản tóm tắt phải vào prompt trả lời đúng chỗ: trước lịch sử nguyên văn."""
 
     def test_co_tom_tat_thi_chen_truoc_lich_su(self):
-        prompt = rag.build_prompt(
-            "vụ đó tới đâu rồi?", [],
-            company="DỮ LIỆU CÔNG TY: có.",
-            history=[("user", "câu cũ"), ("assistant", "đáp cũ")],
-            summary="Đầu buổi đã chốt: khách SunGroup, HĐ 05/2026.")
+        # update.sh chạy bộ test NGAY TRÊN MÁY CHỦ: build_prompt đọc cài đặt qua
+        # settings.get_all, không chặn là test hỏi app_settings của CSDL thật
+        # (rà soát 11/11/2026). Giữ DEFAULTS để prompt dựng như máy mới cài.
+        from unittest import mock
+        from app import settings
+        with mock.patch.object(settings, "get_all",
+                               side_effect=lambda: dict(settings.DEFAULTS)), \
+                mock.patch.object(rag.db, "session") as phien:
+            prompt = rag.build_prompt(
+                "vụ đó tới đâu rồi?", [],
+                company="DỮ LIỆU CÔNG TY: có.",
+                history=[("user", "câu cũ"), ("assistant", "đáp cũ")],
+                summary="Đầu buổi đã chốt: khách SunGroup, HĐ 05/2026.")
+        phien.assert_not_called()
         self.assertIn("TÓM TẮT PHẦN ĐẦU CUỘC TRAO ĐỔI", prompt)
         self.assertIn("HĐ 05/2026", prompt)
         # Trình tự thời gian: tóm tắt (cũ) → diễn biến (mới) → câu hỏi.

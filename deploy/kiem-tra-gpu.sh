@@ -75,21 +75,27 @@ journalctl -u ollama -n 400 --no-pager 2>/dev/null \
   | grep -iE "offload|not enough|insufficient|memory|gpu" | tail -8 | sed 's/^/   /' \
   || c_warn "Không đọc được log ollama (thử chạy bằng sudo)."
 
-c_head "5) Ước lượng VRAM cho cấu hình hiện tại"
-python3 - "$NUM_CTX" <<'PY'
-import sys
-ctx = int(sys.argv[1])
-# qwen3:14b: 40 lớp, 8 đầu KV (GQA), chiều 128 → mỗi token ~0.31MB KV ở f16.
-kv_f16 = ctx * 2 * 40 * 8 * 128 * 2 / 1024**3
-w = 9.3   # trọng số q4_K_M
-print(f"   qwen3:14b @ num_ctx={ctx}:")
-print(f"     Trọng số ~{w:.1f}GB + KV f16 ~{kv_f16:.1f}GB + đệm ~1.5GB ≈ {w+kv_f16+1.5:.1f}GB")
-print(f"     Với KV nén q8_0: ≈ {w+kv_f16/2+1.5:.1f}GB  (bge-m3 chiếm thêm ~1.2GB khi cùng nạp)")
-if w + kv_f16 + 1.5 > 16:
-    print("   → VƯỢT 16GB ở KV f16. Hai đường: bật nén KV (khuyến nghị) hoặc hạ num_ctx.")
-PY
+c_head "5) VRAM thật của cấu hình hiện tại (model $MODEL, num_ctx $NUM_CTX)"
+# Đọc số đo thay vì tính sẵn: bảng ước lượng cũ viết cứng cho qwen3:14b (40 lớp,
+# 9.3GB) trong khi máy đã chạy model khác — con số in ra sai mà trông chắc chắn.
+# Mục 3 vừa gọi model với đúng num_ctx nên lúc này nó đang nạp.
+if command -v ollama >/dev/null 2>&1; then
+  DONG="$(ollama ps 2>/dev/null | awk -v m="$MODEL" 'NR > 1 && $1 == m')"
+  if [ -n "$DONG" ]; then
+    echo "   $DONG"
+    echo "   → cột SIZE = trọng số + bộ nhớ ngữ cảnh KV ở num_ctx này; PROCESSOR phải là 100% GPU."
+  else
+    c_warn "Model $MODEL không có trong 'ollama ps' — mục 3 có thể đã lỗi."
+  fi
+fi
+if command -v nvidia-smi >/dev/null 2>&1; then
+  nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null \
+    | awk -F', *' '{ pct = ($2 > 0) ? 100 * $1 / $2 : 0;
+        printf "   VRAM đang dùng: %d / %d MiB (%.0f%%)\n", $1, $2, pct;
+        if (pct > 95) print "   → GẦN ĐẦY. Bật nén KV (khuyến nghị) hoặc hạ num_ctx." }'
+fi
 
-c_head "Khuyến nghị cho card 16GB + qwen3:14b (làm khi mục 2/3 cho thấy bị chẻ)"
+c_head "Khuyến nghị khi mục 2/3 cho thấy model bị chẻ CPU/GPU"
 cat <<'HD'
    sudo mkdir -p /etc/systemd/system/ollama.service.d
    printf '[Service]\nEnvironment="OLLAMA_FLASH_ATTENTION=1"\nEnvironment="OLLAMA_KV_CACHE_TYPE=q8_0"\n' \

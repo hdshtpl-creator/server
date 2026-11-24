@@ -43,11 +43,13 @@ if [ -z "$NGUON" ] || [ ! -d "$NGUON" ]; then
   exit 1
 fi
 
-# Thư mục kho: cùng quy tắc với local_learn (DATA_LIB → DATA_RAW → ./data/raw).
+# Thư mục kho: hỏi THẲNG local_learn thay vì chép lại quy tắc. Bản chép cũ đọc
+# os.getenv mà không nạp .env, nên ngoài cron (không có biến môi trường) luôn ra
+# ./data/raw dù .env đặt DATA_LIB khác — chép vào nhầm kho mà vẫn báo xanh; và
+# `getenv(..., mặc định)` coi dòng "DATA_LIB=" để trống là đường dẫn rỗng.
 KHO="$(cd "$BACKEND_DIR" && "$PY" - <<'EOF' 2>/dev/null
-import os
-from pathlib import Path
-print(Path(os.getenv("DATA_LIB", os.getenv("DATA_RAW", "./data/raw"))).resolve())
+from app.local_learn import library_root
+print(library_root())
 EOF
 )"
 [ -d "$KHO" ] || { echo "Không thấy thư mục kho: $KHO"; exit 1; }
@@ -119,9 +121,14 @@ EOF
   echo "      số $so · $loai${ngay:+ · ban hành $ngay}"
   echo "      vào: $(basename "$dich")/"
   if [ "$DRY" = 0 ]; then
-    if cp -f "$f" "$dich/$ten"; then
+    # Chép ra tên tạm CÙNG thư mục rồi mv (đổi tên nguyên tử trên cùng ổ): bộ
+    # quét kho chạy 3 phút một lần, cp thẳng vào kho thì nó có thể học đúng lúc
+    # tệp mới chép được nửa. Tên bắt đầu bằng "." để bộ quét bỏ qua tệp tạm.
+    tam="$dich/.nap-$$.$ten.tmp"
+    if cp -f "$f" "$tam" && mv -f "$tam" "$dich/$ten"; then
       n_ok=$((n_ok + 1))
     else
+      rm -f "$tam"
       bad "chép hỏng: $ten"; n_loi=$((n_loi + 1))
     fi
   else

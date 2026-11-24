@@ -160,11 +160,13 @@ const NHAN_LOAI: Partial<Record<Loai, { text: string; cls: string }>> = {
   },
 };
 
+const DRIVE_ID_RE = /^[A-Za-z0-9_-]{20,}$/;
+
 /** Chỉ mở link http(s) — chặn javascript:/data: dù backend đã lọc. */
 const linkWeb = (u?: string | null) => (u && /^https?:\/\//i.test(u) ? u : null);
 
 const chipSo = (dan: boolean) =>
-  `inline-flex items-center justify-center shrink-0 text-[10px] font-bold rounded-full min-w-[18px] h-[18px] px-1 border mt-0.5 ${
+  `inline-flex items-center justify-center shrink-0 text-xs leading-none font-bold rounded-full min-w-[20px] h-5 px-1 border mt-0.5 ${
     dan
       ? 'bg-hds-navy text-hds-gold border-hds-navy dark:bg-blue-600 dark:text-white dark:border-blue-500'
       : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-600'
@@ -256,7 +258,11 @@ const The: React.FC<{
   const m = g.dauMoc;
   const nhan = NHAN_LOAI[g.loai];
   const docId = typeof m.document_id === 'number' ? m.document_id : null;
-  const driveId = m.drive_file_id && !String(m.drive_file_id).startsWith('local:') ? String(m.drive_file_id) : null;
+  // Chỉ id có hình dạng id Google Drive mới thành link: kho nay ghi cả
+  // 'local:…' (tệp trên máy chủ) lẫn 'da_go:…' (đã gỡ) — bản trước chỉ loại
+  // 'local:' nên tài liệu đã gỡ ra một link Drive hỏng (11/11/2026).
+  const driveId =
+    m.drive_file_id && DRIVE_ID_RE.test(String(m.drive_file_id)) ? String(m.drive_file_id) : null;
   const webUrl = g.loai === 'web' ? linkWeb(m.url) : null;
   const iconBtn =
     'p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-hds-navy dark:hover:text-blue-300 hover:bg-white dark:hover:bg-slate-700 transition-colors';

@@ -39,6 +39,8 @@ import {
   Swords,
   Languages,
 } from 'lucide-react';
+import { nowLabel } from '../../utils/chung';
+import { khiKetThucPhien } from '../../utils/phien';
 
 /** Ba công cụ tranh tụng / dịch (03/10/2026) — mỗi nút là một lượt /chat/stream
  *  với `mode` riêng, giống hệt nút "Phân tích pháp lý" nhưng đổi chế độ. Ô nhập
@@ -246,8 +248,6 @@ const RaSoatModal: React.FC<{
  *      ChatMessageItem để mở lại từ lịch sử vẫn thấy).
  */
 
-const nowLabel = () =>
-  new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
 
 /**
@@ -270,7 +270,7 @@ const sessionCache: {
    *  chồng lượt thứ hai trong lúc lượt cũ (tạo bộ file dài) còn chạy. */
   busy: boolean;
   /** Bộ dội cache ra màn hình của BẢN ĐANG GẮN. Lượt stream chạy tiếp sau khi
-   *  component unmount (api.chatStream không có AbortController), và các hàm
+   *  component unmount (lượt này cố ý không bị huỷ khi rời tab), và các hàm
    *  applyMessages/rememberBusy nó nắm trong closure thuộc về bản ĐÃ CHẾT —
    *  gọi setState ở đó không vẽ ra gì. Không có con trỏ này thì rời tab giữa
    *  lúc AI đang trả lời rồi quay lại là câu trả lời đứng im mãi và busy kẹt ở
@@ -288,8 +288,21 @@ const sessionCache: {
 } = { userId: null, messages: [], serverConvId: null, attachments: [], busy: false,
       sync: null, epoch: 0, stopper: null };
 
+// Đăng xuất: cắt lượt đang chạy NGAY (11/11/2026). Chốt đổi userId ở trên chỉ
+// chạy khi tab này được dựng lại — tức là sau khi người sau đã vào; trong lúc
+// chờ, lượt cũ vẫn tốn model và giữ hồ sơ khách trong bộ nhớ trình duyệt.
+khiKetThucPhien(() => {
+  sessionCache.epoch += 1;
+  sessionCache.stopper?.abort();
+  sessionCache.stopper = null;
+  sessionCache.messages = [];
+  sessionCache.serverConvId = null;
+  sessionCache.attachments = [];
+  sessionCache.busy = false;
+});
+
 export const LegalCheckWorkspace: React.FC = () => {
-  const { showToast, currentUser } = useApp();
+  const { showToast, currentUser, saveNote, removeNote } = useApp();
 
   // Người dùng đổi (đăng xuất/đăng nhập lại) → xoá sạch cache của người trước
   // TRƯỚC khi các useState bên dưới đọc nó làm giá trị khởi tạo.
@@ -943,7 +956,13 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
           </div>
         )}
         {messages.map((m) => (
-          <ChatMessageItem key={m.id} message={m} />
+          <ChatMessageItem
+            key={m.id}
+            message={m}
+            showToast={showToast}
+            saveNote={saveNote}
+            removeNote={removeNote}
+          />
         ))}
         <div ref={bottomRef} />
       </div>

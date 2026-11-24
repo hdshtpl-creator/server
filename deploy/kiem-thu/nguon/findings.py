@@ -18,7 +18,7 @@ PHAT_HIEN = [
     ("F-03", "Trung bình", "Bảo mật",
      "/api/stats, /api/docs, /api/openapi.json, /api/health trả dữ liệu không cần đăng nhập từ Internet: số tài liệu, số khách, số chờ duyệt, "
      "toàn bộ sơ đồ API (170 KB), tên model.",
-     "Mở https://app.diginix.io.vn/api/stats → 200 {\"tai_lieu\":106546,…}", "api.py:3105 (/stats), FastAPI docs mặc định (api.py:47)", "HT-04"),
+     "Mở https://<tên-miền>/api/stats → 200 {\"tai_lieu\":106546,…}", "api.py:3105 (/stats), FastAPI docs mặc định (api.py:47)", "HT-04"),
     ("F-04", "Trung bình", "Bảo mật",
      "Bắt đổi mật khẩu tạm chỉ chặn ở giao diện; máy chủ vẫn phục vụ mọi API cho token của tài khoản chưa đổi mật khẩu tạm.",
      "Đăng nhập bằng API với mật khẩu tạm rồi gọi /api/chat/stream → chạy bình thường", "api.py:309-318, get_user", "TK-08"),
@@ -256,7 +256,7 @@ LECH_TAI_LIEU = [
 # Ma trận: (mục, yêu cầu theo báo giá, chức năng trên web, trạng thái 02/10, ca test)
 MA_TRAN = [
     ("HT1", "Máy chủ & môi trường: phần mềm nền, bảo mật, sao lưu tự động hằng đêm",
-     "Ubuntu + Docker + PostgreSQL/pgvector + Ollama (qwen3:14b thay Mistral 7B, GPU 16 GB); HTTPS qua Cloudflare; sao lưu 02:30 hằng đêm (giữ 3 bản), có thử phục hồi",
+     "Ubuntu + Docker + PostgreSQL/pgvector + Ollama (Qwen3.8-27B (`hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL`) từ 03/11/2026, trước đó qwen3:14b — thay Mistral 7B; GPU 16 GB); HTTPS qua Cloudflare; sao lưu 02:30 hằng đêm (giữ 3 bản), có thử phục hồi",
      "Một phần — chạy ổn định; F-02, F-03 đã sửa 03/10; còn F-01 (sao lưu cùng ổ — cần ổ ngoài) và tên miền HDS chưa trỏ",
      "HT-01…HT-07"),
     ("HT2", "Đồng bộ dữ liệu từ Google Drive, tự cập nhật file mới",

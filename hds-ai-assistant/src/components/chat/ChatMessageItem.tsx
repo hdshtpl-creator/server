@@ -3,7 +3,7 @@ import { MessageMarkdown, CITE_RE } from './MessageMarkdown';
 import { SourcePanel } from './SourcePanel';
 import { AiNgoaiPanel } from './AiNgoaiPanel';
 import type { ChatMessage, ChatTimings } from '../../types';
-import { useApp } from '../../context/AppContext';
+import type { useApp } from '../../context/AppContext';
 import * as api from '../../api';
 import {
   User,
@@ -21,8 +21,8 @@ import {
   Undo2,
   Download,
 } from 'lucide-react';
+import { fmtSec } from '../../utils/chung';
 
-const fmtSec = (ms: number) => (ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`);
 
 /**
  * Bảng "thời gian đi vào đâu" cho một câu trả lời.
@@ -96,12 +96,27 @@ const TimingPanel: React.FC<{ t: ChatTimings }> = ({ t }) => {
   );
 };
 
+type AppApi = ReturnType<typeof useApp>;
+
+/**
+ * showToast/saveNote/removeNote đi qua PROPS chứ không gọi useApp() ở đây (G4,
+ * 11/11/2026): ai đọc context là dựng lại mỗi khi context đổi — tức mỗi mẩu chữ
+ * đang stream — và React.memo bên dưới thành vô dụng. Ba hàm này là useCallback
+ * ổn định của AppContext nên memo chỉ còn dựng lại đúng tin nhắn vừa đổi.
+ */
 interface ChatMessageItemProps {
   message: ChatMessage;
+  showToast: AppApi['showToast'];
+  saveNote: AppApi['saveNote'];
+  removeNote: AppApi['removeNote'];
 }
 
-export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({ message }) => {
-  const { showToast, saveNote, removeNote } = useApp();
+const ChatMessageItemImpl: React.FC<ChatMessageItemProps> = ({
+  message,
+  showToast,
+  saveNote,
+  removeNote,
+}) => {
   const isUser = message.sender === 'user';
   const isError = Boolean(message.isError);
   const usedFiles = message.used_temp_files ?? [];
@@ -113,7 +128,8 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({ message }) => 
   // để mắt bắt được đúng nguồn giữa danh sách.
   const [focusSource, setFocusSource] = useState<number | null>(null);
 
-  const handleCitationClick = (n: number) => {
+  // useCallback: đổi danh tính hàm là MessageMarkdown phân tích lại cả tin nhắn.
+  const handleCitationClick = React.useCallback((n: number) => {
     setShowSources(true);
     setFocusSource(n);
     // requestAnimationFrame: chờ panel nguồn render xong rồi mới cuộn tới.
@@ -123,7 +139,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({ message }) => 
         ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
     window.setTimeout(() => setFocusSource(null), 2500);
-  };
+  }, [message.id]);
 
   const validSources = React.useMemo(
     () =>
@@ -661,3 +677,5 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({ message }) => 
     </div>
   );
 };
+
+export const ChatMessageItem = React.memo(ChatMessageItemImpl);

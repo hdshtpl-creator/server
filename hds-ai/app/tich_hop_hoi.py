@@ -14,6 +14,7 @@ trong danh sách cho phép, tài liệu vụ không rời máy chủ.
 from __future__ import annotations
 
 import os
+import sys
 
 from app import db, tich_hop, tich_hop_vu_viec as vu
 from app.tich_hop import LoiTichHop
@@ -146,8 +147,10 @@ def _ghi_nhat_ky(khoa, kenh, nguoi, conv, nguon_ds, cac_vu=None):
                      {"khoa_id": khoa.get("id"), "nguon": khoa.get("nguon"), "kenh": kenh,
                       "nguoi": nguoi, "cac_vu": list(cac_vu or [])[:200],
                       "tai_lieu": [x["external_id"] for x in nguon_ds if x.get("external_id")]})
-    except Exception:  # noqa: BLE001 — nhật ký hỏng không được làm mất câu trả lời
-        pass
+    except Exception as e:  # noqa: BLE001 — nhật ký hỏng không được làm mất câu trả lời
+        # …nhưng không nuốt im: đây là dấu vết bên thứ ba hỏi trên tài liệu nào.
+        print(f"[tich_hop_hoi] KHÔNG ghi được nhật ký hỏi đáp: {type(e).__name__}: {e}",
+              file=sys.stderr)
 
 
 # ---------------------------------------------------------------------------

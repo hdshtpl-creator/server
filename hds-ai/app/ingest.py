@@ -1037,15 +1037,6 @@ def _extract_doc_strict(path: Path) -> str:
                               "File có thể hỏng/đặt mật khẩu; hãy lưu lại thành .docx.") from e
 
 
-def extract_doc(path: Path) -> str:
-    """API tương thích cũ cho bộ đọc .doc."""
-    try:
-        return _extract_doc_strict(path)
-    except ExtractionError as exc:
-        print(f"  [!] [{exc.code}] {path.name}: {exc}")
-        return ""
-
-
 # Độ phân giải và cấu hình OCR. 300 dpi là mức tối thiểu tesseract khuyến nghị;
 # giấy tờ Việt Nam nhiều dấu thanh nhỏ (ê/ề/ệ) nên 400 dpi đọc chắc hơn hẳn —
 # ca thật 21/08/2026: CCCD và bằng đại học ra chữ vụn hoàn toàn ở 300 dpi.
@@ -1537,16 +1528,7 @@ def _ocr_pdf_strict(path: Path) -> str:
         raise ExtractionError(
             "ocr_failed", "OCR PDF thất bại — file nhiều khả năng hỏng cấu trúc.",
             "Mở file bằng trình đọc PDF rồi lưu lại ('Print to PDF') thành bản "
-            "mới và thả lại lên Drive; nếu là bản scan, scan lại rõ nét hơn.") from e
-
-
-def ocr_pdf(path: Path) -> str:
-    """API tương thích cũ cho OCR."""
-    try:
-        return _ocr_pdf_strict(path)
-    except ExtractionError as exc:
-        print(f"  [!] [{exc.code}] {exc}")
-        return ""
+            "mới và thả lại vào kho; nếu là bản scan, scan lại rõ nét hơn.") from e
 
 
 # Ký tự điều khiển C0 (trừ tab, xuống dòng) và DEL. PostgreSQL TỪ CHỐI ký tự

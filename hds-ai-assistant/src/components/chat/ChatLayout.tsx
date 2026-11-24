@@ -26,9 +26,9 @@ import {
   AlarmClock,
   PanelLeft,
 } from 'lucide-react';
+import { nowLabel } from '../../utils/chung';
+import { layPhien, khiKetThucPhien } from '../../utils/phien';
 
-const nowLabel = () =>
-  new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
 /** Lời chào cho tài khoản KHÔNG được đính kèm (khách chưa được bật 'dinh_kem').
  *  Lời chào mặc định ở AppContext mời "kéo thả tài liệu" — nói vậy với người
@@ -49,6 +49,18 @@ const WELCOME_KHONG_DINH_KEM =
  */
 let luotDangChay: AbortController | null = null;
 
+// Đăng xuất là cắt hẳn lượt đang chạy (A12, 11/11/2026). Đăng ký Ở MỨC MODULE
+// vì lúc đăng xuất khung chat đã bị tháo — useEffect cleanup không kịp làm việc
+// này, và lượt chạy tiếp sẽ ghi mã hội thoại, tin nhắn của người trước vào
+// khung chat trống của người đăng nhập sau.
+khiKetThucPhien(() => {
+  luotDangChay?.abort();
+  luotDangChay = null;
+});
+
+/** Cách đáy dưới mức này vẫn coi là "đang đọc tin mới nhất" và được tự cuộn. */
+const GAN_DAY_PX = 120;
+
 export const ChatLayout: React.FC = () => {
   const {
     activeConversation,
@@ -61,6 +73,8 @@ export const ChatLayout: React.FC = () => {
     isChatStreaming,
     setChatStreaming,
     showToast,
+    saveNote,
+    removeNote,
     setActiveView,
     setAdminTab,
     isSidebarOpen,
@@ -106,7 +120,11 @@ export const ChatLayout: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [quota, setQuota] = useState<{ used: number; limit: number } | null>(null);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollBoxRef = useRef<HTMLDivElement>(null);
+  // Người dùng đang ở gần đáy khung tin nhắn? Cuộn lên đọc đoạn trên thì tắt
+  // tự cuộn — bản trước kéo họ tuột xuống đáy ở mỗi mẩu chữ đang stream (G4).
+  const ganDayRef = useRef(true);
+  const soTinRef = useRef(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Hội thoại đang được tạo — giữ Ở REF để hai file thả cùng lúc dùng CHUNG
@@ -162,8 +180,29 @@ export const ChatLayout: React.FC = () => {
   // và đọc file qua /chat/stream với use_temp=true — đúng các đường dưới đây.
   const canUpload = coTinhNang(currentUser, 'dinh_kem');
 
+  const handleScrollBox = () => {
+    const el = scrollBoxRef.current;
+    if (!el) return;
+    ganDayRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= GAN_DAY_PX;
+  };
+
+  // Mở cuộc khác → coi như đang ở đáy để nhảy tới tin mới nhất của cuộc đó.
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    ganDayRef.current = true;
+  }, [activeConvId]);
+
+  useEffect(() => {
+    const msgs = activeConversation?.messages ?? [];
+    // Chính mình vừa gửi câu hỏi thì luôn đưa xuống đáy, kể cả đang cuộn lên.
+    const vuaGui = msgs.length > soTinRef.current && msgs[msgs.length - 1]?.sender === 'user';
+    soTinRef.current = msgs.length;
+    if (!ganDayRef.current && !vuaGui) return;
+    ganDayRef.current = true;
+    const el = scrollBoxRef.current;
+    if (!el) return;
+    // Trong lúc stream: 'auto' (nhảy ngay). 'smooth' ở mỗi mẩu chữ là hàng
+    // chục hoạt cảnh chồng nhau, khung giật và đôi khi dừng lưng chừng.
+    el.scrollTo({ top: el.scrollHeight, behavior: isChatStreaming ? 'auto' : 'smooth' });
   }, [activeConversation?.messages, isChatStreaming]);
 
   // Mã hội thoại đổi (chọn cuộc khác ở cột trái, hoặc bấm "cuộc mới") → bỏ
@@ -433,6 +472,10 @@ export const ChatLayout: React.FC = () => {
     // dừng gửi tới máy chủ — model ngừng viết ngay, không viết nốt cho không.
     const stopper = new AbortController();
     luotDangChay = stopper;
+    // Mốc phiên lúc lượt bắt đầu: lệch là đã đăng xuất (có thể người khác đã
+    // vào) — mọi sự kiện về sau của lượt này bị vứt, không ghi vào khung chat.
+    const phien = layPhien();
+    const conPhien = () => layPhien() === phien;
     // Ô trống cho câu trả lời, chữ sẽ chảy dần vào đây.
     const aiMsgId = `ai-${Date.now()}`;
     let opened = false;
@@ -456,6 +499,7 @@ export const ChatLayout: React.FC = () => {
           signal: stopper.signal,
         },
         (evt) => {
+          if (!conPhien()) return;
           if (evt.type === 'start' && evt.conversation_id) {
             // Ghi nhớ mã hội thoại do backend cấp để các lượt sau nối đúng ngữ cảnh.
             setConvServerId(activeConvId, evt.conversation_id);
@@ -526,6 +570,7 @@ export const ChatLayout: React.FC = () => {
         }
       );
     } catch (err: any) {
+      if (!conPhien()) return;
       // Người dùng chủ động bấm "Dừng" — không phải sự cố: giữ nguyên phần
       // chữ đã viết, đóng con trỏ nhấp nháy, KHÔNG hiện băng lỗi đỏ. Máy chủ
       // đã lưu đúng phần này kèm dấu bị cắt, nên mở lại hội thoại vẫn khớp.
@@ -569,8 +614,12 @@ export const ChatLayout: React.FC = () => {
     } finally {
       // Chỉ dọn nếu vẫn là lượt của mình — lượt mới đã ghi đè thì để yên.
       if (luotDangChay === stopper) luotDangChay = null;
-      setChatStreaming(false);
-      textareaRef.current?.focus();
+      // Phiên đã đổi: logout đã tắt cờ; tắt lại ở đây có thể mở khoá lượt
+      // đang chạy của người đăng nhập sau.
+      if (conPhien()) {
+        setChatStreaming(false);
+        textareaRef.current?.focus();
+      }
     }
   };
 
@@ -805,7 +854,11 @@ export const ChatLayout: React.FC = () => {
           </div>
         )}
         {/* Danh sách tin nhắn */}
-        <div className="flex-1 overflow-y-auto min-h-0">
+        <div
+          ref={scrollBoxRef}
+          onScroll={handleScrollBox}
+          className="flex-1 overflow-y-auto min-h-0"
+        >
           {hasConversation ? (
             messages.map((msg) => (
               <ChatMessageItem
@@ -817,6 +870,9 @@ export const ChatLayout: React.FC = () => {
                     ? { ...msg, text: WELCOME_KHONG_DINH_KEM }
                     : msg
                 }
+                showToast={showToast}
+                saveNote={saveNote}
+                removeNote={removeNote}
               />
             ))
           ) : (
@@ -861,8 +917,6 @@ export const ChatLayout: React.FC = () => {
               </div>
             </div>
           )}
-
-          <div ref={messagesEndRef} />
         </div>
 
         {/* Ô nhập */}

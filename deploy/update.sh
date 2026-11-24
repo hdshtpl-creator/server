@@ -94,20 +94,30 @@ if [ -n "$NEED_PKGS" ]; then
     || c_warn "Không cài được$NEED_PKGS — PDF scan / file Office cũ sẽ không đọc được"
 fi
 
-c_info "2/5  Cập nhật schema (bắt buộc chạy trước code mới)"
+# Test chạy TRƯỚC migration (11/11/2026). Thứ tự cũ (schema rồi mới test) làm
+# test hỏng thì đã muộn: CSDL đã lên schema mới mà backend cũ vẫn chạy trên nó.
+# Bộ test không được cần CSDL — test nào cần là test chạm CSDL thật, vốn đã sai
+# vì update.sh chạy ngay trên máy production.
+c_info "2/5  Chạy kiểm tra backend"
+# HDS_TEST_KHONG_CSDL=1: app/db.py từ chối mở kết nối — test nào lỡ chạm CSDL
+# sẽ thấy đúng như trên máy dev không có Postgres, không đọc/ghi dữ liệu thật.
+run_as "cd '$BACKEND_DIR' && HDS_TEST_KHONG_CSDL=1 .venv/bin/python -m unittest discover -s tests -v" \
+  || die "Backend test thất bại — chưa đụng CSDL, backend cũ vẫn chạy nguyên"
+c_ok "Backend tests đạt"
+
+c_info "3/5  Cập nhật schema (bắt buộc chạy trước code mới)"
 [ -f "$BACKEND_DIR/.env" ] || die "Thiếu $BACKEND_DIR/.env — không thể migrate an toàn"
-# shellcheck disable=SC1090
-set -a; . "$BACKEND_DIR/.env"; set +a
+# Chỉ đọc đúng khoá cần: `. .env` dưới root là chạy mọi dòng của tệp bằng quyền
+# root — một dòng lạ (hay $(...) trong mật khẩu) thành lệnh.
+_env() { grep -E "^$1=" "$BACKEND_DIR/.env" | tail -n1 | cut -d= -f2- | tr -d '"' || true; }
+APP_DB_PASSWORD="$(_env APP_DB_PASSWORD)"
 [ -n "${APP_DB_PASSWORD:-}" ] || die "Thiếu APP_DB_PASSWORD trong .env"
+# User/CSDL viết cứng hds/hdsai — khớp docker-compose.yml. Đổi DB_USER/DB_NAME
+# trong .env thì phải đổi cả ở đây lẫn docker-compose.yml.
 docker exec -i hds-postgres psql -U hds -d hdsai -v ON_ERROR_STOP=1 \
   -v app_pass="$APP_DB_PASSWORD" < "$BACKEND_DIR/sql/schema.sql" >/dev/null \
   || die "Migration schema thất bại — backend cũ vẫn được giữ nguyên"
 c_ok "Schema đã đồng bộ"
-
-c_info "3/5  Chạy kiểm tra backend"
-run_as "cd '$BACKEND_DIR' && .venv/bin/python -m unittest discover -s tests -v" \
-  || die "Backend test thất bại — không khởi động code mới"
-c_ok "Backend tests đạt"
 
 c_info "4/5  Build lại giao diện"
 # Dấu bản build in vào giao diện (tooltip logo, hộp "Cấu hình kết nối", chân

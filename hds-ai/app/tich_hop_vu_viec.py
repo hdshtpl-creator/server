@@ -75,6 +75,22 @@ def nhan_vien_duoc_hoi(trang_thai: str | None, active) -> bool:
     return bool(active) and trang_thai == "active"
 
 
+def kiem_quyen_go(username: str) -> dict:
+    """Nhân viên HDS Work được GỠ tài liệu (15/11/2026: "admin hoặc phân quyền cho
+    nhân viên nào đó được xoá"): đã đồng bộ, đang làm việc, có cờ delete_access do
+    HDS Work đặt (bật cho cả admin bên đó). Hỏng theo hướng đóng — thiếu một điều
+    kiện nào là 403, không gỡ."""
+    username = tich_hop.chuan_hoa_username(username)
+    nv = tich_hop.nhan_vien_theo_username(username)
+    if not nv:
+        raise LoiTichHop(f"Username '{username}' chưa đồng bộ sang kho — gửi POST /employees trước", 403)
+    if not nhan_vien_duoc_hoi(nv.get("trang_thai"), nv.get("active")):
+        raise LoiTichHop(f"Nhân viên '{username}' không còn hoạt động", 403)
+    if not nv.get("delete_access"):
+        raise LoiTichHop(f"Nhân viên '{username}' không có quyền xoá tài liệu (delete_access)", 403)
+    return nv
+
+
 def chuan_hoa_thanh_vien(members) -> list:
     """[{username, role}] → danh sách khử trùng; sai định dạng là từ chối cả lô:
     bỏ sót một người trong danh sách thay thế là rút quyền người đó."""
@@ -532,8 +548,14 @@ def _xoa_tep_cua_khoa(key: str, dem: dict) -> None:
     thung = kho.thung_da_go() / rel
     if thung.parent.is_dir():
         # dich_da_go thêm hậu tố thời gian khi trùng tên: gỡ nhiều lần có nhiều bản.
-        for q in thung.parent.glob(f"{thung.stem}__*{thung.suffix}"):
-            dem["files"] += _xoa_tep(q)
+        # Tên tệp do hệ thống sinh có dạng "ten [DOC-1].pdf": glob hiểu [..]
+        # là lớp ký tự nên không khớp, bản đã gỡ nằm lại trên đĩa dù API báo
+        # đã xoá vĩnh viễn. So tên bằng regex đã thoát ký tự, và chỉ nhận
+        # đúng hậu tố thời gian (toàn chữ số) để không xoá nhầm tệp khác.
+        mau = re.compile(re.escape(thung.stem) + r"__\d+" + re.escape(thung.suffix) + r"\Z")
+        for q in thung.parent.iterdir():
+            if mau.match(q.name):
+                dem["files"] += _xoa_tep(q)
     dem["files"] += _xoa_tep(thung)
 
 
@@ -548,19 +570,23 @@ def _xoa_trong_csdl(cur, keys: list, dem: dict) -> None:
         cur.execute("UPDATE messages SET promoted_doc_id=NULL WHERE promoted_doc_id=ANY(%s)", (ids,))
         cur.execute("DELETE FROM documents WHERE id=ANY(%s)", (ids,))
     cur.execute("DELETE FROM ingest_failures WHERE drive_file_id=ANY(%s)", (keys,))
+    # MỘT lệnh cho mọi khoá (11/11/2026): trước đây mỗi khoá một lượt UPDATE,
+    # mỗi lượt quét lại cả bảng messages — xoá một bộ hồ sơ nhiều tệp là bấy
+    # nhiêu lượt quét toàn bảng trong cùng giao dịch. chat_excerpts nay đếm theo
+    # TIN NHẮN (một tin trích hai tệp của bộ chỉ tính một).
     hoi_thoai = set()
-    for key in keys:
+    if keys:
         cur.execute("""UPDATE messages m
                           SET evidence = (
-                                SELECT jsonb_agg(CASE WHEN e->>'drive_file_id' = %s
+                                SELECT jsonb_agg(CASE WHEN e->>'drive_file_id' = ANY(%s)
                                                  THEN jsonb_build_object('n', e->'n', 'kind', 'document',
                                                                          'da_xoa', true,
                                                                          'title', 'Tài liệu đã xoá vĩnh viễn')
                                                  ELSE e END ORDER BY t.ord)
                                   FROM jsonb_array_elements(m.evidence) WITH ORDINALITY t(e, ord))
-                        WHERE m.evidence @> %s::jsonb
+                        WHERE m.evidence @> ANY(%s::jsonb[])
                     RETURNING m.conversation_id""",
-                    (key, json.dumps([{"drive_file_id": key}])))
+                    (list(keys), [json.dumps([{"drive_file_id": k}]) for k in keys]))
         hang = cur.fetchall()
         dem["chat_excerpts"] += len(hang)
         hoi_thoai.update(r[0] for r in hang)

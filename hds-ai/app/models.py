@@ -33,8 +33,9 @@ KEEP_ALIVE = os.getenv("OLLAMA_KEEP_ALIVE", "30m")
 
 # Model có chế độ "suy nghĩ": trước khi trả lời chúng sinh một đoạn lập luận
 # trong <think>…</think>. Đoạn đó bị cắt bỏ khi hiển thị — nghĩa là máy chủ tốn
-# thời gian sinh ra hàng trăm token rồi vứt đi. Với máy chạy CPU thì riêng phần
-# này đã đủ làm quá hạn 100 giây của Cloudflare.
+# thời gian sinh ra hàng trăm token rồi vứt đi. Kể cả trên GPU 16 GB của máy chủ
+# (Qwen 27B qua Ollama) đó là hàng chục giây chờ vô ích, và còn
+# dễ đẩy câu dài quá hạn 100 giây của Cloudflare.
 THINKING_MODELS = ("qwen3", "deepseek-r1", "magistral", "reasoning", "gpt-oss", "qwq")
 
 # Số token bắt model sinh ra khi đo tốc độ. Đo trên vài token thì chi phí cố
@@ -45,7 +46,8 @@ BENCH_TOKENS = 64
 # Tên model MANG THEO nhà cung cấp, nhờ vậy mọi chỗ đang truyền một chuỗi tên
 # model (cài đặt của admin, bộ chọn ở ô chat, cột model_used trong messages)
 # không phải đổi kiểu dữ liệu:
-#     'qwen3:14b'            → Ollama trên máy chủ (mặc định, không tiền tố)
+#     'hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL'
+#                            → Ollama trên máy chủ (mặc định, không tiền tố)
 #     'claude:claude-sonnet-5' → API Anthropic
 #     'api:qwen-plus'        → endpoint tương thích OpenAI (DashScope/Qwen,
 #                              DeepSeek, OpenRouter, vLLM tự dựng…)
@@ -1299,8 +1301,16 @@ def llm_cloud(prompt: str, system: str = "", temperature: float = 0.2,
 
 
 def llm_openai(prompt: str, system: str = "", temperature: float = 0.2):
-    """Giữ tên cũ cho mã đã có: gọi endpoint tương thích OpenAI theo OPENAI_MODEL."""
-    name = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    """Giữ tên cũ cho mã đã có: gọi endpoint tương thích OpenAI theo OPENAI_MODEL.
+
+    Không đặt OPENAI_MODEL thì theo model ChatGPT mặc định của cài đặt
+    (ai_soat_model) — mặc định cứng 'gpt-4o-mini' cũ đã lệch settings từ khi
+    đổi sang dòng GPT-6 (13/10/2026)."""
+    from app import settings
+    mac_dinh = settings.DEFAULTS["ai_soat_model"]
+    if mac_dinh.startswith(PREFIX_COMPAT):
+        mac_dinh = mac_dinh[len(PREFIX_COMPAT):]
+    name = os.getenv("OPENAI_MODEL") or mac_dinh
     return llm_cloud(prompt, system, temperature, model=PREFIX_COMPAT + name)
 
 

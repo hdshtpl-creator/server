@@ -220,7 +220,7 @@ def build_xlsx(path):
                      "Mỗi ca ghi rõ dùng tài khoản nào, gửi gì vào, phải nhận được gì."),
         ("Ô cần điền", "Chỉ điền các ô NỀN VÀNG. Cột Kết quả chọn từ danh sách: ĐẠT · KHÔNG ĐẠT · CHẶN · BỎ QUA. Mọi ô khác là đề bài — không sửa."),
         ("Dòng mẫu", "Sheet 'Ca kiểm thử' dòng 3 (nền xám) là ví dụ cách điền — xoá hoặc bỏ qua khi tổng hợp (không tính vào sheet Tổng hợp)."),
-        ("Địa chỉ thử", "https://app.diginix.io.vn (tên miền app.hdslaw.vn chưa trỏ)."),
+        ("Địa chỉ thử", "https://<tên-miền> — tên miền web đang chạy (qua Cloudflare Tunnel), hỏi người vận hành."),
         ("Tài khoản thử", "TK-AD admin · TK-QT Ban QT · TK-TP Trưởng bộ phận (có quyền duyệt) · TK-CV Chuyên viên · TK-TL Trợ lý · TK-KA / TK-KB Khách A / Khách B. "
                           "Tạo theo mục 4.1 của tài liệu; KHÔNG dùng tài khoản thật của nhân viên."),
         ("File đầu vào", "Thư mục du-lieu-mau/ — hợp đồng cài sẵn vi phạm, CCCD/CV giả, tài liệu chèn lệnh, 4 tài liệu chim mồi CANARY (sheet 'Dữ liệu mẫu')."),

@@ -3,8 +3,8 @@ local_learn.py — Bot TỰ HỌC tài liệu từ THƯ MỤC TRÊN MÁY CHỦ.
 
 Quyết định 27/08/2026 của chủ dự án: **bỏ Google Drive, kho tài liệu nằm hẳn
 trên máy chủ HDS.** Module này thay `auto_learn.py` ở phần lấy file; toàn bộ
-phần đã được kiểm chứng — phân nhãn theo tên thư mục, cổng duyệt (PDF luôn
-chờ người), kế thừa trạng thái duyệt, ghi nhận file không đọc được — được
+phần đã được kiểm chứng — phân nhãn theo tên thư mục, cổng duyệt (tự duyệt
+theo ngưỡng đọc lỗi, chính sách 28/09/2026), kế thừa trạng thái duyệt, ghi nhận file không đọc được — được
 TÁI DÙNG NGUYÊN từ auto_learn chứ không viết lại, để hai đường không lệch nhau.
 
     Thư mục kho (DATA_LIB, mặc định ./data/raw)
@@ -30,8 +30,9 @@ BỐN CHỐT AN TOÀN (đều do rà soát đối kháng 27/08/2026 chỉ ra, đ
 3. **Đổi tên / chuyển thư mục là DI CHUYỂN, không phải file mới.** Nhận ra
    bằng md5 nội dung, rồi gắn lại nhãn theo thư mục mới — nếu không, một cú
    kéo-thả giữa hai thư mục khách sẽ nhân đôi tài liệu và giữ nhãn khách CŨ.
-4. **Mất trạng thái duyệt phải kêu to**, kể cả khi trích xuất sạch — PDF sửa
-   nội dung luôn rơi lại hàng chờ, đó là lúc bot lặng lẽ mất tài liệu.
+4. **Mất trạng thái duyệt phải kêu to**, kể cả khi trích xuất không cảnh báo —
+   tệp sửa nội dung mà đọc lỗi quá ngưỡng tự duyệt rơi lại hàng chờ, đó là lúc
+   bot lặng lẽ mất tài liệu.
 
 Chạy tay:      python -m app.local_learn              # học file mới/sửa
                python -m app.local_learn --dry-run    # chỉ liệt kê, không ghi
@@ -53,7 +54,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from app import auto_learn, db
+from app import auto_learn, db, khoa_quet
 from app.ingest import ExtractionError, SUPPORTED_EXTENSIONS
 
 load_dotenv()
@@ -64,7 +65,10 @@ LOCAL_PREFIX = "local:"
 # trước đây đã nằm sẵn ở đó, nên chuyển sang chế độ local KHÔNG phải chép lại
 # gì. Muốn tách riêng (vd chia sẻ Samba một thư mục sạch) thì đặt DATA_LIB —
 # nhớ rằng rào an toàn của nút Tải về/Xem trước đọc CẢ HAI (xem allowed_roots).
-DATA_LIB = Path(os.getenv("DATA_LIB", os.getenv("DATA_RAW", "./data/raw")))
+# `or` chứ không phải giá trị mặc định của getenv: dòng "DATA_LIB=" để trống
+# trong .env cho ra chuỗi rỗng, Path("") là thư mục đang đứng — bộ quét sẽ coi
+# cả thư mục mã nguồn là kho.
+DATA_LIB = Path(os.getenv("DATA_LIB") or os.getenv("DATA_RAW") or "./data/raw")
 
 # Kho vơi hơn tỉ lệ này so với số tài liệu đã học → coi là ổ chưa mount, DỪNG.
 MIN_LIBRARY_RATIO = 0.5
@@ -79,6 +83,9 @@ SKIP_PREFIXES = ("~$", ".")
 SKIP_NAMES = {"thumbs.db", "desktop.ini", ".ds_store"}
 
 ALLOWED = set(SUPPORTED_EXTENSIONS)
+# Sinh từ ingest.SUPPORTED_EXTENSIONS: danh sách chép tay trước 11/11/2026 thiếu
+# 7 đuôi ảnh, nên câu báo "chưa hỗ trợ" giấu mất việc ảnh scan .jpg/.png học được.
+DUOI_HO_TRO = ", ".join(sorted(e.lstrip(".").upper() for e in ALLOWED))
 
 
 # ---------------------------------------------------------------------------
@@ -119,8 +126,8 @@ def is_skippable(path: Path) -> bool:
 
 
 def walk_library(root: Path):
-    """[(đường dẫn file, [thư mục cha…])] — cùng dạng dữ liệu với auto_learn.walk
-    để dùng lại resolve_labels không phải sửa gì."""
+    """[(đường dẫn file, [thư mục cha…])] — `parts` đúng dạng
+    auto_learn.resolve_labels nhận."""
     out = []
     if not root.exists():
         return out
@@ -260,9 +267,24 @@ def rekey_document(doc_id, new_key, new_path):
     """Gắn tài liệu sang danh tính mới khi người dùng đổi tên / chuyển thư mục."""
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
+            cur.execute("SELECT drive_file_id FROM documents WHERE id=%s", (doc_id,))
+            r = cur.fetchone()
+            old_key = r[0] if r else None
             cur.execute("""UPDATE documents SET drive_file_id=%s, source_path=%s,
                                                 updated_at=now()
                             WHERE id=%s""", (new_key, str(new_path), doc_id))
+            if old_key and old_key != new_key:
+                # Phiên bản đã lưu khi tải trùng tên (app/phien_ban_kho.py, 15/11/2026)
+                # đi theo tệp khi đổi tên / chuyển thư mục. Bảng chưa có (CSDL chưa
+                # nâng cấp) hay vướng khoá duy nhất thì bỏ qua — không được chặn việc
+                # gắn tài liệu sang chỗ mới.
+                cur.execute("SAVEPOINT doi_khoa_phien_ban")
+                try:
+                    cur.execute("UPDATE kho_phien_ban SET khoa_kho=%s WHERE khoa_kho=%s",
+                                (new_key, old_key))
+                    cur.execute("RELEASE SAVEPOINT doi_khoa_phien_ban")
+                except Exception:  # noqa: BLE001
+                    cur.execute("ROLLBACK TO SAVEPOINT doi_khoa_phien_ban")
         db.audit(conn, None, "local_move", "documents", doc_id,
                  {"new_key": new_key, "path": str(new_path)})
 
@@ -378,7 +400,65 @@ def _keys_tu_web() -> set:
         return set()
 
 
+def ly_do_cho_duyet(info: dict) -> str:
+    """Câu giải thích vì sao một tài liệu đang phục vụ rơi lại hàng chờ, theo
+    đúng lý do auto_learn.quyet_dinh_duyet trả về (diagnostics["ly_do_duyet"]).
+
+    Trước 11/11/2026 câu này viết cứng "PDF luôn phải duyệt lại…" theo chính
+    sách 20/08 — từ 28/09 PDF sạch đã tự duyệt, câu cũ chỉ người đọc sai chỗ."""
+    ly_do = str(info.get("ly_do_duyet") or "")
+    if ly_do == "bat_buoc_duyet":
+        return "tệp do bộ quét web tải về luôn chờ người duyệt"
+    if ly_do == "pdf_cho_duyet":
+        return "PDF chờ duyệt (ngưỡng tự duyệt đang tắt — chính sách cũ)"
+    if ly_do.endswith("_qua_nguong"):
+        ty_le = info.get("ty_le_rac")
+        phan = f" {ty_le:.0%}" if isinstance(ty_le, (int, float)) else ""
+        return f"đọc lỗi{phan}, quá ngưỡng tự duyệt"
+    if ly_do == "chinh_sach_cu":
+        return "tự duyệt đang tắt (chính sách cũ)"
+    if info.get("warnings"):
+        return "trích xuất có cảnh báo"
+    return "chưa đạt điều kiện tự duyệt"
+
+
+def mo_ta_che_do_duyet(nguong) -> str:
+    """Dòng mô tả chính sách duyệt của lượt quét — quyết định thật nằm ở
+    auto_learn.quyet_dinh_duyet. Chính sách 28/09/2026: tài liệu mới TỰ DUYỆT
+    khi tỉ lệ rác ≤ ngưỡng `tu_duyet_nguong_rac`; ngưỡng 'off' → chính sách cũ."""
+    if nguong is not None:
+        return (f"TỰ DUYỆT tài liệu đọc sạch (tỉ lệ rác ≤ {nguong:.0%}); "
+                "tệp đọc lỗi quá ngưỡng → CHỜ NGƯỜI DUYỆT")
+    return ("TỰ DUYỆT (chính sách cũ, PDF vẫn chờ duyệt)" if auto_learn.AUTO_APPROVE
+            else "CHỜ NGƯỜI DUYỆT (ngưỡng tự duyệt đang tắt — chính sách cũ)")
+
+
+def dang_tu_duyet(nguong) -> bool:
+    """Kho có đang tự duyệt tài liệu đọc sạch không — theo ngưỡng hiện hành,
+    chỉ khi ngưỡng tắt mới theo biến AUTO_LEARN_AUTO_APPROVE cũ."""
+    return nguong is not None or bool(auto_learn.AUTO_APPROVE)
+
+
 def run(dry_run=False, thu_lai_loi=False):
+    """Một lượt quét kho, TỰ giữ khoá quét (app/khoa_quet.py).
+
+    11/11/2026: trước đây chỉ lượt cron của deploy/hoc-tu-thu-muc.sh có flock;
+    nút "Quét ngay" trên web, timer systemd và lượt chạy tay --thu-lai-loi
+    chạy chồng nhau được — hai bộ học cùng ghi một tệp, tệp đã học vẫn hiện
+    "lỗi" mãi. Đặt khoá ở đây thì mọi đường gọi đều được che. Người khác đang
+    giữ thì thoát mã 0: lịch quét 3 phút nữa gọi lại, đừng để systemd báo đỏ.
+    --dry-run chỉ đọc nên không khoá (xem thử lúc đang quét vẫn được)."""
+    if dry_run:
+        return _run_co_khoa(dry_run=True, thu_lai_loi=thu_lai_loi)
+    with khoa_quet.giu(cho=False) as co_khoa:
+        if not co_khoa:
+            print(f"[NHƯỜNG] Bộ quét/học khác đang giữ khoá {khoa_quet.TEP_KHOA} — "
+                  "lượt này không quét. Đợi lượt kia xong rồi chạy lại.")
+            sys.exit(0)
+        return _run_co_khoa(dry_run=False, thu_lai_loi=thu_lai_loi)
+
+
+def _run_co_khoa(dry_run=False, thu_lai_loi=False):
     root = library_root()
     started_at = datetime.now(timezone.utc)
     if not root.exists():
@@ -396,20 +476,11 @@ def run(dry_run=False, thu_lai_loi=False):
             sys.exit(1)
         print("       (--dry-run: vẫn liệt kê bên dưới, nhưng con số sẽ sai lệch.)")
 
-    # Chỉ là dòng MÔ TẢ — quyết định thật nằm ở auto_learn.quyet_dinh_duyet.
-    # Chính sách 28/09/2026: tài liệu mới TỰ DUYỆT khi tỉ lệ rác ≤ ngưỡng
-    # `tu_duyet_nguong_rac` (mặc định 0,2); ngưỡng 'off' → chính sách cũ.
     try:
         nguong_duyet = auto_learn.nguong_tu_duyet()
     except Exception:  # noqa: BLE001 — chỉ để in, không được làm hỏng lượt quét
         nguong_duyet = 0.2
-    if nguong_duyet is not None:
-        review_mode = (f"TỰ DUYỆT tài liệu đọc sạch (tỉ lệ rác ≤ {nguong_duyet:.0%}); "
-                       "tệp đọc lỗi quá ngưỡng → CHỜ NGƯỜI DUYỆT")
-    else:
-        review_mode = ("TỰ DUYỆT (chính sách cũ, PDF vẫn chờ duyệt)" if auto_learn.AUTO_APPROVE
-                       else "CHỜ NGƯỜI DUYỆT (ngưỡng tự duyệt đang tắt — chính sách cũ)")
-    print(f">> Chế độ nhập: {review_mode}")
+    print(f">> Chế độ nhập: {mo_ta_che_do_duyet(nguong_duyet)}")
     print(f">> Quét kho tài liệu: {root}")
     items = walk_library(root)
     print(f"   {len(items)} file.\n")
@@ -463,10 +534,10 @@ def run(dry_run=False, thu_lai_loi=False):
     def note_learn_result(path, loc, extraction_info, was_live):
         """Ghi nhận cảnh báo trích xuất VÀ việc mất trạng thái duyệt.
 
-        CHỐT 4: hai chuyện này khác nhau. Một PDF sửa nội dung có thể trích
-        xuất sạch (không cảnh báo) nhưng vẫn rơi lại hàng chờ vì chính sách
-        'PDF luôn phải người duyệt' — trước đây chuông chỉ reo khi có cảnh
-        báo, nên đúng ca đó bot lặng lẽ mất tài liệu đang phục vụ.
+        CHỐT 4: hai chuyện này khác nhau. Một tệp sửa nội dung có thể trích
+        xuất không cảnh báo nhưng vẫn rơi lại hàng chờ (đọc lỗi quá ngưỡng tự
+        duyệt, hay PDF khi ngưỡng tắt — chính sách cũ) — trước đây chuông chỉ
+        reo khi có cảnh báo, nên đúng ca đó bot lặng lẽ mất tài liệu đang phục vụ.
         """
         if extraction_info.get("warnings"):
             warning_items.append({
@@ -482,9 +553,7 @@ def run(dry_run=False, thu_lai_loi=False):
                   "— vào Quản trị → Duyệt nhãn tài liệu.")
             unapproved_items.append({
                 "name": path.name, "location": loc,
-                "reason": ("PDF luôn phải duyệt lại sau khi đổi nội dung"
-                           if path.suffix.lower() == ".pdf"
-                           else "trích xuất có cảnh báo"),
+                "reason": ly_do_cho_duyet(extraction_info),
                 "warnings": extraction_info.get("warnings") or [],
             })
 
@@ -498,6 +567,13 @@ def run(dry_run=False, thu_lai_loi=False):
         try:
             extraction_info = {}
             was_live = bool(row and row[7] and row[8])
+            if row and row[1] != fingerprint:
+                # Tệp bị ghi đè bằng bản khác (thả thẳng qua ổ mạng): bỏ đoạn bản cũ
+                # TRƯỚC khi học — học hỏng thì bot không còn gì của tài liệu này chứ
+                # không lặng lẽ trả lời theo bản đã bị thay (15/11/2026: "bot chỉ
+                # dùng bản mới nhất"; trước đây bản cũ được giữ lại khi bản mới hỏng).
+                from app import kho  # nạp muộn: kho nạp local_learn ở đầu mô-đun
+                kho.bo_doan_ban_cu(key, fingerprint, None, "quet_ban_moi")
             ok = auto_learn.learn_one(path, labels, key, fingerprint,
                                       replace_id=row[0] if row else None,
                                       diagnostics=extraction_info,
@@ -516,7 +592,7 @@ def run(dry_run=False, thu_lai_loi=False):
             error_items.append({
                 "name": path.name, "location": loc,
                 "code": error.get("code"), "error": error.get("message"),
-                "hint": error.get("hint"), "preserved_existing": bool(row),
+                "hint": error.get("hint"), "preserved_existing": bool(row) and row[1] == fingerprint,
             })
             auto_learn._record_failure(key, path.name, loc, error, checksum=fingerprint)
             return False
@@ -530,7 +606,7 @@ def run(dry_run=False, thu_lai_loi=False):
                          "hint": "Xem journal của hds-ai-quet-kho."}
             error_items.append({"name": path.name, "location": loc,
                                 "code": error["code"], "error": error["message"],
-                                "hint": error["hint"], "preserved_existing": bool(row)})
+                                "hint": error["hint"], "preserved_existing": bool(row) and row[1] == fingerprint})
             # Ghi vào danh sách không học được, KÈM md5 — trước 16/09/2026
             # nhánh này không ghi gì, nên một tệp ném ngoại lệ (ví dụ OCR trả
             # về ký tự NUL) bị đọc lại ở MỌI lượt quét mà không ai thấy nó
@@ -568,7 +644,7 @@ def run(dry_run=False, thu_lai_loi=False):
         if ext not in ALLOWED:
             n_badext += 1
             reason = (f"định dạng '{ext or '(không có đuôi)'}' chưa hỗ trợ; "
-                      "dùng PDF, DOCX, DOC, TXT, MD, XLSX hoặc CSV")
+                      f"dùng {DUOI_HO_TRO}")
             print(f"   [BỎ QUA] {path.name}  ← {loc}: {reason}")
             skipped_items.append({"name": path.name, "location": loc,
                                   "reason": reason, "code": "unsupported_format"})
@@ -682,7 +758,7 @@ def run(dry_run=False, thu_lai_loi=False):
         for item in missing_items[:10]:
             print(f"   · #{item['document_id']} {item['name']}")
         print("   Bot vẫn trả lời bằng nội dung đã học. Muốn gỡ hẳn: đưa tệp trở "
-              "lại kho, hoặc nhờ IT chạy SQL (xem deploy/CHUYEN_VE_LOCAL.md).")
+              "lại kho, hoặc nhờ IT chạy SQL (xem deploy/CAU_TRUC_KHO.md, mục Xử lý sự cố bộ quét).")
 
     n_ig = n_unmapped + n_badext
     print(f"\n{n_new} mới | {n_upd} cập nhật | {n_move} di chuyển | {n_skip} không đổi | "
@@ -697,10 +773,15 @@ def run(dry_run=False, thu_lai_loi=False):
         print(f"{len(unapproved_items)} tài liệu ĐANG PHỤC VỤ vừa rơi lại hàng chờ duyệt "
               "— mở Quản trị → Duyệt nhãn tài liệu.")
     if not dry_run and (n_new or n_upd):
-        if auto_learn.AUTO_APPROVE:
-            print("Đã học xong — file sạch dùng ngay; file có cảnh báo vẫn chờ duyệt.")
+        # Theo chính sách hiện hành (28/09/2026), không theo biến AUTO_APPROVE
+        # cũ — biến đó chỉ còn nghĩa khi ngưỡng tự duyệt tắt.
+        if nguong_duyet is not None:
+            print("Đã học xong — tệp đọc sạch dùng ngay; tệp đọc lỗi quá ngưỡng "
+                  "chờ duyệt ở Quản trị → Duyệt nhãn tài liệu.")
+        elif auto_learn.AUTO_APPROVE:
+            print("Đã học xong — file sạch dùng ngay; PDF và file có cảnh báo vẫn chờ duyệt.")
         else:
-            print("Đang chờ duyệt — mở /admin → Duyệt nhãn tài liệu.")
+            print("Đang chờ duyệt — mở Quản trị → Duyệt nhãn tài liệu trên web.")
 
     if not dry_run:
         counts = {"scanned": len(items), "new": n_new, "updated": n_upd,
@@ -709,7 +790,7 @@ def run(dry_run=False, thu_lai_loi=False):
                   "errors": len(error_items),
                   "warnings": len(warning_items), "missing": len(missing_items),
                   "unapproved": len(unapproved_items),
-                  "auto_approved": auto_learn.AUTO_APPROVE}
+                  "auto_approved": dang_tu_duyet(nguong_duyet)}
         _write_status(started_at, root, counts, new_items, updated_items,
                       skipped_items, error_items, warning_items, missing_items,
                       unapproved_items)
@@ -756,17 +837,20 @@ def _cli_migrate(argv):
         n = revert_drive_keys(dry_run=thu)
         print(f"   {n} tài liệu {'sẽ được' if thu else 'đã'} trả lại danh tính Drive.")
         if not thu and n:
-            print("   Nhớ khai lại DRIVE_FOLDER_ID trong .env rồi bật lại lịch học Drive.")
+            # Bộ học Drive đã gỡ khỏi mã (11/11/2026): trả danh tính Drive lại
+            # chỉ để đối chiếu, bộ quét kho sẽ DỪNG (chốt 1) tới khi chuyển lại.
+            print("   Bộ học Drive đã gỡ khỏi mã — chạy lại --chuyen-doi để bộ quét kho chạy tiếp.")
         return 0
 
-    # Không cho chuyển đổi khi Drive còn đang bật: bộ quét Drive chạy xen giữa
-    # sẽ không nhận ra tài liệu vừa đổi danh tính và học lại chúng lần nữa.
+    # .env còn sót DRIVE_FOLDER_ID là máy cài từ thời Drive — có thể còn lịch
+    # hds-ai-learn.timer cũ. Mã đọc Drive đã gỡ nên lịch đó chỉ báo lỗi, nhưng
+    # vẫn bắt dọn cho sạch trước khi đổi danh tính hàng loạt.
     if auto_learn.FOLDER_ID and "--toi-biet-rui-ro" not in argv:
-        print("[DỪNG] .env vẫn còn DRIVE_FOLDER_ID — bộ quét Drive có thể đang chạy.")
+        print("[DỪNG] .env vẫn còn DRIVE_FOLDER_ID (cấu hình từ thời Google Drive).")
         print("       Làm trước:")
         print("         1. Xoá dòng DRIVE_FOLDER_ID trong hds-ai/.env")
-        print("         2. sudo bash deploy/auto-learn.sh --remove-timer")
-        print("       Rồi chạy lại lệnh này. (Cố tình giữ Drive: thêm --toi-biet-rui-ro)")
+        print("         2. sudo systemctl disable --now hds-ai-learn.timer  (nếu còn)")
+        print("       Rồi chạy lại lệnh này. (Bỏ qua kiểm tra: thêm --toi-biet-rui-ro)")
         return 1
 
     print(f">> Gắn lại danh tính cho tài liệu đã học, theo kho: {root}")
@@ -785,7 +869,7 @@ def _cli_migrate(argv):
         for doc_id, key in blocked[:10]:
             print(f"   · #{doc_id} → {key}")
         print("   Xử lý các bản trùng này trước khi bật lịch quét "
-              "(xem deploy/CHUYEN_VE_LOCAL.md).")
+              "(xem deploy/CAU_TRUC_KHO.md, mục Xử lý sự cố bộ quét).")
         return 1
     if not thu:
         print("   Bước tiếp: python -m app.local_learn --dry-run")

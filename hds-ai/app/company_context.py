@@ -19,23 +19,32 @@ PHÂN QUYỀN — đọc kỹ trước khi sửa:
   hiệu, gợi ý chiến lược) — đó là nhận định nội bộ của HDS, không phải thông
   tin để đưa cho khách.
 """
+import logging
 import re
-import unicodedata
+import threading
+import time
 from datetime import date
 
-from app import db
+from app import db, van_ban
+
+log = logging.getLogger("hds.company_context")
 
 # Chính sách 20/08/2026 (chủ dự án): BOT KHÔNG BỊ GIỚI HẠN — 0 nghĩa là KHÔNG
-# CẮT / KHÔNG CHẶN SỐ LƯỢNG. Dữ liệu công ty nạp TRỌN VẸN vào prompt; trần vật
-# lý duy nhất là cửa sổ model (llm_num_ctx=32768). Máy đuối thì đặt lại số
-# dương ở đây — mọi chỗ dùng đều hiểu 0 = vô hạn, không cần sửa logic.
-MAX_CLIENTS = 0           # 0 = nạp đủ hồ sơ MỌI khách được nhắc trong câu hỏi
-MAX_MATTERS = 0           # 0 = liệt kê toàn bộ vụ việc của khách
-MAX_NOTE_CHARS = 0        # 0 = ghi chú 360° giữ nguyên văn
-MAX_SUMMARY_CHARS = 0     # 0 = file tổng hợp khách nạp trọn
-MAX_FINANCE_CHARS = 0     # 0 = tài liệu công nợ nạp trọn (vẫn cần quyền tài chính)
-MAX_WORK_CHARS = 0        # 0 = hợp đồng/công việc của khách nạp trọn
-MAX_HR_CHARS = 0          # 0 = hồ sơ nhân sự nạp trọn
+# CẮT / KHÔNG CHẶN SỐ LƯỢNG. Mọi chỗ dùng vẫn hiểu 0 = vô hạn.
+#
+# 11/11/2026 đặt lại số dương (rà soát E5): kho đã lớn hơn hẳn lúc ra chính
+# sách — 333 khách × 6–8 truy vấn cho câu "liệt kê khách kèm dịch vụ", khối
+# nhân sự ~290 nghìn ký tự rồi bị bộ co cửa sổ cắt còn 40%; qua nhánh API
+# ngoài không có num_ctx làm trần nên đó là tiền thật. Giữ đúng tinh thần
+# "nạp TRỌN 20/08" ở chỗ nó có ích: DANH MỤC (tên khách, tên giấy tờ, tổng số
+# vụ) vẫn liệt kê đủ, chỉ phần NỘI DUNG chi tiết bị cắt — và cắt thì tự khai.
+MAX_CLIENTS = 8           # khách nêu đích danh; hơn nữa thì ghi chú tên khách chưa nạp
+MAX_MATTERS = 30          # vụ gần/gấp nhất; dòng đầu vẫn ghi TỔNG số vụ thật
+MAX_NOTE_CHARS = 2000     # mỗi ghi chú 360°
+MAX_SUMMARY_CHARS = 12000  # file tổng hợp khách, chia đều cho số khách trong câu
+MAX_FINANCE_CHARS = 6000  # công nợ (vẫn cần quyền tài chính)
+MAX_WORK_CHARS = 12000    # hợp đồng/công việc của khách, chia đều như trên
+MAX_HR_CHARS = 30000      # nội dung hồ sơ nhân sự; danh mục giấy tờ vẫn in đủ
 
 # Mã vụ việc theo quy ước [M-2026-001]
 RE_MATTER_CODE = re.compile(r"\b([A-Z]{1,3}-\d{4}-\d{1,4})\b", re.I)
@@ -51,11 +60,12 @@ ENTITY_STOPWORDS = {
 
 
 def _fold(s: str) -> str:
-    """Bỏ dấu tiếng Việt, hạ chữ thường, gộp khoảng trắng."""
-    s = unicodedata.normalize("NFD", s or "")
-    s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
-    s = s.replace("đ", "d").replace("Đ", "d")
-    return re.sub(r"[\s_]+", " ", s).strip().lower()
+    """Bỏ dấu tiếng Việt, hạ chữ thường, gộp khoảng trắng.
+
+    Phần bỏ dấu dùng chung van_ban._fold; riêng ở đây còn GỘP khoảng trắng và
+    dấu '_' thành một dấu cách — mọi phép so cụm từ bên dưới ("bao nhieu
+    khach"…) dựa vào điều đó, nên không thay thẳng bằng van_ban._fold."""
+    return re.sub(r"[\s_]+", " ", van_ban._fold(s)).strip()
 
 
 def _name_tokens(name: str) -> set[str]:
@@ -83,13 +93,16 @@ def _name_mentioned(name: str, q_folded: str, q_tokens: set[str]) -> bool:
 
     Trường hợp bị bỏ sót thì gọi khách bằng mã là chắc chắn nhất.
     """
-    toks = _name_tokens(name)
+    return _khop_ten(_name_tokens(name), _fold(name), q_folded, q_tokens)
+
+
+def _khop_ten(toks, folded, q_folded, q_tokens) -> bool:
+    """Lõi của _name_mentioned trên tên ĐÃ bỏ dấu sẵn (đệm danh mục khách)."""
     if len(toks) == 1:
         only = next(iter(toks))
         return len(only) >= 4 and only in q_tokens
     if toks:
         return toks <= q_tokens
-    folded = _fold(name)
     return len(folded) >= 8 and folded in q_folded
 
 
@@ -187,9 +200,9 @@ INVENTORY_TYPE_WORDS = {
 }
 
 # ---------------------------------------------------------------
-# ĐỊNH TUYẾN THƯ MỤC: câu hỏi đang nhắm vào NGĂN NÀO của cây Drive?
+# ĐỊNH TUYẾN THƯ MỤC: câu hỏi đang nhắm vào NGĂN NÀO của cây kho tài liệu?
 #
-# Cây thư mục (CAU_TRUC_DRIVE.md) chính là bản đồ tri thức của HDS: mỗi nhóm
+# Cây thư mục (CAU_TRUC_KHO.md) chính là bản đồ tri thức của HDS: mỗi nhóm
 # thư mục là một loại tài liệu (doc_type). Câu "án lệ về vay tài sản" phải đi
 # tìm trong ngăn 2 (BẢN ÁN – ÁN LỆ), không phải để vector so toàn kho rồi vớ
 # điều lệ của một khách nào đó chỉ vì cùng nhắc chữ "tài sản".
@@ -355,44 +368,53 @@ def _visible_clients(cur, dept_ids, is_banqt, limit=None):
     return cur.fetchall()
 
 
+_DM_KHACH = {"at": 0.0, "rows": None}
+_DM_KHACH_LOCK = threading.Lock()
+DM_KHACH_TTL = 300   # giây; khách mới tạo chờ tối đa chừng này mới được nhận theo tên
+
+
+def _danh_muc_khach(cur):
+    """[(id, tên, mã, phòng, từ riêng đã bỏ dấu, tên bỏ dấu, mã bỏ dấu)…] — đệm.
+
+    Vì sao nạp cả bảng thay vì lọc LIKE trong SQL (rà soát H1, 11/11/2026):
+    từ khoá lấy từ câu ĐÃ bỏ dấu ('thanh dat') mà LIKE so trên lower(name)
+    CÒN dấu ('thành đạt') — khách tên có dấu, tức gần như mọi khách, không bao
+    giờ được nhận theo tên; chỉ khách gọi bằng mã mới lọt. Bảng clients chỉ vài
+    trăm dòng nên so trên Python với tên đã bỏ dấu sẵn rẻ hơn thêm cột/đổi
+    schema. Lỗi CSDL thì ném ra (build() đã bắt) và KHÔNG đệm.
+    """
+    now = time.time()
+    with _DM_KHACH_LOCK:
+        if _DM_KHACH["rows"] is not None and now - _DM_KHACH["at"] < DM_KHACH_TTL:
+            return _DM_KHACH["rows"]
+    cur.execute("SELECT id, name, code, department_id FROM clients ORDER BY name, id")
+    rows = [(cid, name, code, dep, _name_tokens(name), _fold(name),
+             _fold(code) if code else "")
+            for cid, name, code, dep in cur.fetchall()]
+    with _DM_KHACH_LOCK:
+        _DM_KHACH.update({"at": now, "rows": rows})
+    return rows
+
+
 def detect_clients(cur, question, dept_ids, is_banqt):
-    """Khách được nhắc trong câu hỏi — khớp theo mã, hoặc theo từ đặc trưng của tên."""
+    """Khách được nhắc trong câu hỏi — khớp theo mã, hoặc theo từ đặc trưng của tên.
+
+    Lọc phòng ở đây vì clients không có RLS: khách chưa gán phòng (NULL) coi
+    như dùng chung, giống _visible_clients."""
     q = _fold(question)
     q_tokens = set(re.findall(r"[a-z0-9]+", q))
-    # Không tải toàn bộ bảng clients về Python trên MỌI câu hỏi. Lọc ứng viên
-    # bằng mã/từ đặc trưng trước; idx_clients_*_trgm giúp truy vấn này giữ được
-    # tốc độ khi danh mục lên hàng trăm nghìn khách.
-    stop = {
-        "cong", "ty", "tnhh", "co", "phan", "tap", "doan", "doanh", "nghiep",
-        "khach", "hang", "hds", "luat", "van", "phong", "cho", "toi", "cua",
-        "nay", "kia", "dang", "lam", "viec", "ho", "so", "thong", "tin",
-        "the", "nao", "bao", "nhieu", "may", "gi", "va", "voi", "ve",
-    }
-    name_tokens = sorted((t for t in q_tokens if len(t) >= 3 and t not in stop),
-                         key=len, reverse=True)[:10]
-    code_tokens = sorted(t for t in q_tokens if len(t) >= 3)[:20]
-    if not name_tokens and not code_tokens:
+    if not q_tokens:
         return []
-    patterns = [f"%{token}%" for token in name_tokens]
-    scope_sql = "" if is_banqt else (
-        " AND (department_id=ANY(%s) OR department_id IS NULL)")
-    params = [code_tokens, patterns]
-    if not is_banqt:
-        params.append(dept_ids or [-1])
-    cur.execute(
-        """SELECT id,name,code FROM clients
-            WHERE (lower(coalesce(code,''))=ANY(%s)
-                   OR lower(name) LIKE ANY(%s))""" + scope_sql
-        + " ORDER BY name LIMIT 200",
-        params,
-    )
+    cho_phep = set(dept_ids or [])
     hits = []
-    for cid, name, code in cur.fetchall():
-        folded = _fold(code) if code else ""
-        if folded and len(folded) >= 3 and re.search(rf"\b{re.escape(folded)}\b", q):
+    for cid, name, code, dep, toks, ten_bo_dau, ma_bo_dau in _danh_muc_khach(cur):
+        if not is_banqt and dep is not None and dep not in cho_phep:
+            continue
+        if (ma_bo_dau and len(ma_bo_dau) >= 3
+                and re.search(rf"\b{re.escape(ma_bo_dau)}\b", q)):
             hits.append((cid, name, code))
             continue
-        if _name_mentioned(name, q, q_tokens):
+        if _khop_ten(toks, ten_bo_dau, q, q_tokens):
             hits.append((cid, name, code))
     # KHÔNG cắt ở đây — trả đủ để build() vừa cắt vừa GHI CHÚ vào prompt rằng
     # còn khách bị bỏ lại. Cắt im lặng là model trả lời câu so sánh 4 khách
@@ -426,13 +448,6 @@ def _alert_intent(q_folded: str) -> bool:
 def _roster_intent(q_folded: str) -> bool:
     """Câu hỏi kiểu đếm/liệt kê khách nói chung."""
     return any(w in q_folded for w in ROSTER_WORDS)
-
-
-# Từ khoá cho thấy câu hỏi thật ra về TÀI LIỆU/HỢP ĐỒNG, không phải đếm đầu
-# người. "bao nhiêu người CÒN HỢP ĐỒNG" là hỏi về hợp đồng lao động — trả lời
-# bằng bộ đếm tài khoản là sai. Có mặt các từ này thì không coi là câu danh bạ.
-_DOC_TOPIC_WORDS = {"hop dong", "hd lao dong", "hdld", "hop dong lao dong",
-                    "con han", "het han", "gia han", "ky hop dong", "thanh ly"}
 
 
 def _staff_intent(q_folded: str) -> bool:
@@ -519,7 +534,9 @@ DETAIL_WORDS = {
 
 # Số khách tối đa được BUNG chi tiết cho câu "liệt kê khách kèm dịch vụ". Nhiều
 # hơn thì prompt quá dài — lúc đó chỉ liệt kê tên và mời hỏi từng khách.
-ROSTER_DETAIL_MAX = 0   # 0 = bung chi tiết MỌI khách khi hỏi "liệt kê kèm dịch vụ"
+# 0 (20/08/2026) từng bung trọn 333 khách × 6–8 truy vấn mỗi khách; 15 là số
+# một luật sư còn đọc so sánh được trong một câu trả lời (11/11/2026, E5).
+ROSTER_DETAIL_MAX = 15
 
 
 def _detail_intent(q_folded: str) -> bool:
@@ -536,30 +553,6 @@ def _detail_intent(q_folded: str) -> bool:
         if w in q_folded:
             q_folded = q_folded.replace(w, " ")
     return any(w in q_folded for w in DETAIL_WORDS)
-
-
-def is_directory_query(question: str) -> bool:
-    """Câu hỏi ĐẾM / LIỆT KÊ danh bạ của chính công ty — bao nhiêu khách, bao
-    nhiêu nhân viên, danh sách phòng ban…
-
-    Loại câu này trả lời hoàn toàn từ dữ liệu có cấu trúc trong CSDL. Đưa thêm
-    tài liệu tìm bằng vector vào chỉ có hại: câu 'HDS có mấy khách' sẽ lôi về
-    hợp đồng lao động, đơn nghỉ phép — vừa hiện làm 'nguồn' sai lệch, vừa dễ
-    khiến model trả lời theo mớ tài liệu đó thay vì con số thật.
-
-    NHƯNG nếu câu hỏi còn đòi CHI TIẾT (dịch vụ, hợp đồng của từng khách) thì
-    KHÔNG bỏ tra tài liệu — lúc đó phải mở hồ sơ bên trong ra đọc. Chỉ câu ĐẾM
-    THUẦN mới bỏ. Cũng không gộp câu về hạn/cảnh báo vào đây.
-
-    CHỈ áp cho danh sách KHÁCH HÀNG. Câu hỏi NHÂN SỰ thì luôn tra tài liệu: hồ
-    sơ nhân sự và hợp đồng lao động đã học chính là nguồn để trả lời "công ty có
-    mấy người", "chi tiết từng người". Bỏ tra tài liệu ở đó khiến bot chỉ còn
-    biết đếm tài khoản đăng nhập — đúng lỗi "trả lời 5 người" vừa gặp.
-    """
-    q = _fold(question)
-    if _detail_intent(q) or _staff_intent(q):
-        return False
-    return _roster_intent(q)
 
 
 # Giấy tờ ĐẶC TRƯNG của hồ sơ nhân sự — sơ yếu lý lịch, CV, CCCD, bằng cấp,
@@ -608,7 +601,56 @@ def is_staff_query(question: str) -> bool:
     return _staff_intent(q) or _employment_contract_intent(q) or _hr_doc_intent(q)
 
 
-def _staff_block(cur, is_banqt):
+def _quyen_mo_ho_so_ns(role=None, dept_ids=None, is_banqt=False, can_finance=False,
+                      dept_codes=None):
+    """Hàm doc → bool: người hỏi có được MỞ giấy tờ hồ sơ nhân sự này không.
+
+    Vì sao phải có (rà soát A2, 11/11/2026): khối DỮ LIỆU CÔNG TY đọc hồ sơ
+    nhân sự bằng phiên internal, mà RLS documents cho internal là USING(true)
+    — nên vai trợ lý, vốn bị ma trận access_rules cấm mở ho_so_ns, vẫn nhận
+    nguyên văn CCCD, lương, HĐLĐ trong prompt. Cùng chốt với loc_theo_quyen_mo
+    của panel nguồn và can_open_doc của cửa tải tệp.
+
+    Hỏng theo hướng ĐÓNG:
+      · role=None (lời gọi cũ chưa truyền vai) → chỉ Ban QT giữ hành vi cũ;
+      · không đọc được ma trận (load_access_rules trả None) → khoá;
+      · can_open_doc ném lỗi → khoá giấy tờ đó.
+    """
+    if role is None:
+        return (lambda doc: True) if is_banqt else (lambda doc: False)
+    from app import rag  # nạp trễ — rag nạp module này lúc khởi động
+    try:
+        rules = rag.load_access_rules()
+    except Exception as e:  # noqa: BLE001
+        log.warning("Không đọc được ma trận quyền khi dựng hồ sơ nhân sự: %s", e)
+        rules = None
+    if rules is None and not is_banqt:
+        return lambda doc: False
+
+    def mo(doc):
+        try:
+            return bool(rag.can_open_doc(role, dept_ids, is_banqt, doc,
+                                         can_finance=can_finance, rules=rules,
+                                         dept_codes=dept_codes))
+        except Exception as e:  # noqa: BLE001
+            log.warning("can_open_doc lỗi với tài liệu %s: %s", doc.get("id"), e)
+            return False
+    return mo
+
+
+def _doc_quyen(doc_id, access_level, department_id, client_id, title=None):
+    """Dict đúng khuôn can_open_doc đọc (id cho ngoại lệ ngăn công khai)."""
+    return {"id": doc_id, "access_level": access_level, "department_id": department_id,
+            "doc_type": "ho_so_ns", "client_id": client_id, "title": title}
+
+
+# Dòng thay cho giấy tờ bị khoá. Tên bộ hồ sơ LÀ tên người, nên với người không
+# được mở thì ngay cái tên cũng che — cùng luật rag._ten_khoa.
+_NHAN_BO_CHE = "tên đã che — tài khoản này chưa có quyền xem hồ sơ nhân sự"
+
+
+def _staff_block(cur, is_banqt, role=None, dept_ids=None, can_finance=False,
+                 dept_codes=None):
     """Quân số và cơ cấu phòng ban của HDS.
 
     Chỉ đếm tài khoản NỘI BỘ đang hoạt động — tài khoản khách hàng (client_*)
@@ -617,6 +659,7 @@ def _staff_block(cur, is_banqt):
 
     Người không thuộc Ban QT vẫn thấy tổng quân số và cơ cấu phòng — đây là
     thông tin tổ chức bình thường trong nội bộ — nhưng không thấy danh sách tên.
+    Nội dung hồ sơ nhân sự ghim bên dưới đi qua ma trận quyền mở (A2).
     """
     cur.execute("""SELECT role, count(*) FROM users
                     WHERE active AND role NOT IN ('client_free','client_plus','client_pro')
@@ -660,11 +703,12 @@ def _staff_block(cur, is_banqt):
     # GHIM nội dung HỒ SƠ NHÂN SỰ đã học (HĐLĐ, quyết định, sơ yếu lý lịch…).
     # Đây mới là nguồn sự thật về nhân sự công ty. Không ghim thì bot phải trông
     # vào may mắn của tìm kiếm vector, và dễ trả lời bằng số tài khoản.
-    out += _hr_block(cur)
+    out += _hr_block(cur, mo=_quyen_mo_ho_so_ns(role, dept_ids, is_banqt,
+                                                can_finance, dept_codes))
     return out
 
 
-def _hr_block(cur, budget=MAX_HR_CHARS):
+def _hr_block(cur, budget=MAX_HR_CHARS, mo=None):
     """Hồ sơ nhân sự: DANH MỤC ĐẦY ĐỦ trước, nội dung chi tiết sau.
 
     Bản cũ đổ nguyên văn từng đoạn cho tới khi hết ngân sách. Một hồ sơ dài 55
@@ -675,8 +719,14 @@ def _hr_block(cur, budget=MAX_HR_CHARS):
     Câu hỏi "công ty có mấy người" cần BIẾT ĐỦ TÊN chứ không cần đọc sâu từng
     hồ sơ. Vì vậy: liệt kê mọi hồ sơ trước (mỗi hồ sơ một dòng — rẻ và không
     bao giờ bỏ sót ai), rồi mới chia đều phần ngân sách còn lại cho nội dung.
+
+    `mo` (doc → bool, từ _quyen_mo_ho_so_ns): giấy tờ không mở được chỉ góp vào
+    CON SỐ — không tên người, không tiêu đề, không tóm tắt, không nội dung.
+    Bỏ trống = không ai mở được (fail-closed).
     """
-    cur.execute("""SELECT d.id, d.title, d.summary, d.person_folder
+    mo = mo or (lambda doc: False)
+    cur.execute("""SELECT d.id, d.title, d.summary, d.person_folder,
+                          d.access_level, d.department_id, d.client_id
                      FROM documents d
                     WHERE d.client_id IS NULL AND d.doc_type = 'ho_so_ns'
                       AND d.approved AND d.label_verified
@@ -685,43 +735,64 @@ def _hr_block(cur, budget=MAX_HR_CHARS):
     rows = cur.fetchall()
     if not rows:
         return []
-    docs = [(doc_id, title, summary) for doc_id, title, summary, _ in rows]
+    mo_duoc = [r for r in rows if mo(_doc_quyen(r[0], r[4], r[5], r[6], r[1]))]
+    so_khoa = len(rows) - len(mo_duoc)
 
     # CÂY là nguồn sự thật về QUÂN SỐ (21/08/2026): mỗi thư mục con một BỘ =
     # một NGƯỜI. Nêu con số bộ ngay đầu để model không phải tự gộp theo tên
-    # (từng gộp sai khi tên tài khoản lọt vào ngữ cảnh).
+    # (từng gộp sai khi tên tài khoản lọt vào ngữ cảnh). Đếm trên MỌI giấy tờ
+    # (con số không lộ gì), nhưng chỉ nêu TÊN bộ mà người hỏi mở được.
     per_person = {}
-    for _, _, _, person in rows:
-        key = person or "(chưa xếp vào bộ nào)"
-        per_person[key] = per_person.get(key, 0) + 1
-    named = [p for p in per_person if p != "(chưa xếp vào bộ nào)"]
+    for r in rows:
+        if r[3]:
+            per_person[r[3]] = per_person.get(r[3], 0) + 1
+    hien = sorted({r[3] for r in mo_duoc if r[3]})
+    an = len(per_person) - len(hien)
     out = []
-    if named:
-        out.append(f"- QUÂN SỐ THEO CÂY THƯ MỤC: **{len(named)} bộ hồ sơ = "
-                   f"{len(named)} nhân sự** — "
-                   + ", ".join(f"{p} ({per_person[p]} giấy tờ)" for p in sorted(named))
+    if per_person:
+        ke = [f"{p} ({per_person[p]} giấy tờ)" for p in hien]
+        if an:
+            ke.append(f"{an} bộ khác ({_NHAN_BO_CHE})")
+        out.append(f"- QUÂN SỐ THEO CÂY THƯ MỤC: **{len(per_person)} bộ hồ sơ = "
+                   f"{len(per_person)} nhân sự** — " + ", ".join(ke)
                    + ". Đây là con số quân số đúng; đếm theo số tài liệu là SAI.")
-    out += [f"- HỒ SƠ NHÂN SỰ ĐÃ HỌC — {len(docs)} giấy tờ, xếp theo bộ (người):",
-            "  DANH MỤC ĐẦY ĐỦ:"]
-    for _, title, summary, person in rows:
-        line = f"  · [{person or 'chưa xếp bộ'}] {title}"
-        if summary:
-            line += f" — {_cut(summary, 180)}"
-        out.append(line)
+    out.append(f"- HỒ SƠ NHÂN SỰ ĐÃ HỌC — {len(rows)} giấy tờ, xếp theo bộ (người):")
+    if mo_duoc:
+        out.append("  DANH MỤC ĐẦY ĐỦ:" if not so_khoa else
+                   "  DANH MỤC (phần người hỏi được xem):")
+        for _, title, summary, person, *_ in mo_duoc:
+            line = f"  · [{person or 'chưa xếp bộ'}] {title}"
+            if summary:
+                line += f" — {_cut(summary, 180)}"
+            out.append(line)
+    if so_khoa:
+        out.append(f"  · {so_khoa} giấy tờ khác: {_NHAN_BO_CHE}; chỉ biết là có, "
+                   "không có tên hay nội dung để trả lời.")
+    if not mo_duoc:
+        return out
 
     # budget > 0: chia ĐỀU cho từng hồ sơ, không để hồ sơ nào chiếm hết.
     # budget = 0 (chính sách 20/08/2026): nạp TRỌN mọi đoạn của mọi hồ sơ.
-    share = max(300, budget // max(1, len(docs))) if budget and budget > 0 else 0
-    limit_sql = " LIMIT 3" if budget and budget > 0 else ""
+    # MỘT truy vấn cho mọi hồ sơ (ANY + row_number) thay vì một lượt mỗi hồ sơ
+    # — kho có hàng trăm giấy tờ nhân sự là hàng trăm lượt mỗi câu hỏi (E5).
+    capped = bool(budget and budget > 0)
+    share = max(300, budget // len(mo_duoc)) if capped else 0
+    cur.execute("""SELECT document_id, content FROM (
+                     SELECT document_id, content, chunk_index,
+                            row_number() OVER (PARTITION BY document_id
+                                               ORDER BY chunk_index) AS rn
+                       FROM chunks WHERE document_id = ANY(%s)) x
+                    WHERE %s <= 0 OR rn <= %s
+                    ORDER BY document_id, chunk_index""",
+                ([r[0] for r in mo_duoc], 3 if capped else 0, 3))
+    doan = {}
+    for doc_id, content in cur.fetchall():
+        doan.setdefault(doc_id, []).append((content or "").strip())
     out.append("  NỘI DUNG TRÍCH TỪ TỪNG HỒ SƠ:")
-    for doc_id, title, _ in docs:
-        cur.execute("""SELECT content FROM chunks
-                        WHERE document_id = %s
-                        ORDER BY chunk_index""" + limit_sql, (doc_id,))
-        rows = cur.fetchall()
-        if not rows:
+    for doc_id, title, *_ in mo_duoc:
+        if not doan.get(doc_id):
             continue
-        text = _cut(" ".join((r[0] or "").strip() for r in rows), share)
+        text = _cut(" ".join(doan[doc_id]), share)
         out.append(f"  ── {title} ──")
         out.append("  " + text.replace("\n", "\n  "))
     return out
@@ -803,23 +874,17 @@ def _pinned_text(cur, cid, doc_types, budget):
     Bảng chunks có RLS: phiên không được cấp quyền tài chính sẽ không đọc nổi
     đoạn nào của tài liệu công nợ, dù hàm này có hỏi tới.
 
-    cid=None: tài liệu KHÔNG thuộc khách nào — dùng cho hồ sơ nhân sự của chính
-    HDS (hợp đồng lao động, quyết định, sơ yếu lý lịch).
+    Chỉ dùng cho tài liệu CỦA MỘT KHÁCH. Nhánh cid=None (hồ sơ nhân sự HDS) đã
+    gỡ 11/11/2026: không còn ai gọi, và nó đọc hồ sơ nhân sự không qua ma trận
+    quyền — hồ sơ nhân sự chỉ đi qua _hr_block.
     """
-    if cid is None:
-        cur.execute("""SELECT d.title, c.content
-                         FROM documents d JOIN chunks c ON c.document_id = d.id
-                        WHERE d.client_id IS NULL AND d.doc_type = ANY(%s)
-                          AND d.approved AND d.label_verified
-                        ORDER BY d.updated_at DESC, d.id, c.chunk_index""",
-                    (list(doc_types),))
-    else:
-        cur.execute("""SELECT d.title, c.content
-                         FROM documents d JOIN chunks c ON c.document_id = d.id
-                        WHERE d.client_id = %s AND d.doc_type = ANY(%s)
-                          AND d.approved AND d.label_verified
-                        ORDER BY d.updated_at DESC, d.id, c.chunk_index""",
-                    (cid, list(doc_types)))
+    cur.execute("""SELECT d.title, c.content
+                     FROM documents d JOIN chunks c ON c.document_id = d.id
+                    WHERE d.client_id = %s AND d.doc_type = ANY(%s)
+                      AND d.approved AND d.label_verified
+                      AND coalesce(d.active, true)
+                    ORDER BY d.updated_at DESC, d.id, c.chunk_index""",
+                (cid, list(doc_types)))
     out, used, last_title = [], 0, None
     capped = bool(budget and budget > 0)   # 0 = nạp TRỌN, không cắt (20/08/2026)
     for title, content in cur.fetchall():
@@ -877,6 +942,7 @@ def _client_lines(cur, cid, name, code, internal, can_finance=False, share=1,
     cur.execute("SELECT count(*) FROM matters WHERE client_id = %s", (cid,))
     total_matters = cur.fetchone()[0]
     # MAX_MATTERS = 0 → liệt kê TOÀN BỘ vụ việc (chính sách 20/08/2026).
+    # Đặt số dương thì dòng đầu vẫn mang TỔNG thật (total_matters ở trên).
     matters_sql = """SELECT code, title, matter_type, status, deadline FROM matters
                    WHERE client_id = %s
                    ORDER BY (deadline IS NULL), deadline, opened_at DESC"""
@@ -901,6 +967,7 @@ def _client_lines(cur, cid, name, code, internal, can_finance=False, share=1,
 
     cur.execute("""SELECT doc_type, count(*) FROM documents
                    WHERE client_id = %s AND approved AND label_verified
+                     AND coalesce(active, true)
                    GROUP BY doc_type ORDER BY count(*) DESC""", (cid,))
     docs = cur.fetchall()
     if docs:
@@ -1049,8 +1116,11 @@ _RE_QUY_PHAM = re.compile(
     r"toi da|toi thieu|duoc phep|bat buoc|quy dinh|theo luat|theo bo luat)\b|"
     r"\bbao nhieu\s+(ngay|thang|nam|tuan|gio|phan tram|%)")
 # …nhưng "khách X còn BAO NHIÊU NGÀY đến hạn" vẫn là dữ liệu vận hành.
+# "vụ nào / các vụ / sắp hết thời hiệu": hỏi về VỤ VIỆC của HDS. Thiếu ba cụm
+# này thì "vụ nào sắp hết thời hiệu" bị chữ "thời hiệu" kéo sang câu hỏi luật
+# (bộ kiểm chất lượng ca intent_alert_thoi_hieu_vu, phát hiện 11/11/2026).
 _RE_VAN_HANH = re.compile(r"\b(vu viec|han chot|den han|qua han|khach hang|khach|"
-                          r"tai khoan|dang nhap)\b")
+                          r"tai khoan|dang nhap|vu nao|cac vu|sap het thoi hieu)\b")
 # Câu vận hành thật đều ngắn ("HDS có mấy khách?"). Dài hơn mức này gần như
 # chắc chắn là một tình huống pháp lý được mô tả.
 _SCENARIO_MIN_CHARS = 180
@@ -1165,10 +1235,14 @@ def _inventory_lines(wanted, counts_rows, titles_by_type, unlearned=0):
             n = counts.get(dt, 0)
             label = DOC_TYPE_VN.get(dt, dt)
             if not n:
+                # Drive bỏ từ 27/08/2026 — kho nằm trên máy chủ; chỉ đúng chỗ
+                # tải lên mà giao diện thật sự có.
                 lines.append(f"Kho **chưa có tài liệu {label} nào** được duyệt "
                              f"(tính đến {date.today()}). Muốn bot trả lời được "
-                             f"về {label}, thả file vào đúng thư mục trên Drive "
-                             "rồi chờ đồng bộ/duyệt.")
+                             f"về {label}, tải file vào đúng ngăn của kho tài liệu "
+                             "trên máy chủ (Quản trị → Tổng quan → Kho tài liệu "
+                             "trên máy chủ → Tải lên vào đây, hoặc chép vào thư "
+                             "mục chia sẻ của kho) rồi chờ bộ quét học và duyệt.")
                 continue
             lines.append(f"Kho hiện có **{n} tài liệu {label}** đã duyệt "
                          f"(tính đến {date.today()}):")
@@ -1185,9 +1259,10 @@ def _inventory_lines(wanted, counts_rows, titles_by_type, unlearned=0):
         if unlearned:
             # Cây là nguồn sự thật: file nằm trên cây mà chưa học được cũng
             # phải được khai, không thì con số "trong cây" bị đếm thiếu im lặng.
-            lines.append(f"⚠ Ngoài ra có {unlearned} file trên cây Drive CHƯA "
+            lines.append(f"⚠ Ngoài ra có {unlearned} file trong kho CHƯA "
                          "học được (lỗi trích xuất) — số trên chỉ tính file đã "
-                         "học; xem Quản trị → Kho tri thức để sửa.")
+                         "học; xem Quản trị → Tổng quan → Kho tài liệu trên máy "
+                         "chủ (lọc 'Lỗi học') để sửa.")
         return lines
     if total:
         lines.append(f"Toàn kho có {total} tài liệu đã duyệt trong phạm vi "
@@ -1205,6 +1280,12 @@ _UNREADABLE_STOP = {
 }
 
 
+def _unreadable_tokens(question) -> set:
+    """Token ≥3 ký tự (bỏ dấu) của câu hỏi dùng để khớp tên file lỗi."""
+    return {t for t in re.findall(r"[a-z0-9]+", _fold(question))
+            if len(t) >= 3 and t not in _UNREADABLE_STOP}
+
+
 def _match_unreadable(question, failures, limit=3):
     """Những file ĐANG LỖI trích xuất mà câu hỏi có vẻ nhắc tới.
 
@@ -1212,8 +1293,7 @@ def _match_unreadable(question, failures, limit=3):
     ≥3 ký tự (bỏ dấu) giữa câu hỏi và tên file + đường dẫn thư mục — đường dẫn
     quan trọng vì tên người nằm ở THƯ MỤC ("8. HỒ SƠ NHÂN SỰ/Ngân") chứ không
     nằm trong tên file ("CV.pdf")."""
-    qtokens = {t for t in re.findall(r"[a-z0-9]+", _fold(question))
-               if len(t) >= 3 and t not in _UNREADABLE_STOP}
+    qtokens = _unreadable_tokens(question)
     if not qtokens:
         return []
     out = []
@@ -1228,23 +1308,53 @@ def _match_unreadable(question, failures, limit=3):
     return out
 
 
+# Bảng bỏ dấu cho translate() của Postgres — kho không cài unaccent, mà tên
+# file/thư mục lưu CÒN dấu trong khi token câu hỏi đã bỏ dấu. Ký tự ở cuối
+# _BO_DAU_TU không có cặp bên _BO_DAU_THANH nên translate() XOÁ chúng: đó là
+# các dấu tổ hợp của tên file dạng NFD (chép từ macOS).
+_CHU_CO_DAU = ("àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡ"
+               "ùúụủũưừứựửữỳýỵỷỹđ")
+_CHU_CO_DAU += _CHU_CO_DAU.upper()
+_BO_DAU_THANH = "".join(van_ban._fold(ch) for ch in _CHU_CO_DAU)
+_BO_DAU_TU = _CHU_CO_DAU + "̛̣̀́̂̃̆̉"
+
+
+def _like_chua(token: str) -> str:
+    """Mẫu LIKE '…token…' đã thoát \\ % _ — mẫu đi qua tham số, không ghép SQL."""
+    t = token.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{t}%"
+
+
 def _unreadable_block(cur, question):
-    """Khối 'file có trên Drive nhưng CHƯA ĐỌC ĐƯỢC' khớp với câu hỏi.
+    """Khối 'file có trong kho nhưng CHƯA ĐỌC ĐƯỢC' khớp với câu hỏi.
 
     Yêu cầu trực tiếp 20/08/2026: đọc được TÊN file mà ruột hỏng thì bot phải
     nói 'có file nhưng bên trong không đọc được' — không im lặng như thể file
-    không tồn tại, càng không suy đoán nội dung."""
+    không tồn tại, càng không suy đoán nội dung.
+
+    Lọc theo token câu hỏi NGAY TRONG SQL rồi mới LIMIT (rà soát H3,
+    11/11/2026): bản cũ lấy 20 lỗi mới nhất rồi mới khớp, trong khi kho có
+    ~1.617 tệp hỏng — hỏi về một tệp hỏng cụ thể gần như luôn trượt. LIKE chỉ
+    là lọc thô (chuỗi con); _match_unreadable vẫn khớp đúng theo token."""
+    tokens = sorted(_unreadable_tokens(question))
+    if not tokens:
+        return []
     try:
         cur.execute("""SELECT file_name, location, error_message, hint
                          FROM ingest_failures
                         WHERE resolved_at IS NULL
-                        ORDER BY last_seen_at DESC LIMIT 20""")
+                          AND translate(lower(coalesce(file_name, '') || ' '
+                                              || coalesce(location, '')), %s, %s)
+                              LIKE ANY(%s)
+                        ORDER BY last_seen_at DESC LIMIT 200""",
+                    (_BO_DAU_TU, _BO_DAU_THANH, [_like_chua(t) for t in tokens]))
         matched = _match_unreadable(question, cur.fetchall())
-    except Exception:
+    except Exception as e:  # noqa: BLE001 — thiếu khối này bot vẫn trả lời được
+        log.warning("Không đọc được danh sách file lỗi trích xuất: %s", e)
         return []
     if not matched:
         return []
-    out = ["### File CÓ TRÊN DRIVE nhưng bot CHƯA ĐỌC ĐƯỢC NỘI DUNG — khi câu "
+    out = ["### File CÓ TRONG KHO nhưng bot CHƯA ĐỌC ĐƯỢC NỘI DUNG — khi câu "
            "hỏi cần tới file nào dưới đây, trả lời rõ: file tồn tại nhưng nội "
            "dung chưa đọc được (kèm lý do + cách sửa), tuyệt đối không suy đoán:"]
     for file_name, location, error_message, hint in matched:
@@ -1257,7 +1367,7 @@ def _unreadable_block(cur, question):
     return out
 
 
-# Cây ngăn chuẩn của kho Drive (CAU_TRUC_DRIVE.md). Ngăn 9 nhận diện theo
+# Cây ngăn chuẩn của kho tài liệu (CAU_TRUC_KHO.md). Ngăn 9 nhận diện theo
 # client_id (mọi giấy tờ thuộc một khách), các ngăn 1–8 theo doc_type của tài
 # liệu KHÔNG thuộc khách — đúng cách auto_learn gán nhãn từ thư mục.
 WAREHOUSE_SHELVES = [
@@ -1272,12 +1382,15 @@ WAREHOUSE_SHELVES = [
 ]
 
 
-def _warehouse_lines(rows, staff_folders=None, client_count=None):
+def _warehouse_lines(rows, staff_folders=None, client_count=None, staff_hidden=0):
     """Khối BẢN ĐỒ KHO cho prompt — rows = [(doc_type, thuộc_khách, count), …].
 
     Chính sách 20/08/2026: nạp cấu trúc thư mục vào MỌI câu hỏi nội bộ.
     Nguyên tắc 21/08/2026: CÂY là nguồn sự thật về SỐ LƯỢNG — ngăn 8 nêu rõ
-    "N bộ = N nhân sự", ngăn 9 nêu "N khách"; chi tiết nằm trong từng bộ."""
+    "N bộ = N nhân sự", ngăn 9 nêu "N khách"; chi tiết nằm trong từng bộ.
+
+    `staff_hidden`: số bộ hồ sơ nhân sự người hỏi KHÔNG được mở — vẫn góp vào
+    con số, nhưng tên (chính là tên người) không in ra (A2, 11/11/2026)."""
     per_type = {}
     client_total = 0
     for doc_type, is_client, count in rows:
@@ -1286,18 +1399,21 @@ def _warehouse_lines(rows, staff_folders=None, client_count=None):
         else:
             per_type[doc_type or "other"] = per_type.get(doc_type or "other", 0) + count
     total = client_total + sum(per_type.values())
-    out = [f"### BẢN ĐỒ KHO TÀI LIỆU (cây thư mục Drive chuẩn — {total} tài liệu "
-           "đã duyệt trong phạm vi người hỏi):"]
+    out = [f"### BẢN ĐỒ KHO TÀI LIỆU (cây thư mục chuẩn của kho trên máy chủ — "
+           f"{total} tài liệu đã duyệt trong phạm vi người hỏi):"]
     shelved = set()
     for shelf, types in WAREHOUSE_SHELVES:
         n = sum(per_type.get(t, 0) for t in types)
         shelved.update(types)
         note = ""
         if shelf.startswith("8."):
-            if staff_folders:
-                names = ", ".join(p for p, _ in staff_folders)
-                note = (f" — {len(staff_folders)} BỘ hồ sơ = {len(staff_folders)} "
-                        f"nhân sự ({names}); mỗi thư mục con một người")
+            so_bo = len(staff_folders or []) + (staff_hidden or 0)
+            if so_bo:
+                ten = [p for p, _ in staff_folders or []]
+                if staff_hidden:
+                    ten.append(f"{staff_hidden} bộ khác: {_NHAN_BO_CHE}")
+                note = (f" — {so_bo} BỘ hồ sơ = {so_bo} "
+                        f"nhân sự ({', '.join(ten)}); mỗi thư mục con một người")
             else:
                 note = " (thư mục con theo TÊN nhân sự; tiêu đề dạng 'Tên — Giấy tờ')"
         out.append(f"  · {shelf}: {n} tài liệu{note}")
@@ -1312,24 +1428,73 @@ def _warehouse_lines(rows, staff_folders=None, client_count=None):
     return out
 
 
-def _warehouse_block(cur):
-    """Đếm kho theo ngăn — RLS của phiên tự giới hạn đúng phần được xem."""
+# Đệm số đếm của BẢN ĐỒ KHO (rà soát G1, 11/11/2026): khối này nạp vào MỌI câu
+# nội bộ, mỗi lần 3 truy vấn có GROUP BY quét cả bảng documents (hơn 100 nghìn
+# dòng) — để đổi lấy vài con số chỉ nhích khi bộ quét học xong một lượt. Khoá
+# đệm là đúng các tham số RLS của phiên (phòng, Ban QT, quyền tài chính) nên
+# người này không bao giờ nhận số đếm theo phạm vi của người khác. Che tên bộ
+# hồ sơ nhân sự theo vai áp SAU khi lấy từ đệm, mỗi lượt một lần.
+KHO_DEM_TTL = 300
+_KHO_DEM: dict = {}
+_KHO_DEM_LOCK = threading.Lock()
+
+
+def _xoa_dem():
+    """Xoá mọi đệm của module — cho test, và cho ai cần số mới ngay."""
+    with _KHO_DEM_LOCK:
+        _KHO_DEM.clear()
+    with _DM_KHACH_LOCK:
+        _DM_KHACH.update({"at": 0.0, "rows": None})
+
+
+def _kho_dem(cur, dept_ids, is_banqt, can_finance):
+    """(rows theo ngăn, [(bộ, id, access_level, department_id, client_id)…],
+    số khách) — đệm KHO_DEM_TTL giây. Lỗi CSDL ném ra, không đệm."""
+    key = (bool(is_banqt), tuple(sorted(dept_ids or [])), bool(can_finance))
+    now = time.time()
+    with _KHO_DEM_LOCK:
+        hit = _KHO_DEM.get(key)
+        if hit and now - hit[0] < KHO_DEM_TTL:
+            return hit[1]
+    cur.execute("""SELECT coalesce(doc_type,'other'), client_id IS NOT NULL,
+                          count(*)
+                     FROM documents
+                    WHERE approved AND label_verified AND coalesce(active,true)
+                    GROUP BY 1, 2""")
+    rows = cur.fetchall()
+    cur.execute("""SELECT person_folder, id, access_level, department_id, client_id
+                     FROM documents
+                    WHERE doc_type='ho_so_ns' AND person_folder IS NOT NULL
+                      AND approved AND label_verified AND coalesce(active,true)
+                    ORDER BY person_folder, id""")
+    staff_docs = cur.fetchall()
+    cur.execute("SELECT count(*) FROM clients")
+    client_count = cur.fetchone()[0]
+    val = (rows, staff_docs, client_count)
+    with _KHO_DEM_LOCK:
+        _KHO_DEM[key] = (now, val)
+    return val
+
+
+def _warehouse_block(cur, dept_ids=None, is_banqt=False, can_finance=False,
+                     role=None, dept_codes=None):
+    """Đếm kho theo ngăn — RLS của phiên tự giới hạn đúng phần được xem; tên
+    bộ hồ sơ nhân sự chỉ hiện cho người mở được bộ đó (A2)."""
     try:
-        cur.execute("""SELECT coalesce(doc_type,'other'), client_id IS NOT NULL,
-                              count(*)
-                         FROM documents
-                        WHERE approved AND label_verified AND coalesce(active,true)
-                        GROUP BY 1, 2""")
-        rows = cur.fetchall()
-        cur.execute("""SELECT person_folder, count(*) FROM documents
-                        WHERE doc_type='ho_so_ns' AND person_folder IS NOT NULL
-                          AND approved AND label_verified AND coalesce(active,true)
-                        GROUP BY person_folder ORDER BY person_folder""")
-        staff_folders = cur.fetchall()
-        cur.execute("SELECT count(*) FROM clients")
-        client_count = cur.fetchone()[0]
-        return _warehouse_lines(rows, staff_folders, client_count)
-    except Exception:
+        rows, staff_docs, client_count = _kho_dem(cur, dept_ids, is_banqt, can_finance)
+        per_person: dict = {}
+        hien = set()
+        mo = _quyen_mo_ho_so_ns(role, dept_ids, is_banqt, can_finance,
+                                dept_codes) if staff_docs else None
+        for person, doc_id, acc, dep, cid in staff_docs:
+            per_person[person] = per_person.get(person, 0) + 1
+            if person not in hien and mo(_doc_quyen(doc_id, acc, dep, cid)):
+                hien.add(person)
+        staff_folders = [(p, n) for p, n in sorted(per_person.items()) if p in hien]
+        return _warehouse_lines(rows, staff_folders, client_count,
+                                staff_hidden=len(per_person) - len(staff_folders))
+    except Exception as e:  # noqa: BLE001 — thiếu bản đồ kho bot vẫn trả lời được
+        log.warning("Không dựng được bản đồ kho: %s", e)
         return []
 
 
@@ -1344,29 +1509,38 @@ def _system_evidence(title, locator, quote):
     }
 
 
-def staff_person_index(dept_ids=None, is_banqt=False, can_finance=False):
+def staff_person_index(dept_ids=None, is_banqt=False, can_finance=False,
+                       role=None, dept_codes=None):
     """{tên bộ hồ sơ: [(mã tài liệu, tiêu đề)…]} — ngăn '8. HỒ SƠ NHÂN SỰ'.
 
     Một chỗ duy nhất trả lời hai câu hỏi khác nhau: "có bao nhiêu bộ" (đếm) và
     "bộ của Mai gồm những giấy tờ nào" (ghim nguồn khi tra cứu). Tách hai truy
-    vấn là sớm muộn hai nơi lệch nhau về điều kiện duyệt/quyền. RLS của phiên
-    áp như thường nên mỗi người chỉ thấy phần mình được xem.
+    vấn là sớm muộn hai nơi lệch nhau về điều kiện duyệt/quyền.
+
+    RLS documents cho vai internal là USING(true), nên tự nó không lọc gì: mỗi
+    giấy tờ phải qua ma trận quyền mở (A2, 11/11/2026). Giấy tờ không mở được
+    không vào chỉ mục — kể cả TÊN bộ, vì tên bộ là tên người. role=None (lời
+    gọi chưa truyền vai) thì chỉ Ban QT nhận được chỉ mục.
     """
     try:
+        mo = _quyen_mo_ho_so_ns(role, dept_ids, is_banqt, can_finance, dept_codes)
         with db.session(role="internal", dept_ids=dept_ids, is_banqt=is_banqt,
                         can_finance=can_finance) as conn:
             with conn.cursor() as cur:
-                cur.execute("""SELECT person_folder, id, title
+                cur.execute("""SELECT person_folder, id, title, access_level,
+                                      department_id, client_id
                                  FROM documents
                                 WHERE doc_type='ho_so_ns' AND person_folder IS NOT NULL
                                   AND approved AND label_verified
                                   AND coalesce(active,true)
                                 ORDER BY person_folder, title, id""")
                 index: dict[str, list[tuple]] = {}
-                for person, doc_id, title in cur.fetchall():
-                    index.setdefault(person, []).append((doc_id, title))
+                for person, doc_id, title, acc, dep, cid in cur.fetchall():
+                    if mo(_doc_quyen(doc_id, acc, dep, cid, title)):
+                        index.setdefault(person, []).append((doc_id, title))
                 return index
-    except Exception:
+    except Exception as e:  # noqa: BLE001 — thiếu chỉ mục thì chỉ mất phần ghim bộ hồ sơ
+        log.warning("Không đọc được chỉ mục hồ sơ nhân sự: %s", e)
         return {}
 
 
@@ -1394,12 +1568,6 @@ def person_files_block(index, persons) -> str:
                  "dưới; giấy tờ nào không có đoạn trích kèm theo thì nêu rõ là "
                  "chưa đọc được nội dung của giấy tờ đó, không suy đoán.")
     return "\n".join(lines)
-
-
-def _tree_staff(dept_ids=None, is_banqt=False, can_finance=False):
-    """[(tên bộ hồ sơ, số giấy tờ đã duyệt), …] — dùng cho câu ĐẾM nhân sự."""
-    return [(person, len(ids)) for person, ids
-            in staff_person_index(dept_ids, is_banqt, can_finance).items()]
 
 
 # Tín hiệu cho thấy câu hỏi đang nói tới HỒ SƠ MỘT CON NGƯỜI. Tên riêng tiếng
@@ -1563,7 +1731,8 @@ def _employees_with_latest_contract():
                                       NOT IN ('terminated','inactive')
                                 ORDER BY e.full_name""")
                 return cur.fetchall()
-    except Exception:
+    except Exception as e:  # noqa: BLE001 — chưa migration thì rơi về cây thư mục
+        log.warning("Không đọc được sổ nhân sự (employees): %s", e)
         return []
 
 
@@ -1582,14 +1751,15 @@ def _contract_is_current(row):
 
 def structured_answer(question, channel, client_id=None, dept_ids=None,
                       is_banqt=False, can_finance=False, history=None, state=None,
-                      person_index=None):
+                      person_index=None, role=None, dept_codes=None):
     """Trả lời xác định cho dữ liệu vận hành; `None` nghĩa là chuyển sang RAG.
 
     Hàm này là cổng chống bịa: câu đếm/danh sách không đi qua model sinh văn
     bản. Kết quả luôn ghi rõ phạm vi, ngày chốt và loại dữ liệu đang đếm.
 
     `person_index` (tên bộ hồ sơ → mã tài liệu) do rag.prepare truyền xuống để
-    khỏi truy vấn hai lần cùng một thứ; None thì tự lấy khi cần.
+    khỏi truy vấn hai lần cùng một thứ; None thì tự lấy khi cần — khi đó
+    `role`/`dept_codes` đi tiếp vào staff_person_index để lọc theo ma trận quyền.
     """
     if channel != "internal":
         return None
@@ -1690,7 +1860,8 @@ def structured_answer(question, channel, client_id=None, dept_ids=None,
                         cur.execute("""SELECT count(*) FROM ingest_failures
                                         WHERE resolved_at IS NULL""")
                         unlearned = cur.fetchone()[0]
-                    except Exception:
+                    except Exception as e:  # noqa: BLE001
+                        log.warning("Không đếm được file lỗi trích xuất: %s", e)
                         unlearned = 0
         lines = _inventory_lines(wanted, rows, titles, unlearned)
         next_state["doc_types"] = wanted
@@ -1725,7 +1896,8 @@ def structured_answer(question, channel, client_id=None, dept_ids=None,
     tree_index = None
     if intent in ("staff_directory", "employment_contract"):
         tree_index = (person_index if person_index is not None
-                      else staff_person_index(dept_ids, is_banqt, can_finance))
+                      else staff_person_index(dept_ids, is_banqt, can_finance,
+                                              role=role, dept_codes=dept_codes))
         # Câu nêu ĐÍCH DANH một người ("chi tiết Mai", "HĐLĐ của Ngân") hỏi về
         # MỘT CON NGƯỜI, không phải quân số — trả bảng đếm là trả lạc đề, và
         # nếu vừa trả bảng đó ở lượt trước thì người dùng nhận lại y nguyên câu
@@ -1806,8 +1978,13 @@ def structured_answer(question, channel, client_id=None, dept_ids=None,
 
 
 def build(question, channel, client_id=None, dept_ids=None, is_banqt=False,
-          can_finance=False, history=None):
+          can_finance=False, history=None, role=None, dept_codes=None):
     """Khối 'DỮ LIỆU CÔNG TY' để ghép vào prompt. Trả '' nếu không có gì liên quan.
+
+    `role` (cấp bậc: tro_ly, chuyen_vien…) và `dept_codes` (mã phòng) đưa hồ
+    sơ nhân sự qua ma trận quyền mở access_rules — không mở được thì chỉ còn
+    con số, không tên người, không nội dung (A2, 11/11/2026). role=None (lời
+    gọi cũ chưa truyền) → chỉ Ban QT còn thấy hồ sơ nhân sự (fail-closed).
 
     channel='public'  → luôn trả '' (khách lạ trên website, không đưa dữ liệu nào)
     channel='portal'  → chỉ đúng khách đang đăng nhập, không có ghi chú nội bộ,
@@ -1873,16 +2050,19 @@ def build(question, channel, client_id=None, dept_ids=None, is_banqt=False,
                 # dùng, vụ việc, tài liệu) — miễn là ít khách. Nhờ vậy bot mở
                 # được thông tin bên trong thay vì chỉ đọc danh sách tên.
                 expand_all = False
+                qua_nhieu_khach = False
                 if (not found and not cau_luat and _roster_intent(q_folded)
                         and _detail_intent(q_folded)):
-                    # ROSTER_DETAIL_MAX = 0 (20/08/2026): bung chi tiết MỌI
-                    # khách trong phạm vi — không giới hạn.
+                    # Quá ROSTER_DETAIL_MAX khách thì KHÔNG bung: danh sách tên
+                    # đủ (_roster_block bên dưới) + lời mời hỏi từng khách.
                     probe = (ROSTER_DETAIL_MAX + 1) if ROSTER_DETAIL_MAX > 0 else None
                     visible = _visible_clients(cur, dept_ids, is_banqt, limit=probe)
                     if visible and (ROSTER_DETAIL_MAX <= 0
                                     or len(visible) <= ROSTER_DETAIL_MAX):
                         found = visible
                         expand_all = True
+                    elif visible:
+                        qua_nhieu_khach = True
 
                 cap = ROSTER_DETAIL_MAX if expand_all else MAX_CLIENTS
                 picked = found[:cap] if cap and cap > 0 else found
@@ -1905,11 +2085,19 @@ def build(question, channel, client_id=None, dept_ids=None, is_banqt=False,
                 # chi tiết (câu đếm thuần, hoặc quá nhiều khách để bung).
                 if _roster_intent(q_folded) and not expand_all and not cau_luat:
                     blocks.append(_roster_block(cur, dept_ids, is_banqt))
+                    if qua_nhieu_khach:
+                        blocks.append([
+                            f"### LƯU Ý: phạm vi có hơn {ROSTER_DETAIL_MAX} khách nên "
+                            "chỉ nạp DANH SÁCH TÊN, chưa nạp dịch vụ/hợp đồng của "
+                            "từng khách. Nói rõ điều này và mời hỏi theo tên hoặc "
+                            "mã từng khách để xem chi tiết."])
                 if _staff_intent(q_folded) and not cau_luat:
-                    blocks.append(_staff_block(cur, is_banqt))
+                    blocks.append(_staff_block(cur, is_banqt, role=role, dept_ids=dept_ids,
+                                               can_finance=can_finance,
+                                               dept_codes=dept_codes))
                 if _alert_intent(q_folded) and not cau_luat:
                     blocks.append(_alerts_block(cur, dept_ids, is_banqt))
-                # Câu hỏi nhắc tới file đang LỖI trích xuất trên Drive: nói rõ
+                # Câu hỏi nhắc tới file đang LỖI trích xuất trong kho: nói rõ
                 # "có file nhưng chưa đọc được" — dùng CÂU GỐC vì tên riêng
                 # trong câu chính là chìa khớp với thư mục/tên file.
                 unreadable = _unreadable_block(cur, question)
@@ -1918,7 +2106,9 @@ def build(question, channel, client_id=None, dept_ids=None, is_banqt=False,
                 # BẢN ĐỒ KHO nạp MỌI câu nội bộ (20/08/2026): bot luôn biết cây
                 # thư mục và kho có gì — kể cả khi câu hỏi không đụng dữ liệu
                 # khách/nhân sự nào.
-                warehouse = _warehouse_block(cur)
+                warehouse = _warehouse_block(cur, dept_ids=dept_ids, is_banqt=is_banqt,
+                                             can_finance=can_finance, role=role,
+                                             dept_codes=dept_codes)
                 if warehouse:
                     blocks.append(warehouse)
                 if not blocks:
@@ -1927,7 +2117,9 @@ def build(question, channel, client_id=None, dept_ids=None, is_banqt=False,
         head = ("DỮ LIỆU CÔNG TY (truy vấn trực tiếp hệ thống HDS, "
                 f"thời điểm {date.today()}):")
         return head + "\n" + "\n".join("\n".join(b) for b in blocks)
-    except Exception:
+    except Exception as e:  # noqa: BLE001
         # Thiếu dữ liệu công ty thì bot vẫn phải trả lời được bằng tài liệu.
-        # Không để lỗi ở đây làm sập cả lượt hỏi.
+        # Không để lỗi ở đây làm sập cả lượt hỏi — nhưng phải để lại dấu: lỗi
+        # SQL ở đây trông y như "câu hỏi không dính dữ liệu công ty".
+        log.warning("Không dựng được khối DỮ LIỆU CÔNG TY: %s", e)
         return ""

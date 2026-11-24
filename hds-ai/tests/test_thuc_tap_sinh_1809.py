@@ -77,8 +77,13 @@ class QuyenMoTaiLieuTrongChatTests(unittest.TestCase):
     ]
 
     def test_tro_ly_bi_khoa_ho_so_ns_va_ho_so_khach(self):
-        ok, khoa = rag.loc_theo_quyen_mo(self.CHUNKS, "tro_ly", [1], False,
-                                         dept_codes=["htpl-tvtx"], rules=self.RULES)
+        # Danh sách tài liệu công khai nội bộ đọc từ CSDL; test chạy trên máy chủ
+        # lúc deploy nên phải cắt hẳn đường đó (rà soát 11/11/2026).
+        with mock.patch.object(rag, "tai_lieu_cong_khai_ids", return_value=frozenset()), \
+                mock.patch.object(rag.db, "session") as phien:
+            ok, khoa = rag.loc_theo_quyen_mo(self.CHUNKS, "tro_ly", [1], False,
+                                             dept_codes=["htpl-tvtx"], rules=self.RULES)
+        phien.assert_not_called()
         self.assertEqual([c["chunk_id"] for c in ok], [1])
         self.assertEqual([c["chunk_id"] for c in khoa], [2, 3, 4])
         ten = rag._ten_khoa(khoa)
@@ -132,7 +137,13 @@ class PhatHienTuDongTests(unittest.TestCase):
         self.assertEqual(rag.phat_hien_tu_dong_tu_dinh_kem(1, False), "")
 
     def test_prompt_mang_khoi_phat_hien(self):
-        prompt = rag.build_prompt("rà soát", [], phat_hien_tu_dong="- CẢNH BÁO thử")
+        # build_prompt đọc cài đặt; không chặn là hỏi CSDL thật lúc deploy.
+        from app import settings
+        with mock.patch.object(settings, "get_all",
+                               side_effect=lambda: dict(settings.DEFAULTS)), \
+                mock.patch.object(rag.db, "session") as phien:
+            prompt = rag.build_prompt("rà soát", [], phat_hien_tu_dong="- CẢNH BÁO thử")
+        phien.assert_not_called()
         self.assertIn("PHÁT HIỆN TỰ ĐỘNG TỪ BỘ QUY TẮC", prompt)
         self.assertIn("CẢNH BÁO thử", prompt)
 

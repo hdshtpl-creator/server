@@ -63,8 +63,8 @@ export const LeadsTab: React.FC = () => {
             </h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl">
               Người dân hỏi qua khung chat nhúng trên website HDS rồi để lại họ tên, số điện thoại / email và nhu cầu.
-              Nhúng khung chat bằng một dòng: <code className="font-mono text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1 rounded">&lt;script src="{window.location.origin}/embed/hds-chat.js" defer&gt;&lt;/script&gt;</code>
-              {' '}· Xem thử: <a className="text-hds-navy dark:text-blue-300 underline" href="/embed/chat.html" target="_blank" rel="noreferrer">/embed/chat.html</a>
+              Nhúng khung chat bằng một dòng: <code className="font-mono text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1 rounded">&lt;script src="{api.mayChuGoc()}/embed/hds-chat.js" defer&gt;&lt;/script&gt;</code>
+              {' '}· Xem thử: <a className="text-hds-navy dark:text-blue-300 underline" href={`${api.mayChuGoc()}/embed/chat.html`} target="_blank" rel="noreferrer">/embed/chat.html</a>
             </p>
           </div>
           <button type="button" onClick={() => load()} disabled={loading} className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="Làm mới">

@@ -4,7 +4,6 @@
  */
 import * as ApiJs from './api.js';
 import type {
-  ChatResponse,
   Stats,
   PendingReviewDoc,
   ReviewBoLoc,
@@ -26,11 +25,15 @@ import type {
   KhoTepTrongThuMucKhach,
   KhoHocKetQua,
   KhoTaiLenKetQua,
+  KhoGoKetQua,
+  KhoDanhSachPhienBan,
+  KhoKhoiPhucKetQua,
   DriveSyncStatus,
   MatterAlerts,
   ModelInfo,
   BenchmarkResult,
   ChatSearchHit,
+  ServerMessage,
   ChatStreamEvent,
   ConversationSummary,
   Note,
@@ -40,19 +43,21 @@ import type {
   DocumentDetail,
 } from './types';
 
-export const setUserId = ApiJs.setUserId as (id: string | number) => void;
-export const getUserId = ApiJs.getUserId as () => string;
 export const setAccessToken = ApiJs.setAccessToken as (token: string) => void;
-export const getAccessToken = ApiJs.getAccessToken as () => string;
 export const setApiBaseUrl = ApiJs.setApiBaseUrl as (url: string) => void;
-export const getApiBaseUrl = ApiJs.getApiBaseUrl as () => string;
 export const getDefaultApiBaseUrl = ApiJs.getDefaultApiBaseUrl as () => string;
+export const apiTuyetDoi = ApiJs.apiTuyetDoi as () => string;
+export const mayChuGoc = ApiJs.mayChuGoc as () => string;
 export const setUseMockMode = ApiJs.setUseMockMode as (enabled: boolean) => void;
-export const getUseMockMode = ApiJs.getUseMockMode as () => boolean;
 
 /** Báo lỗi kết nối; api.js không tự chuyển sang dữ liệu giả lập. */
-export const onMockFallback = ApiJs.onMockFallback as (
+export const onMatKetNoi = ApiJs.onMatKetNoi as (
   listener: ((baseUrl: string) => void) | null
+) => void;
+
+/** Báo khi lời gọi có token bị 401 (hết phiên) — AppContext đăng xuất. */
+export const onUnauthorized = ApiJs.onUnauthorized as (
+  listener: (() => void) | null
 ) => void;
 
 /** Báo khi máy chủ trả 403 "đang dùng mật khẩu tạm" (F-04) — AppContext nạp
@@ -60,9 +65,6 @@ export const onMockFallback = ApiJs.onMockFallback as (
 export const onMustChangePassword = ApiJs.onMustChangePassword as (
   listener: (() => void) | null
 ) => void;
-
-/** Ép về số nguyên hợp lệ, ngược lại null. */
-export const toIntOrNull = ApiJs.toIntOrNull as (value: unknown) => number | null;
 
 export const login = ApiJs.login as (params: {
   email: string;
@@ -75,16 +77,6 @@ export const changePassword = ApiJs.changePassword as (params: {
   old_password: string;
   new_password: string;
 }) => Promise<{ ok?: boolean; message?: string }>;
-
-export const chatInternal = ApiJs.chatInternal as (params: {
-  question: string;
-  conversation_id?: number | null;
-  use_temp?: boolean;
-  use_method?: boolean;
-  /** '' = mặc định máy chủ | 'auto' | tên model cụ thể */
-  model?: string;
-  source_document_ids?: number[];
-}) => Promise<ChatResponse>;
 
 export const chatStream = ApiJs.chatStream as (
   params: {
@@ -279,11 +271,6 @@ export const previewTemplateFill = ApiJs.previewTemplateFill as (
   token: string
 ) => Promise<void>;
 
-export const chatPortal = ApiJs.chatPortal as (params: {
-  question: string;
-  conversation_id?: number | null;
-}) => Promise<ChatResponse>;
-
 /** Nút model ngoài (ChatGPT) nào dùng được lúc này — giữ đệm 60 giây. */
 export const getAiNgoaiCauHinh = ApiJs.getAiNgoaiCauHinh as (
   force?: boolean
@@ -306,7 +293,7 @@ export const cauTraLoiKhac = ApiJs.cauTraLoiKhac as (
 export const getChatHistory = ApiJs.getChatHistory as (
   conversationId?: number | null,
   limit?: number
-) => Promise<{ conversation_id: number | null; messages: ChatSearchHit[] }>;
+) => Promise<{ conversation_id: number | null; messages: ServerMessage[] }>;
 
 export const listConversations = ApiJs.listConversations as (
   limit?: number,
@@ -446,7 +433,6 @@ export const reviewLearnMessage = ApiJs.reviewLearnMessage as (
 ) => Promise<{ ok?: boolean; action?: string; document_id?: number }>;
 
 export const getMethods = ApiJs.getMethods as () => Promise<MethodTemplate[]>;
-export const getMethodTemplates = ApiJs.getMethodTemplates as () => Promise<MethodTemplate[]>;
 
 export const createMethod = ApiJs.createMethod as (data: {
   case_type: string;
@@ -474,6 +460,12 @@ export const updateUserReviewPermission = ApiJs.updateUserReviewPermission as (
   uid: number,
   grant: boolean
 ) => Promise<{ ok?: boolean; user_id?: number; can_review?: boolean }>;
+
+/** Cấp/thu quyền gỡ tài liệu khỏi kho (15/11/2026). Tài khoản khách → 400. */
+export const setDeletePermission = ApiJs.setDeletePermission as (
+  uid: number,
+  grant: boolean
+) => Promise<{ ok?: boolean; user_id?: number; can_delete_docs?: boolean }>;
 
 export const updateUserFinancePermission = ApiJs.updateUserFinancePermission as (
   uid: number,
@@ -708,7 +700,23 @@ export const getTepThuMucKhach = ApiJs.getTepThuMucKhach as (
 
 export const goTaiLieuKho = ApiJs.goTaiLieuKho as (
   documentId: number
-) => Promise<{ ok: boolean; document_id: number; title?: string; da_chuyen_toi: string | null }>;
+) => Promise<KhoGoKetQua>;
+
+/* Phiên bản tệp trong kho (15/11/2026): tải đè tệp trùng tên lưu bản cũ lại. */
+export const getPhienBanKho = ApiJs.getPhienBanKho as (
+  path: string
+) => Promise<KhoDanhSachPhienBan>;
+
+export const taiPhienBanKho = ApiJs.taiPhienBanKho as (
+  path: string,
+  so: number,
+  tenFile?: string
+) => Promise<void>;
+
+export const khoiPhucPhienBanKho = ApiJs.khoiPhucPhienBanKho as (
+  path: string,
+  so: number
+) => Promise<KhoKhoiPhucKetQua>;
 
 export const hocFileKho = ApiJs.hocFileKho as (params: {
   path: string;
@@ -760,9 +768,6 @@ export const getAuditActions = ApiJs.getAuditActions as () => Promise<Array<{ ac
 export const getDocumentVersions = ApiJs.getDocumentVersions as (docId: number) => Promise<{
   document_id: number; reasons: Record<string, string>; items: import('./types').DocumentVersion[];
 }>;
-export const getDocumentVersion = ApiJs.getDocumentVersion as (
-  docId: number, versionNo: number
-) => Promise<{ document_id: number; version_no: number; content: string }>;
 export const compareDocumentVersions = ApiJs.compareDocumentVersions as (
   docId: number, tu: number, den: number
 ) => Promise<import('./types').SoSanhKetQua & { document_id: number }>;

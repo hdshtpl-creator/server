@@ -3,6 +3,7 @@ import * as api from '../../api';
 import type { User, UserRole, Department, Client } from '../../types';
 import { ROLE_META } from '../../constants';
 import { Crown, Loader2, Save, X } from 'lucide-react';
+import { inputClass as inputClassChung, ROLE_OPTIONS } from '../../utils/chung';
 
 /**
  * Sửa một tài khoản đã tạo (22/09/2026): họ tên, vai, hồ sơ khách, phòng ban,
@@ -13,19 +14,7 @@ import { Crown, Loader2, Save, X } from 'lucide-react';
  * cuối cùng, giao diện chỉ lặp lại câu báo của máy chủ.
  */
 
-const ROLE_OPTIONS: UserRole[] = [
-  'admin',
-  'ban_qt',
-  'truong_bph',
-  'chuyen_vien',
-  'tro_ly',
-  'client_free',
-  'client_plus',
-  'client_pro',
-];
-
-const inputClass =
-  'w-full px-3 py-2 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl focus:ring-2 focus:ring-hds-blue focus:outline-none transition-colors text-xs';
+const inputClass = `${inputClassChung} text-xs`;
 
 interface Props {
   user: User;

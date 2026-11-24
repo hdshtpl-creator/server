@@ -31,7 +31,7 @@ Thu hồi: bấm **"Thu hồi khoá API"**. Mọi lời gọi bằng khoá cũ b
 ## Khách gọi như thế nào
 
 ```bash
-curl -X POST https://app.diginix.io.vn/api/chat/portal \
+curl -X POST https://<tên-miền>/api/chat/portal \
   -H "X-API-Key: hds_xxxxxxxxxxxxxxxxxxxx" \
   -H "Content-Type: application/json" \
   -d '{"question": "Hợp đồng của chúng tôi có điều khoản phạt chậm thanh toán không?"}'
@@ -71,10 +71,13 @@ lực ngay.
 | **Công nợ, tài chính** | ✗ | ✗ | ✗ |
 
 Công nợ **không gói nào** tra được — đó là tài liệu nội bộ, chặn ở tầng CSDL
-theo quyền từng nhân viên (xem `CAU_TRUC_DRIVE.md`).
+theo quyền từng nhân viên (xem `CAU_TRUC_KHO.md`).
 
-Đổi phạm vi gói: sửa `CLIENT_TIERS` trong `hds-ai/app/seed_departments.py` rồi
-chạy lại `python -m app.seed_departments`, hoặc sửa trực tiếp bảng `access_rules`.
+Đổi phạm vi gói trên máy đang chạy: **sửa trực tiếp các dòng gói khách trong bảng `access_rules`**
+(sao lưu CSDL trước). **Đừng chạy lại `python -m app.seed_departments`** — lệnh đó `DELETE FROM access_rules`
+rồi nạp lại bảng mẫu, xoá sạch mọi chỉnh tay của ma trận quyền nội bộ. `CLIENT_TIERS` trong
+`hds-ai/app/seed_departments.py` chỉ là bảng mẫu cho máy mới (setup.sh chỉ seed khi `access_rules` còn rỗng);
+sửa nó để máy cài sau có cùng phạm vi.
 
 ---
 

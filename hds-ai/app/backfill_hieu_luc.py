@@ -27,14 +27,12 @@ Chạy:  python -m app.backfill_hieu_luc --dry-run   # đếm + mẫu, không gh
        python -m app.backfill_hieu_luc             # ghi thật
 """
 import contextlib
-import fcntl
 import re
 import sys
 from collections import defaultdict
 
-from app import db, van_ban
+from app import db, khoa_quet, van_ban
 
-KHOA_QUET = "/tmp/hds-ai-quet-kho.lock"
 LOAI = ("thay_the", "bai_bo")
 SO_HIEU_MAU = ("45/2013/QH13", "92/2015/QH13", "91/2015/QH13", "45/2019/QH14",
                "59/2020/QH14", "33/2005/QH11", "68/2014/QH13", "67/2014/QH13",
@@ -43,10 +41,10 @@ SO_HIEU_MAU = ("45/2013/QH13", "92/2015/QH13", "91/2015/QH13", "45/2019/QH14",
 
 @contextlib.contextmanager
 def _giu_khoa():
-    with open(KHOA_QUET, "w") as f:
-        try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+    # Khoá chung với bộ quét kho (app/khoa_quet.py). Trước 11/11/2026 tệp này
+    # `import fcntl` ở đầu mô-đun nên không nạp được trên máy dev Windows.
+    with khoa_quet.giu(cho=False) as co_khoa:
+        if not co_khoa:
             sys.exit("Bộ quét kho đang chạy — đợi nó xong rồi chạy lại (khoá chung).")
         yield
 

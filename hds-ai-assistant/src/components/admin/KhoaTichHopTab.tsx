@@ -4,6 +4,7 @@ import * as api from '../../api';
 import { useApp } from '../../context/AppContext';
 import type { KhoaTichHop, KhoaTichHopMoi, QuyenTichHopResponse, User, WebhookTichHop } from '../../types';
 import { Ban, Check, Copy, KeyRound, Loader2, Pencil, Plus, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { inputClass as inputClassChung } from '../../utils/chung';
 
 /**
  * Khoá API tích hợp (28/09/2026): admin cấp khoá `hdsi_…` cho HỆ THỐNG NGOÀI
@@ -14,8 +15,7 @@ import { Ban, Check, Copy, KeyRound, Loader2, Pencil, Plus, RefreshCw, ShieldChe
  * Khoá thật chỉ hiện ĐÚNG MỘT LẦN sau khi cấp — máy chủ giữ bản băm.
  */
 
-const inputClass =
-  'w-full px-3 py-2 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl focus:ring-2 focus:ring-hds-blue focus:outline-none transition-colors text-sm';
+const inputClass = `${inputClassChung} text-sm`;
 
 const NGUON_HOP_LE = /^[a-z0-9][a-z0-9_-]{1,29}$/;
 
@@ -292,7 +292,7 @@ export const KhoaTichHopTab: React.FC = () => {
       .catch(() => showToast('Không sao chép được, hãy chọn và copy tay.', 'error'));
   };
 
-  const apiBase = `${window.location.origin}/api`;
+  const apiBase = api.apiTuyetDoi();
   const curlMau = khoaMoi
     ? `curl ${apiBase}/integration/v1/me -H "X-API-Key: ${khoaMoi.khoa}"`
     : '';

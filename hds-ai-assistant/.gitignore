@@ -2,6 +2,7 @@
 node_modules/
 build/
 dist/
+dist-vps/
 coverage/
 *.log
 
@@ -10,13 +11,8 @@ coverage/
 !.env.example
 !.env.production
 
-# Python (thư mục backend/ đi kèm)
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-
-# Bản sao lưu cơ sở dữ liệu — KHÔNG đưa lên GitHub
+# Bản sao lưu cơ sở dữ liệu — KHÔNG đưa lên GitHub. Giữ dù backend/ nguyên mẫu
+# đã xoá (11/11/2026): bản dump cũ có thể còn nằm lại trên máy ai đó.
 backups/
 *.dump
 *.sql.gz

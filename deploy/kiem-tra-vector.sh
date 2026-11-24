@@ -10,8 +10,10 @@
 # =====================================================================
 set -uo pipefail
 
-BACKEND_DIR="${BACKEND_DIR:-/opt/hds-ai}"
-[ -d "$BACKEND_DIR" ] || BACKEND_DIR="$(cd "$(dirname "$0")/../hds-ai" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Theo vị trí script như các script khác. Mặc định cũ /opt/hds-ai là cây cũ:
+# còn tồn tại trên máy là script đọc nhầm .env của cây đó (rà soát 11/11/2026).
+BACKEND_DIR="${BACKEND_DIR:-$(cd "$SCRIPT_DIR/../hds-ai" && pwd)}"
 
 c_ok()   { printf '\033[32m  ✔ %s\033[0m\n' "$1"; }
 c_bad()  { printf '\033[31m  ✘ %s\033[0m\n' "$1"; }
@@ -26,26 +28,20 @@ if [ ! -f "$ENV_FILE" ]; then
 fi
 getenv() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'"; }
 
-DB_URL="$(getenv DATABASE_URL)"
 EMBED_MODEL="$(getenv EMBED_MODEL)"; EMBED_MODEL="${EMBED_MODEL:-bge-m3}"
 OLLAMA_URL="$(getenv OLLAMA_URL)";   OLLAMA_URL="${OLLAMA_URL:-http://localhost:11434}"
 
-# --- Chọn cách gọi psql ----------------------------------------------
-# setup.sh dựng PostgreSQL trong container `hds-postgres`, nên máy chủ THƯỜNG
-# KHÔNG có psql và cũng không có socket /var/run/postgresql. Gọi thẳng psql ở
-# host là lỗi "No such file or directory" — không phải CSDL hỏng, chỉ là gọi
-# nhầm chỗ. Dò container trước, host chỉ là phương án hai.
+# --- Gọi psql trong container ----------------------------------------
+# setup.sh dựng PostgreSQL trong container `hds-postgres`; psql trên host luôn
+# lỗi socket ("No such file or directory" — không phải CSDL hỏng, chỉ là gọi
+# nhầm chỗ). Nhánh psql-host cũ đọc DATABASE_URL, khoá mà .env do setup.sh
+# sinh không hề có, nên đã bỏ.
 PG_CONTAINER="${PG_CONTAINER:-hds-postgres}"
 if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$PG_CONTAINER"; then
   DB_MODE="docker"
   q() { docker exec -i "$PG_CONTAINER" psql -U hds -d hdsai -tAX -c "$1" 2>/dev/null; }
-elif command -v psql >/dev/null 2>&1 && [ -n "$DB_URL" ]; then
-  DB_MODE="host"
-  q() { psql "$DB_URL" -tAX -c "$1" 2>/dev/null; }
 else
-  c_bad "Không tìm được cách kết nối CSDL."
-  echo "     · Container '$PG_CONTAINER' không chạy — kiểm tra: docker ps"
-  echo "     · Máy chủ cũng không có lệnh psql."
+  c_bad "Container '$PG_CONTAINER' không chạy — kiểm tra: docker ps"
   exit 1
 fi
 
@@ -53,8 +49,7 @@ fi
 c_head "1. Kết nối CSDL và tiện ích pgvector"
 if [ "$(q 'SELECT 1')" != "1" ]; then
   c_bad "Không kết nối được PostgreSQL (đang dùng cách: $DB_MODE)."
-  [ "$DB_MODE" = "docker" ] && echo "     Kiểm tra: docker ps | grep $PG_CONTAINER"
-  [ "$DB_MODE" = "host" ]   && echo "     Kiểm tra DATABASE_URL trong $ENV_FILE"
+  echo "     Kiểm tra: docker ps | grep $PG_CONTAINER"
   exit 1
 fi
 c_ok "Kết nối PostgreSQL bình thường (qua $DB_MODE)."
@@ -91,7 +86,7 @@ echo "  Bot được phép dùng:  ${DOCS_READY:-0}"
 echo "  Tổng số đoạn:        ${CHUNKS:-0}"
 
 if [ "${CHUNKS:-0}" = "0" ]; then
-  c_bad "KHO RỖNG — chưa học tài liệu nào. Chạy: bash deploy/auto-learn.sh"
+  c_bad "KHO RỖNG — chưa học tài liệu nào. Chạy: bash deploy/hoc-tu-thu-muc.sh"
 elif [ "${NOVEC:-0}" != "0" ]; then
   c_bad "${NOVEC} đoạn CHƯA CÓ VECTOR — những đoạn này bot không bao giờ tìm ra."
   echo "     Nguyên nhân thường gặp: Ollama tắt giữa chừng lúc đang học."
@@ -149,7 +144,7 @@ else
 fi
 
 # =====================================================================
-c_head "6. Tài liệu có trong Drive nhưng KHÔNG học được"
+c_head "6. Tài liệu có trong kho nhưng KHÔNG học được"
 FAILS="$(q "SELECT count(*) FROM ingest_failures WHERE resolved_at IS NULL")"
 if [ -z "${FAILS:-}" ]; then
   c_warn "Chưa có bảng ingest_failures — máy chủ chưa chạy migration mới."

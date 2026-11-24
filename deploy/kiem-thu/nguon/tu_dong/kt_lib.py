@@ -5,6 +5,19 @@ import json, os, re, sys, time, random, string, unicodedata
 import requests
 
 BASE = os.environ.get("KT_BASE", "http://127.0.0.1:8000")
+# Địa chỉ web công khai (qua Cloudflare) cho các ca kiểm từ phía Internet. Không viết
+# cứng tên miền nữa (11/11/2026): tên miền đã đổi một lần và bộ chạy âm thầm kiểm nhầm máy.
+WEB = (os.environ.get("KT_WEB") or "").rstrip("/")
+# Model mặc định mong đợi ở /health gọi thẳng (HT-01) — khớp settings.DEFAULTS["llm_model"].
+LLM_MONG_DOI = os.environ.get("KT_LLM_MODEL", "hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL")
+
+
+def web(path=""):
+    if not WEB:
+        raise RuntimeError("Chưa đặt KT_WEB=https://<tên-miền> — ca kiểm từ Internet cần biết địa chỉ web")
+    return WEB + path
+
+
 KT_DIR = os.environ.get("KT_DIR", "/tmp/kt")
 IN = os.path.join(KT_DIR, "in")
 STATE_F = os.path.join(KT_DIR, "state.json")
@@ -93,7 +106,10 @@ class User:
         self.s = requests.Session()
 
     def h(self, extra=None):
-        h = {"X-Forwarded-For": self.ip}
+        # Từ 11/11/2026 backend không tin phần tử đầu X-Forwarded-For (người gọi
+        # tự điền được) và bỏ qua địa chỉ nội bộ trong đó; chỉ CF-Connecting-IP
+        # trên kết nối từ máy chủ (127.0.0.1) mới được nhận — đúng đường bộ test chạy.
+        h = {"CF-Connecting-IP": self.ip}
         if self.api_key:
             h["X-API-Key"] = self.api_key
         elif self.token:

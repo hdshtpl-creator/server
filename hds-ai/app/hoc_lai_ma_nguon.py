@@ -15,13 +15,13 @@ sách hỏng. Lệnh này tìm theo NỘI DUNG đã học rồi ép học lại 
 (kho.hoc_file ep_hoc_lai=True): bản đã duyệt giữ trạng thái duyệt nếu bản
 mới sạch, bản chờ duyệt theo chính sách tự duyệt hiện hành.
 
-Giữ khoá chung với bộ quét cron (kho.giu_khoa_quet) trong lúc học từng tệp;
+Giữ khoá chung với bộ quét kho (app/khoa_quet.py) trong lúc học từng tệp;
 chạy trên máy chủ SAU khi deploy bộ đọc mới, không cần sudo.
 """
 import re
 import sys
 
-from app import db, kho
+from app import db, kho, khoa_quet
 
 # Dấu hiệu nội dung là mã nguồn — anchored đầu dòng để "MIME" trong câu văn
 # bình thường không bị bắt nhầm.
@@ -85,7 +85,7 @@ def main(argv=None) -> int:
             loi += 1
             continue
         try:
-            with kho.giu_khoa_quet():
+            with khoa_quet.giu():
                 r = kho.hoc_file(rel, None, ep_hoc_lai=True)
         except kho.LoiKho as e:
             print(f"  [LỖI] #{uv['id']} {rel}: {e}")

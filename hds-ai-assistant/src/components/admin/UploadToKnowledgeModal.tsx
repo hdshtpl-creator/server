@@ -4,6 +4,7 @@ import * as api from '../../api';
 import type { Client } from '../../types';
 import { DOC_TYPES, ACCESS_LEVELS } from '../../constants';
 import { Upload, FileText, AlertCircle, X, Loader2 } from 'lucide-react';
+import { inputClass as inputClassChung } from '../../utils/chung';
 
 /**
  * Nạp một tài liệu vào KHO TRI THỨC — việc của người quản trị, không phải của
@@ -22,8 +23,7 @@ const SAVE_EXTENSIONS = ['pdf', 'docx', 'doc', 'txt', 'md', 'csv', 'xlsx',
                          'jpg', 'jpeg', 'png', 'webp', 'tif', 'tiff', 'bmp'];
 const SAVE_MAX = 50 * 1024 * 1024;
 
-const inputClass =
-  'w-full px-3 py-2 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-xs focus:ring-2 focus:ring-hds-blue focus:outline-none';
+const inputClass = `${inputClassChung} text-xs`;
 
 interface UploadToKnowledgeModalProps {
   isOpen: boolean;

@@ -5,7 +5,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nhan_vien as N  # noqa: E402
 import kb_cases  # noqa: E402
-from build_docs import bang, plain, NGAY  # noqa: E402
+from build_docs import bang, phai_dan, plain, NGAY  # noqa: E402
 
 OUT = sys.argv[1]
 TEN_NHOM = dict(N.NHOM)
@@ -61,9 +61,10 @@ def build_md():
           "- Không gửi ra ngoài bất kỳ file nào bot tạo trong buổi thử; file bot tạo tự xoá sau 7 ngày.", "",
           "## Phụ lục — Câu hỏi cho bài B4 (trích *Kịch bản test AI* của HDS)", "",
           "Dán **nguyên văn** cột *Câu gửi bot* vào một cuộc trò chuyện mới. Cột *Phải dẫn* là căn cứ HDS đặt làm tiêu chí — "
-          "kho đang dùng bản luật mới nhất nên số điều có thể lệch bản 2020; chấm theo bản luật công ty đã chốt.", "",
+          "kho đang dùng bản luật mới nhất nên số điều có thể lệch bản 2020: câu nào luật đã thay thì cột in thêm tiêu chí "
+          "**theo luật hiện hành (đề xuất, chờ luật sư HDS xác nhận)**; chấm theo bản luật công ty đã chốt.", "",
           bang(["Mã", "Lĩnh vực · Chủ đề", "Câu gửi bot", "Phải dẫn"],
-               [(k["id"], f"{k['linh_vuc']} · {k['tieu_de']}", k["cau_hoi"], k["dieu"]) for k in KB_B4]), ""]
+               [(k["id"], f"{k['linh_vuc']} · {k['tieu_de']}", k["cau_hoi"], phai_dan(k)) for k in KB_B4]), ""]
     return "\n".join(L)
 
 
@@ -187,9 +188,9 @@ def build_xlsx(path):
     wq = wb.create_sheet("Câu hỏi B4", 1)
     wq["A1"] = "CÂU HỎI CHO BÀI B4 — dán nguyên văn cột C vào một cuộc trò chuyện mới"
     wq["A1"].font = ft
-    header(wq, 2, ["Mã", "Lĩnh vực · Chủ đề", "Câu gửi bot", "Phải dẫn (tiêu chí HDS)"], [7, 30, 90, 40])
+    header(wq, 2, ["Mã", "Lĩnh vực · Chủ đề", "Câu gửi bot", "Phải dẫn (tiêu chí HDS + luật hiện hành đề xuất)"], [7, 30, 90, 40])
     for i, k in enumerate(KB_B4, 3):
-        for j, v in enumerate((k["id"], f"{k['linh_vuc']} · {k['tieu_de']}", k["cau_hoi"], k["dieu"]), 1):
+        for j, v in enumerate((k["id"], f"{k['linh_vuc']} · {k['tieu_de']}", k["cau_hoi"], phai_dan(k)), 1):
             c = wq.cell(row=i, column=j, value=v)
             c.font, c.alignment, c.border = fn, wrap, bd
     wq.freeze_panes = "C3"

@@ -4,7 +4,7 @@
 #
 # Trả lời câu hỏi: "bot đọc được những gì trong hồ sơ của người này?"
 # Dùng khi bot nói "không có thông tin" về một người mà giấy tờ nằm sẵn
-# trên Drive — hầu hết các ca như vậy là OCR không ra chữ, chứ không phải
+# trong kho — hầu hết các ca như vậy là OCR không ra chữ, chứ không phải
 # tìm kiếm sai.
 #
 # Chạy:
@@ -20,6 +20,11 @@ PERSON="${1:-}"
 [ "${PERSON:0:2}" = "--" ] && PERSON=""
 SHOW_ID=""
 if [ "${2:-}" = "--xem" ]; then SHOW_ID="${3:-}"; fi
+# Mã tài liệu ghép thẳng vào câu SQL: chỉ nhận chữ số.
+case "$SHOW_ID" in ''|*[!0-9]*) [ -n "$SHOW_ID" ] && { echo "Mã tài liệu phải là số: '$SHOW_ID'"; exit 1; } ;; esac
+# Tên có dấu nháy đơn (O'Brien) phải nhân đôi dấu nháy, không thì vỡ câu SQL
+# (cùng cách hoc-lai-file.sh --bo).
+PERSON_SQL="${PERSON//\'/\'\'}"
 
 c_ok()   { printf '\033[32m  ✔ %s\033[0m\n' "$1"; }
 c_bad()  { printf '\033[31m  ✘ %s\033[0m\n' "$1"; }
@@ -63,7 +68,7 @@ ROWS="$(q "SELECT d.id, d.title, coalesce(d.extraction_status,'ready'),
                   (SELECT coalesce(sum(length(c.content)),0) FROM chunks c WHERE c.document_id=d.id)
              FROM documents d
             WHERE d.doc_type='ho_so_ns'
-              AND lower(d.person_folder) = lower('$PERSON')
+              AND lower(d.person_folder) = lower('$PERSON_SQL')
             ORDER BY d.title")"
 
 if [ -z "$ROWS" ]; then
@@ -97,7 +102,7 @@ done <<< "$ROWS"
 
 echo
 echo "  Tổng: $TOTAL giấy tờ, $EMPTY giấy tờ gần như không có chữ."
-echo "  Xem bot đọc được gì trong một giấy tờ:  bash deploy/soi-ho-so.sh $PERSON --xem <id>"
+echo "  Xem bot đọc được gì trong một giấy tờ:  bash deploy/soi-ho-so.sh \"$PERSON\" --xem <id>"
 
 # --- Kiểm tra công cụ OCR trên máy chủ --------------------------------
 if [ "$EMPTY" -gt 0 ]; then
@@ -121,8 +126,8 @@ if [ "$EMPTY" -gt 0 ]; then
     echo "     Sửa:  sudo apt install -y poppler-utils"
   fi
   echo
-  echo "  Cài xong thì học lại đúng các file đó: sửa/thả lại file trên Drive rồi"
-  echo "  chạy  bash deploy/auto-learn.sh  (hoặc chờ lịch tự học 15 phút)."
+  echo "  Cài xong thì học lại đúng các file đó: chạy"
+  echo "  bash deploy/hoc-tu-thu-muc.sh --thu-lai-loi  (hoặc chờ lịch quét kho)."
   echo "  Nếu file vẫn không ra chữ: bản scan quá mờ — scan lại rõ hơn, hoặc vào"
   echo "  Quản trị → Kiểm duyệt → 'Xem & sửa nội dung trích xuất' để gõ tay nội dung."
 fi

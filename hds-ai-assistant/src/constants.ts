@@ -46,10 +46,6 @@ export const RELATION_TYPES = [
   { value: 'lien_quan', label: 'Liên quan' },
 ] as const;
 
-export const RELATION_TYPE_LABELS: Record<string, string> = Object.fromEntries(
-  RELATION_TYPES.map((r) => [r.value, r.label])
-);
-
 /* --------------------------------------------------------------
    Trạng thái hiệu lực — documents.trang_thai_hieu_luc CHECK (...) và
    TRANG_THAI_HIEU_LUC trong hds-ai/app/van_ban.py. Máy chỉ tự đặt hai
@@ -118,8 +114,13 @@ export const ACCESS_LEVEL_BADGES: Record<string, { label: string; badge: string 
    Nguồn nạp tài liệu — schema.sql: documents.source_kind CHECK (...)
 -------------------------------------------------------------- */
 export const SOURCE_KIND_BADGES: Record<string, { label: string; badge: string }> = {
+  local: {
+    label: 'Kho máy chủ',
+    badge:
+      'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800',
+  },
   drive: {
-    label: 'Google Drive',
+    label: 'Drive (cũ)',
     badge:
       'bg-sky-100 text-sky-800 border-sky-300 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-800',
   },
@@ -219,14 +220,6 @@ export const ROLE_META: Record<UserRole, { label: string; short: string; badge: 
       'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800',
   },
 };
-
-export const INTERNAL_ROLES: UserRole[] = [
-  'admin',
-  'ban_qt',
-  'truong_bph',
-  'chuyen_vien',
-  'tro_ly',
-];
 
 export const isClientRole = (role?: string): boolean =>
   Boolean(role && role.startsWith('client_'));

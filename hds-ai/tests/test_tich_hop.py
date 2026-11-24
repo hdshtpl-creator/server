@@ -11,6 +11,7 @@ vấn đều vá; đĩa là thư mục tạm. Bốn thứ phải đúng tuyệt 
 import contextlib
 import json
 import io
+import hashlib
 import tempfile
 import unittest
 import unittest.mock as mock
@@ -299,13 +300,22 @@ class NhanTaiLieu(unittest.TestCase):
             mock.patch.object(tich_hop, "_con_anh_xa_khac", lambda n, m, k: self.chia_se),
             mock.patch.object(tich_hop, "_ma_ngoai_theo_khoa", lambda n, ks: {}),
             mock.patch.object(tich_hop, "_so_phien_ban_ke_tiep",
-                              lambda n, m: 1 + sum(1 for x in self.phien_ban if x[:2] == (n, m))),
+                              lambda n, m, cur: 1 + sum(1 for x in self.phien_ban if x[:2] == (n, m))),
             mock.patch.object(tich_hop, "_ghi_phien_ban",
                               lambda *a, **k: self.phien_ban.append(a)),
             mock.patch.object(tich_hop, "_audit_nhan", lambda *a, **k: None),
             mock.patch.object(tich_hop, "trang_thai", _tt),
             mock.patch.object(tich_hop, "xep_hang_hoc", lambda n, m: self.hang_doi.append((n, m))),
+            # Ánh xạ trỏ một tệp — đọc từ CSDL giả trong bộ nhớ (trùng tên, 15/11/2026).
+            mock.patch.object(tich_hop, "_anh_xa_theo_khoa_kho", lambda k: [
+                {f: ax.get(f) for f in ("nguon", "ma_ngoai", "client_id", "employee_id", "loai")}
+                for ax in self.anh_xa.values()
+                if ax["khoa_kho"] == k and ax["trang_thai"] != "da_go"]),
+            # Bỏ đoạn đã học của bản cũ khi thay tại chỗ ("bot chỉ dùng bản mới nhất").
+            mock.patch.object(kho, "bo_doan_ban_cu",
+                              lambda k, md5, uid=None, ly_do="": self.bo_doan.append((k, md5)) or 0),
         ]
+        self.bo_doan: list = []
         for p in self.patches:
             p.start()
 
@@ -355,8 +365,16 @@ class NhanTaiLieu(unittest.TestCase):
         self.assertEqual(self._ban_luu(0), (1, "hd.docx", b"v1", "thay_ban"))
         # Bản lưu nằm NGOÀI kho — bộ quét không học lại bản cũ
         self.assertNotIn(self.root, Path(self.phien_ban[0][6]).parents)
-        tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-1", "hd.docx", b"v3")
+        # Tên tệp giữ nguyên; số bản nằm trong kết quả (15/11/2026).
+        self.assertEqual((r["ten_file"], r["phien_ban_luu"], r["phien_ban_hien_tai"]),
+                         ("hd.docx", 1, 2))
+        from app import tich_hop_api
+        en = tich_hop_api.document_en(r)
+        self.assertEqual((en["file_name"], en["archived_version"], en["version"]),
+                         ("hd.docx", 1, 2))
+        r3 = tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-1", "hd.docx", b"v3")
         self.assertEqual(self._ban_luu(1)[:3], (2, "hd.docx", b"v2 dai hon"))
+        self.assertEqual((r3["phien_ban_luu"], r3["phien_ban_hien_tai"]), (2, 3))
 
     def test_doi_ten_tep_thi_luu_va_go_ban_cu(self):
         r1 = tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-1", "cu.docx", b"v1")
@@ -445,11 +463,57 @@ class NhanTaiLieu(unittest.TestCase):
             tich_hop.gan_ma(self.khoa, chu, "x.exe", "X-OLD")
         self.assertEqual(c.exception.status, 415)
 
-    def test_trung_ten_voi_tep_khac_thi_them_hau_to(self):
-        tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-1", "hd.docx", b"a")
+    def test_ma_moi_trung_ten_la_phien_ban_moi_cua_ma_cu(self):
+        # 15/11/2026, chủ dự án chọn "luôn thành phiên bản mới": trước đây tệp
+        # mới nhận hậu tố "[HD-2]" và bot học CẢ HAI bản.
+        r1 = tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-1", "hd.docx", b"a")
         r = tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-2", "hd.docx", b"b")
-        self.assertEqual(r["ten_file"], "hd [HD-2].docx")
+        self.assertEqual((r["ket_qua"], r["ma_ngoai"], r["gop_tu_ma"]),
+                         ("phien_ban_moi", "HD-1", "HD-2"))
+        self.assertEqual(r["duong_dan"], r1["duong_dan"])
         self.assertEqual((self.root / r["duong_dan"]).read_bytes(), b"b")
+        self.assertEqual(len(list((self.root / GOC / "1000. Anh A").iterdir())), 1)
+        self.assertEqual(self._ban_luu(0), (1, "hd.docx", b"a", "thay_ban"))
+        self.assertNotIn(("crm", "HD-2"), self.anh_xa, "mã vừa gửi không được lưu thành tài liệu thứ hai")
+        # Bot bỏ ngay đoạn của bản cũ, không chờ lượt học bản mới.
+        self.assertEqual(self.bo_doan, [("local:" + r["duong_dan"], hashlib.md5(b"b").hexdigest())])
+        from app import tich_hop_api
+        en = tich_hop_api.document_en(r)
+        self.assertEqual((en["external_id"], en["requested_external_id"], en["result"]),
+                         ("HD-1", "HD-2", "new_version"))
+
+    def test_ma_moi_trung_ten_cung_noi_dung_khong_doi(self):
+        tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-1", "hd.docx", b"a")
+        r = tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-2", "hd.docx", b"a")
+        self.assertEqual((r["ket_qua"], r["ma_ngoai"]), ("khong_doi", "HD-1"))
+        self.assertEqual(self.phien_ban, [])
+
+    def test_ma_moi_trung_ten_tep_cu_chua_co_ma_thi_gan_ma_roi_thanh_ban_moi(self):
+        cu = self.root / GOC / "1000. Anh A" / "Hợp đồng" / "hd.docx"
+        cu.parent.mkdir()
+        cu.write_bytes(b"ban tha tay")
+        r = tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-9", "hd.docx", b"ban moi",
+                                   thu_muc_con="Hợp đồng")
+        self.assertEqual((r["ket_qua"], r["ma_ngoai"]), ("phien_ban_moi", "HD-9"))
+        self.assertEqual(cu.read_bytes(), b"ban moi")
+        self.assertEqual(self._ban_luu(0), (1, "hd.docx", b"ban tha tay", "thay_ban"))
+        self.assertEqual(self.anh_xa[("crm", "HD-9")]["khoa_kho"], f"local:{GOC}/1000. Anh A/Hợp đồng/hd.docx")
+        self.assertEqual(len(list(cu.parent.iterdir())), 1)
+
+    def test_ma_moi_trung_ten_tep_cu_chua_co_ma_cung_noi_dung(self):
+        cu = self.root / GOC / "1000. Anh A" / "hd.docx"
+        cu.write_bytes(b"y het")
+        r = tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-9", "hd.docx", b"y het")
+        self.assertEqual((r["ket_qua"], r["ma_ngoai"]), ("da_co_trong_kho", "HD-9"))
+        self.assertEqual(self.phien_ban, [])
+
+    def test_trung_ten_voi_tep_nguon_khac_thi_van_them_hau_to(self):
+        # Tệp đang thuộc hệ thống khác (nguồn khác): ghi đè là thay tài liệu của bên kia.
+        tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-1", "hd.docx", b"a")
+        khoa_khac = {"id": 4, "nguon": "web", "quyen": ["clients:read", "documents:write"]}
+        r = tich_hop.nhan_tai_lieu(khoa_khac, "1000", "W-1", "hd.docx", b"b")
+        self.assertEqual(r["ten_file"], "hd [W-1].docx")
+        self.assertEqual((self.root / GOC / "1000. Anh A" / "hd.docx").read_bytes(), b"a")
 
     def test_tep_dung_chung_khong_bi_ghi_de_hay_go(self):
         r1 = tich_hop.nhan_tai_lieu(self.khoa, "1000", "HD-1", "hd.docx", b"v1")
@@ -682,8 +746,8 @@ class HangDoi(unittest.TestCase):
         self.assertEqual(tich_hop.khoi_phuc_hang_doi_mot_lan(), 0)  # chỉ chạy một lần
 
     def test_giu_khoa_quet_khong_can_fcntl(self):
-        with tich_hop._giu_khoa_quet():
-            pass
+        with tich_hop.khoa_quet.giu() as co:
+            self.assertTrue(co)
 
 
 class DuongHttp(unittest.TestCase):

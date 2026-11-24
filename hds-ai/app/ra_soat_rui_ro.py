@@ -567,12 +567,16 @@ LOAI_HOP_DONG["hop_dong_vay"] = {
 
 LOAI_HOP_DONG["hop_dong_hop_tac"] = {
     "ten": "Hợp đồng hợp tác kinh doanh (BCC)",
+    # Căn cứ theo Luật Đầu tư 143/2025/QH15 (hiệu lực 01/03/2026, thay Luật
+    # 61/2020 và đánh số lại): hợp đồng BCC nay ở Điều 22 — Điều 27 cũ — còn
+    # "nội dung hợp đồng BCC" (Điều 28 cũ) chuyển cho Chính phủ quy định tại
+    # khoản 5 Điều 22. Đối chiếu văn bản 143/2025/QH15 trong kho 11/11/2026.
     "nhan_dien": [r"hop dong hop tac", r"hop tac kinh doanh", r"\bbcc\b",
                   r"phan chia loi nhuan", r"gop von hop tac|dong gop", r"ben hop tac"],
     "dieu_khoan": [
         _dk("muc_dich", "Mục đích hợp tác",
             [r"muc dich|muc tieu", r"noi dung hop tac|pham vi hop tac"], True,
-            "Điều 504, 505 Bộ luật Dân sự 2015; Điều 27, 28 Luật Đầu tư 2020",
+            "Điều 504, 505 Bộ luật Dân sự 2015; Điều 22 Luật Đầu tư 2025",
             "Ghi rõ dự án/hoạt động hợp tác, phạm vi, địa bàn."),
         _dk("dong_gop", "Đóng góp của các bên",
             [r"dong gop|gop von|phan gop|tai san gop|von gop"], True,
@@ -582,14 +586,14 @@ LOAI_HOP_DONG["hop_dong_hop_tac"] = {
         _dk("phan_chia", "Phân chia lợi nhuận / lỗ",
             [r"phan chia (loi nhuan|ket qua|lai)|chia loi nhuan|phan phoi loi nhuan",
              r"(chiu|ganh|phan chia) (lo|rui ro)|phan chia loi nhuan va lo"], True,
-            "Điều 505, 509 Bộ luật Dân sự 2015; Điều 28 Luật Đầu tư 2020",
+            "Điều 505, 509 Bộ luật Dân sự 2015; khoản 5 Điều 22 Luật Đầu tư 2025",
             "Ghi tỷ lệ, thời điểm, cách xác định lợi nhuận và phân chia lỗ."),
         _dk("quan_ly", "Quản lý, đại diện các bên",
             [r"quan ly|dieu hanh|dai dien|ban dieu phoi|ban dieu hanh"], False,
             "Điều 508 Bộ luật Dân sự 2015",
             "Nêu ai đại diện các bên trong giao dịch với bên thứ ba, cơ chế biểu quyết."),
         _dk("thoi_han", "Thời hạn hợp tác",
-            [r"thoi han"], False, "Điều 505 Bộ luật Dân sự 2015; Điều 28 Luật Đầu tư 2020",
+            [r"thoi han"], False, "Điều 505 Bộ luật Dân sự 2015; khoản 5 Điều 22 Luật Đầu tư 2025",
             "Ghi thời hạn hợp tác và điều kiện gia hạn."),
         _dk("cham_dut_thanh_ly", "Chấm dứt, rút khỏi, thanh lý hợp tác",
             [r"cham dut|thanh ly|giai the|rut khoi"], False,
@@ -632,7 +636,7 @@ LOAI_HOP_DONG["hop_dong_chuyen_nhuong_von"] = {
             [r"dang ky thay doi|thong bao thay doi|so dang ky (thanh vien|co dong)|"
              r"giay chung nhan (dang ky doanh nghiep|phan von gop|co phan)|"
              r"co quan dang ky kinh doanh"], False,
-            "Điều 52, 127 Luật Doanh nghiệp 2020; Nghị định 01/2021/NĐ-CP",
+            "Điều 52, 127 Luật Doanh nghiệp 2020; Nghị định 168/2025/NĐ-CP",
             "Nêu bên chịu trách nhiệm nộp hồ sơ thay đổi thành viên/cổ đông và thời "
             "hạn; quyền của bên nhận chỉ phát sinh khi ghi vào sổ."),
         _TRANH_CHAP,

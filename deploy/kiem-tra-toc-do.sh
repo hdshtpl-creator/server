@@ -142,8 +142,7 @@ if command -v ollama >/dev/null 2>&1; then
   else
     bad "Chỉ giữ được MỘT model → mỗi câu hỏi phải nạp lại model từ ổ cứng."
     echo "     Đây thường là nguyên nhân lớn nhất và không sửa được bằng cài đặt."
-    echo "     Cách xử lý: dùng model sinh câu trả lời nhỏ hơn (qwen3:4b) để cả"
-    echo "     hai cùng vừa bộ nhớ, hoặc lắp thêm RAM/VRAM."
+    echo "     Xem VRAM thật và model có bị chẻ CPU/GPU không: bash deploy/kiem-tra-gpu.sh"
   fi
 fi
 
@@ -163,9 +162,8 @@ echo "    trong đó ĐỌC ngữ cảnh ${READ_SHARE}s · VIẾT trả lời ${
 if [ "$EST" -gt 90 ]; then
   bad "VƯỢT mốc 100 giây của Cloudflare → sẽ gặp lỗi 524."
   echo "     Cách xử lý, xếp theo hiệu quả:"
-  echo "       1. Model nhẹ hơn:  ollama pull qwen3:4b"
-  echo "          rồi web → Quản trị → Cài đặt AI → Model AI → chọn qwen3:4b"
-  echo "          (mỗi lần giảm một nửa số tham số thì nhanh lên khoảng gấp đôi)"
+  echo "       1. Kiểm GPU có đang gánh model không:  bash deploy/kiem-tra-gpu.sh"
+  echo "          (GPU lỗi — vd Xid 79 — thì Ollama lặng lẽ chạy CPU tới khi khởi động lại máy)"
   echo "       2. Cài đặt AI → Tham số, đặt lại cho máy chậm:"
   echo "            Trần ký tự tài liệu   6000 → 2500"
   echo "            Số đoạn tham chiếu       5 → 3"
@@ -187,7 +185,7 @@ fi
 if awk -v w="$WRITE_TOK_S" 'BEGIN{exit !(w>0 && w<8)}'; then
   echo ""
   warn "Viết dưới 8 token/giây là đặc trưng của chạy CPU."
-  echo "     Model 14B trên CPU không có cách nào đủ nhanh — hãy dùng 4B hoặc 8B."
+  echo "     Máy chủ có GPU: tốc độ này nghĩa là model đã rơi khỏi GPU — chạy bash deploy/kiem-tra-gpu.sh."
 fi
 
 echo ""

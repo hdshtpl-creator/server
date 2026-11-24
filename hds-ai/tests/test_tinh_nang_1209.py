@@ -127,8 +127,14 @@ class DoiChieuMau(unittest.TestCase):
         self.assertIn("ĐỦ / THIẾU / KHÁC MẪU / CẦN XEM LẠI", p)
 
     def test_nguon_mau_khong_co_thi_rong(self):
-        # Không có CSDL → hàm phải trả [] chứ không ném lỗi.
-        self.assertEqual(rag._nguon_mau_cong_ty(-1), [])
+        # Không có CSDL → hàm phải trả [] chứ không ném lỗi. Giả lập CSDL hỏng
+        # thay vì gọi thật: test chạy trên máy chủ lúc deploy, có CSDL thật thì
+        # nhánh lỗi không bao giờ được thử (rà soát 11/11/2026).
+        from unittest import mock
+        with mock.patch.object(rag.db, "session",
+                               side_effect=RuntimeError("CSDL không kết nối được")) as phien:
+            self.assertEqual(rag._nguon_mau_cong_ty(-1), [])
+        phien.assert_called_once()
 
 
 if __name__ == "__main__":

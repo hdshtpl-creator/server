@@ -5,7 +5,7 @@ Nhóm đường dẫn:
   /chat/*     — 3 kênh chat (public/internal/portal); mode=legal_review +
                 template_doc_id cho tab "Kiểm tra pháp lý & tạo file mẫu"
   /conversations — tạo hội thoại trống (tải hồ sơ trước, hỏi sau)
-  /upload/*   — tải file trong chat: lưu / dùng-xong-bỏ / trích-xuất-máy-chủ
+  /upload/*   — đính kèm file trong chat (máy chủ trích chữ, dùng xong bỏ)
   /review/*   — duyệt nhãn tài liệu (chỉ người có can_review)
   /learn/*    — duyệt hội thoại đưa vào kho (tự học)
   /methods/*  — dạy AI cách phân tích (mẫu phương pháp)
@@ -17,7 +17,7 @@ Nhóm đường dẫn:
   /stats,/health
 
 Chạy: uvicorn app.api:app --host 0.0.0.0 --port 8000 --reload
-Giao diện: /admin (web app quản trị)
+Giao diện: web app hds-ai-assistant (nginx phục vụ, gọi API qua /api/)
 
 Xác thực: đăng nhập JWT.
   POST /auth/login {email,password} -> access_token
@@ -25,6 +25,7 @@ Xác thực: đăng nhập JWT.
 """
 import asyncio
 import json
+import logging
 import os
 import re
 import threading
@@ -36,15 +37,15 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, Header, HTTPException, Depends, File, Form, Request, UploadFile
-from fastapi.responses import HTMLResponse, FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app import company_context, db, kho, rag, auth, settings, van_ban
 from app import dkkd_extract, lich_chay, quyen_tinh_nang, ra_soat_rui_ro, so_sanh, xem_truoc
-from app import ai_ngoai, models
-from app.admin_ui import ADMIN_HTML
+from app import ai_ngoai, models, phien_ban_kho, tich_hop
+log = logging.getLogger(__name__)
 
 # Trang tài liệu API (/docs, /redoc, /openapi.json) TẮT mặc định: trước 03/10/2026
 # nó mở công khai ra Internet, lộ toàn bộ sơ đồ ~200 đường API (kiểm thử HT-04).
@@ -65,14 +66,18 @@ app = FastAPI(title="HDS AI", version="1.0",
 # (quên là trình duyệt chặn ngay ở preflight, endpoint không bao giờ được gọi).
 _cors_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
 _cors_origins += [o for o in dkkd_extract.ALLOWED_ORIGINS if o not in _cors_origins]
+# expose_headers: khác origin thì trình duyệt GIẤU mọi header ngoài vài header
+# "an toàn"; giao diện đọc tên tệp tải về từ Content-Disposition nên phải mở
+# header này, không thì tệp tải về mang tên mặc định (19/11/2026, giao diện đặt
+# trên VPS riêng, API vẫn ở máy chủ văn phòng).
+_CORS_KWARGS = dict(
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
+)
 if _cors_origins:
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=_cors_origins,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    app.add_middleware(CORSMiddleware, allow_origins=_cors_origins, **_CORS_KWARGS)
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -113,6 +118,13 @@ def current_user(request: Request,
     if not payload:
         raise HTTPException(401, "Phiên đăng nhập hết hạn hoặc không hợp lệ")
     user = get_user(int(payload["sub"]))
+    # Token cấp TRƯỚC lần đổi/đặt lại mật khẩu gần nhất là token của mật khẩu
+    # cũ: trước 11/11/2026 nó còn sống tới 12 giờ, nên người lấy được mật khẩu
+    # cũ (hoặc token cũ) vẫn làm việc tiếp sau khi chủ tài khoản đã đổi.
+    # So theo GIÂY vì iat trong JWT là số giây nguyên: token cấp ngay trong
+    # giây đổi mật khẩu (token mới trả về từ /auth/change-password) vẫn hợp lệ.
+    if not _token_con_hieu_luc(payload, user.get("password_changed_at")):
+        raise HTTPException(401, "Mật khẩu đã được đổi — vui lòng đăng nhập lại.")
     # Mật khẩu tạm do quản trị cấp: chặn ở MÁY CHỦ, không chỉ ở giao diện.
     # Trước 03/10/2026 chỉ hộp đổi mật khẩu trên web chặn — gọi thẳng API bằng
     # token của mật khẩu tạm vẫn hỏi đáp, tải tài liệu bình thường (kiểm thử
@@ -121,6 +133,16 @@ def current_user(request: Request,
         raise HTTPException(403, "Bạn đang dùng mật khẩu tạm do quản trị cấp — hãy đổi "
                                  "mật khẩu trước khi tiếp tục.")
     return user
+
+
+def _token_con_hieu_luc(payload: dict, doi_luc) -> bool:
+    if doi_luc is None:
+        return True
+    try:
+        iat = int(payload.get("iat") or 0)
+    except (TypeError, ValueError):
+        return False
+    return iat >= int(doi_luc.timestamp())
 
 
 # Đường dẫn còn mở cho tài khoản đang dùng mật khẩu tạm (nginx bỏ tiền tố /api).
@@ -155,7 +177,8 @@ def get_user(user_id):
             cur.execute("""SELECT u.id,u.role,u.client_id,u.can_review,u.full_name,
                            u.monthly_quota,u.used_this_month,u.can_view_finance,
                            u.features, c.name, c.code,
-                           coalesce(u.must_change_password, false)
+                           coalesce(u.must_change_password, false), u.email,
+                           u.password_changed_at, coalesce(u.can_delete_docs, false)
                            FROM users u LEFT JOIN clients c ON c.id=u.client_id
                            WHERE u.id=%s AND u.active""", (user_id,))
             row = cur.fetchone()
@@ -183,7 +206,14 @@ def get_user(user_id):
             # chỗ nào trả ra, nên nhìn màn hình không biết tài khoản của ai.
             "client_name": row[9], "client_code": row[10],
             # Đang dùng mật khẩu tạm do quản trị cấp — phải đổi trước khi làm việc.
-            "must_change_password": bool(row[11])}
+            "must_change_password": bool(row[11]),
+            "email": row[12],
+            "password_changed_at": row[13] if len(row) > 13 else None,
+            # Quyền gỡ tài liệu khỏi kho (15/11/2026): admin luôn có, nhân viên
+            # nội bộ khi được admin cấp từng người, vai khách KHÔNG BAO GIỜ —
+            # kể cả khi cột lỡ bật (hỏng theo hướng đóng).
+            "can_delete_docs": row[1] == "admin" or (
+                row[1] in INTERNAL_ROLES and len(row) > 14 and bool(row[14]))}
 
 
 def _can_tinh_nang(user, ten: str):
@@ -199,10 +229,33 @@ def require(user, roles):
         raise HTTPException(403, "Không đủ quyền")
 
 
+def _kep_limit(limit, tran: int) -> int:
+    """Kẹp tham số limit về 1..tran. Postgres báo lỗi với LIMIT âm — trước
+    11/11/2026 gọi ?limit=-1 là nhận 500 thay vì một danh sách."""
+    try:
+        n = int(limit)
+    except (TypeError, ValueError):
+        n = tran
+    return max(1, min(n, tran))
+
+
 def require_reviewer(user):
     # Chỉ admin, hoặc người được cấp can_review, mới được duyệt
     if user["role"] != "admin" and not user["can_review"]:
         raise HTTPException(403, "Chỉ admin hoặc người được cấp quyền duyệt mới thực hiện được")
+
+
+def co_quyen_xoa(user) -> bool:
+    """Gỡ tài liệu khỏi kho: admin, hoặc nhân viên nội bộ được admin cấp quyền
+    xoá (users.can_delete_docs, 15/11/2026). Vai khách không bao giờ — xét lại
+    vai ở đây chứ không chỉ tin cờ đã tính, vì cờ có thể đến từ đường khác."""
+    role = user.get("role")
+    return role == "admin" or (role in INTERNAL_ROLES and bool(user.get("can_delete_docs")))
+
+
+def require_xoa(user):
+    if not co_quyen_xoa(user):
+        raise HTTPException(403, "Chỉ admin hoặc người được cấp quyền xoá tài liệu mới gỡ được")
 
 
 def _conv_title(question: str) -> str:
@@ -338,12 +391,16 @@ def login(body: LoginIn, request: Request):
 @app.get("/auth/me")
 def whoami(user=Depends(current_user)):
     return {"id": user["id"], "role": user["role"], "name": user.get("name"),
+            # Header.tsx in email dưới tên — trước 11/11/2026 máy chủ không trả
+            # trường này nên dòng email luôn trống.
+            "email": user.get("email"),
             "can_review": user["can_review"], "is_banqt": user["is_banqt"],
+            "can_delete_docs": co_quyen_xoa(user),
             "can_finance": user["can_finance"], "dept_ids": user["dept_ids"],
             # Đang dùng mật khẩu tạm (vừa tạo / vừa được đặt lại): giao diện
-            # bắt đổi trước khi cho làm việc. Backend không chặn các API khác
-            # theo cờ này — tài khoản vẫn là của đúng người, chỉ mật khẩu là
-            # thứ quản trị viên cũng biết.
+            # bắt đổi trước khi cho làm việc, và current_user chặn mọi API khác
+            # (chỉ chừa /auth/me và /auth/change-password) — gọi thẳng API bằng
+            # mật khẩu tạm mà quản trị viên cũng biết không làm việc được.
             "must_change_password": bool(user.get("must_change_password")),
             # Tài khoản khách cần biết mình đang đại diện hồ sơ khách nào —
             # giao diện in lên đầu trang để người dùng (và người ngồi cạnh)
@@ -376,11 +433,15 @@ def change_password(body: ChangePwIn, user=Depends(current_user)):
             if loi:
                 raise HTTPException(400, loi)
             # Đổi xong là hết "mật khẩu tạm": bỏ cờ bắt đổi.
-            cur.execute("""UPDATE users SET password_hash=%s, must_change_password=false
+            cur.execute("""UPDATE users SET password_hash=%s, must_change_password=false,
+                                  password_changed_at=now()
                             WHERE id=%s""",
                         (auth.hash_password(body.new_password), user["id"]))
         db.audit(conn, user["id"], "change_password", "users", user["id"], {})
-    return {"ok": True}
+    # Token đang dùng bị vô hiệu theo password_changed_at — trả token mới để
+    # chính người vừa đổi không bị đẩy ra màn đăng nhập.
+    return {"ok": True, "access_token": auth.make_token(user["id"], user["role"]),
+            "token_type": "bearer"}
 
 
 class ChatIn(BaseModel):
@@ -475,7 +536,8 @@ def _chat_source_ids(body: ChatIn) -> list[int] | None:
 
 
 # ---- Van bảo vệ kênh CÔNG KHAI (người dân, không đăng nhập) -----------------
-# Mỗi câu hỏi tốn hàng chục giây LLM trên máy CPU; không có van thì MỘT người
+# Mỗi câu hỏi tốn hàng chục giây GPU (Qwen 27B qua Ollama, một GPU 16GB dùng
+# chung cho mọi người); không có van thì MỘT người
 # spam là nghẽn cả hệ thống cho mọi người khác. Đếm theo IP bằng cửa sổ trượt
 # trong bộ nhớ — đủ cho một tiến trình uvicorn; chạy nhiều worker thì mỗi
 # worker một quota (nới hơn cấu hình, vẫn chặn được spam thô).
@@ -488,11 +550,12 @@ _public_hits_lock = threading.Lock()
 
 
 def _client_ip(request: Request) -> str:
-    forwarded = (request.headers.get("x-forwarded-for") or "").strip()
-    if forwarded:
-        # nginx đặt IP thật ở đầu danh sách; các proxy sau chỉ nối thêm.
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    # Không lấy phần tử ĐẦU X-Forwarded-For: nginx dùng $proxy_add_x_forwarded_for
+    # nên chỉ NỐI THÊM, phần tử đầu là chữ người gọi tự điền — trước 11/11/2026
+    # đổi header mỗi lượt là vượt cả van đăng nhập, van kênh public lẫn van DKKD.
+    # Dùng chung cách lấy IP của API tích hợp để hai nơi không lệch nhau.
+    ip = tich_hop.ip_that(request.headers, request.client.host if request.client else None)
+    return ip or "unknown"
 
 
 def _rate_check(hits_store: dict, lock: threading.Lock, ip: str,
@@ -580,8 +643,13 @@ def chat_public(body: ChatIn, request: Request):
     question = _clean_question(body, public=True)
     _public_rate_check(request)
     source_ids = _chat_source_ids(body)
-    conv = (check_conversation(None, body.conversation_id, "public")
-            if body.conversation_id else rag.start_conversation(None, "public"))
+    # MỖI LƯỢT PUBLIC LÀ MỘT HỘI THOẠI MỚI — bỏ qua conversation_id khách gửi
+    # (11/11/2026). Hội thoại public không có chủ, id tăng dần: trước đây ai đoán
+    # được id là kéo ba lượt gần nhất của người dân KHÁC vào prompt của mình (đọc
+    # được qua câu trả lời) và ghi chèn câu hỏi vào hội thoại đó. Muốn giữ mạch
+    # hỏi tiếp thì phải có mã bí mật riêng cho từng hội thoại — cần thêm cột ở
+    # schema; tới lúc đó kênh này chấp nhận mất trí nhớ giữa các câu.
+    conv = rag.start_conversation(None, "public")
     res = rag.answer(question, "public", conversation_id=conv,
                      source_document_ids=source_ids)
     res["conversation_id"] = conv
@@ -635,24 +703,59 @@ def _tra_loi_portal(body, user):
     _can_tinh_nang(user, "chat")
     question = _clean_question(body)
     source_ids = _chat_source_ids(body)
-    # Hạn mức câu hỏi/tháng theo gói
-    quota = user.get("monthly_quota") or 0
-    used = user.get("used_this_month") or 0
-    if quota > 0 and used >= quota:
-        raise HTTPException(429, f"Đã hết lượt hỏi trong tháng ({used}/{quota}). "
-                                 f"Nâng cấp gói để hỏi thêm.")
     cid = user["client_id"]
-    conv = _resolve_conv(user, body, "portal", cid)
-    res = rag.answer(question, "portal", user_id=user["id"], client_id=cid,
-                     conversation_id=conv, use_temp=body.use_temp,
-                     role=user["role"], source_document_ids=source_ids)
-    # Tăng bộ đếm đã dùng
-    with db.session(role="internal", admin=True) as conn:
-        with conn.cursor() as cur:
-            cur.execute("UPDATE users SET used_this_month=used_this_month+1 WHERE id=%s", (user["id"],))
-    res["quota"] = {"used": used + 1, "limit": quota}
+    # Hạn mức câu hỏi/tháng theo gói — TRỪ TRƯỚC khi trả lời (xem _tru_luot_khach).
+    used, quota = _tru_luot_khach(user)
+    try:
+        conv = _resolve_conv(user, body, "portal", cid)
+        res = rag.answer(question, "portal", user_id=user["id"], client_id=cid,
+                         conversation_id=conv, use_temp=body.use_temp,
+                         role=user["role"], source_document_ids=source_ids)
+    except Exception:
+        _hoan_luot_khach(user)        # lỗi phía máy chủ không ăn lượt của khách
+        raise
+    res["quota"] = {"used": used, "limit": quota}
     res["conversation_id"] = conv
     return res
+
+
+def _tru_luot_khach(user) -> tuple[int, int]:
+    """Giữ một lượt hỏi của khách bằng MỘT lệnh UPDATE có điều kiện, trước khi
+    sinh câu trả lời. Trả (đã dùng sau khi trừ, hạn mức); hết lượt thì 429.
+
+    Trước 11/11/2026 kiểm hạn mức trên số đọc lúc đăng nhập rồi chỉ cộng khi
+    phát xong: ngắt kết nối giữa chừng là không mất lượt, và mười tab hỏi cùng
+    lúc đều qua cửa kiểm. Hạn mức <= 0 nghĩa là không giới hạn (như cũ)."""
+    with db.session(role="internal", admin=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""UPDATE users SET used_this_month = used_this_month + 1
+                            WHERE id=%s AND (coalesce(monthly_quota, 0) <= 0
+                                             OR used_this_month < monthly_quota)
+                           RETURNING used_this_month, coalesce(monthly_quota, 0)""",
+                        (user["id"],))
+            row = cur.fetchone()
+    if not row:
+        quota = user.get("monthly_quota") or 0
+        raise HTTPException(429, f"Đã hết lượt hỏi trong tháng ({quota}/{quota}). "
+                                 f"Nâng cấp gói để hỏi thêm.")
+    return row[0], row[1]
+
+
+# Câu báo lỗi cho vai khách: không đưa str(e) ra ngoài.
+_LOI_CHUNG_KHACH = ("Hệ thống gặp lỗi khi xử lý câu hỏi. Vui lòng thử lại sau ít phút "
+                    "hoặc liên hệ luật sư phụ trách của HDS.")
+
+
+def _hoan_luot_khach(user):
+    """Trả lại lượt đã giữ khi MÁY CHỦ lỗi trước khi có câu trả lời. Khách tự
+    ngắt kết nối thì không hoàn — đó chính là lỗ hổng cũ."""
+    try:
+        with db.session(role="internal", admin=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute("""UPDATE users SET used_this_month = greatest(used_this_month - 1, 0)
+                                WHERE id=%s""", (user["id"],))
+    except Exception:  # noqa: BLE001 — hoàn lượt hỏng không được che lỗi gốc
+        log.exception("Không hoàn được lượt hỏi cho user %s", user.get("id"))
 
 
 def _sse(payload: dict) -> str:
@@ -664,7 +767,8 @@ def _sse(payload: dict) -> str:
 def chat_stream(body: ChatIn, user=Depends(current_user)):
     """Trả lời THEO DÒNG cho cả nhân viên nội bộ lẫn khách đã đăng nhập.
 
-    Vì sao cần: máy chủ chạy CPU mất hàng chục giây mới viết xong câu trả lời.
+    Vì sao cần: Qwen 27B (Ollama, GPU 16GB) vẫn mất hàng chục giây mới viết xong
+    một câu trả lời dài.
     Trả một cục thì người dùng nhìn màn hình trống suốt quãng đó, và nếu quá 100
     giây thì Cloudflare cắt kết nối (lỗi 524). Trả theo dòng đẩy được byte đầu
     tiên đi ngay khi model đọc xong ngữ cảnh — hết 524, và người dùng đọc được
@@ -688,20 +792,25 @@ def chat_stream(body: ChatIn, user=Depends(current_user)):
     make_files = _chat_make_files(body, internal=not is_client)
     bo_mau_id, bo_mau_file_ids = _chat_bo_mau(body, internal=not is_client)
 
+    quota_ev = None
     if is_client:
-        quota = user.get("monthly_quota") or 0
-        used = user.get("used_this_month") or 0
-        if quota > 0 and used >= quota:
-            raise HTTPException(429, f"Đã hết lượt hỏi trong tháng ({used}/{quota}). "
-                                     f"Nâng cấp gói để hỏi thêm.")
         channel, cid = "portal", user["client_id"]
+        # Trừ lượt NGAY TẠI ĐÂY, trước khi mở dòng — đây là lần trừ DUY NHẤT của
+        # lượt này (sự kiện 'done' chỉ còn báo số, không cộng lần nữa).
+        used, quota = _tru_luot_khach(user)
+        quota_ev = {"used": used, "limit": quota}
     else:
         channel, cid = "internal", None
 
     # Kiểm quyền hội thoại TRƯỚC khi mở dòng: lỗi ở đây phải là mã HTTP thật,
     # không phải một sự kiện lỗi lọt vào giữa dòng dữ liệu. Không có id thì đây
     # là "cuộc trò chuyện mới" → tạo conversation riêng kèm tiêu đề.
-    conv = _resolve_conv(user, body, channel, cid)
+    try:
+        conv = _resolve_conv(user, body, channel, cid)
+    except Exception:
+        if is_client:
+            _hoan_luot_khach(user)
+        raise
 
     def events():
         yield _sse({"type": "start", "conversation_id": conv})
@@ -709,7 +818,8 @@ def chat_stream(body: ChatIn, user=Depends(current_user)):
         # NHỊP TIM chống lỗi 524 khi máy chậm.
         #
         # Cái bẫy: sau sự kiện 'meta' (nguồn trích dẫn), model bước vào giai đoạn
-        # ĐỌC toàn bộ prompt. Trên máy CPU việc này mất cả trăm giây, và trong
+        # ĐỌC toàn bộ prompt. Prompt dài (hồ sơ nhiều đoạn) hoặc GPU rơi về chạy
+        # CPU (Xid 79, 01/11/2026) thì việc này mất cả trăm giây, và trong
         # suốt quãng đó KHÔNG có byte nào chảy ra. Cloudflare thấy kết nối im quá
         # ~100 giây liền cắt → 'network error', trước cả khi chữ đầu tiên xuất
         # hiện. Chỉ gửi 'meta' sớm là chưa đủ — khoảng lặng nằm ở SAU 'meta'.
@@ -727,7 +837,7 @@ def chat_stream(body: ChatIn, user=Depends(current_user)):
         # Cờ HUỶ: bật khi trình duyệt đóng kết nối — người dùng bấm "Dừng",
         # đóng tab, hoặc rớt mạng. Luồng sinh chữ chạy trong thread riêng nên
         # nó KHÔNG tự biết khách đã đi; không có cờ này thì model cứ viết nốt
-        # câu trả lời không ai đọc, giữ CPU của máy chạy 14b và chặn luôn câu
+        # câu trả lời không ai đọc, giữ GPU đang chạy Qwen 27B và chặn luôn câu
         # hỏi kế tiếp.
         cancel = threading.Event()
 
@@ -758,13 +868,17 @@ def chat_stream(body: ChatIn, user=Depends(current_user)):
                         bo_mau_file_ids=bo_mau_file_ids):
                     q.put(("event", ev))
             except Exception as e:  # noqa: BLE001 - báo lỗi qua dòng, không để luồng chết câm
-                q.put(("error", str(e)))
+                log.exception("chat/stream lỗi (user %s)", user.get("id"))
+                # Nguyên văn lỗi (tên bảng, đường dẫn, địa chỉ Ollama) chỉ cho
+                # nhân viên xem; khách nhận câu chung, chi tiết nằm ở log.
+                q.put(("error", _LOI_CHUNG_KHACH if is_client else str(e)))
             finally:
                 q.put((DONE, None))
 
         worker = threading.Thread(target=produce, daemon=True)
         worker.start()
 
+        da_xong = False
         try:
             while True:
                 try:
@@ -775,16 +889,17 @@ def chat_stream(body: ChatIn, user=Depends(current_user)):
                 if kind is DONE:
                     break
                 if kind == "error":
+                    # Máy chủ hỏng trước khi có câu trả lời → trả lại lượt đã giữ.
+                    if is_client and not da_xong:
+                        _hoan_luot_khach(user)
+                        da_xong = True    # chỉ hoàn một lần
                     yield _sse({"type": "error", "message": payload})
                     continue
                 ev = payload
-                if ev.get("type") == "done" and is_client:
-                    with db.session(role="internal", admin=True) as conn:
-                        with conn.cursor() as cur:
-                            cur.execute("UPDATE users SET used_this_month=used_this_month+1 "
-                                        "WHERE id=%s", (user["id"],))
-                    ev["quota"] = {"used": (user.get("used_this_month") or 0) + 1,
-                                   "limit": user.get("monthly_quota") or 0}
+                if ev.get("type") == "done":
+                    da_xong = True
+                    if quota_ev:
+                        ev["quota"] = quota_ev
                 yield _sse(ev)
         finally:
             # Trình duyệt đóng kết nối → Starlette đóng generator này → lệnh
@@ -829,6 +944,7 @@ def conversations_list(user=Depends(current_user), limit: int = 100,
     require(user, INTERNAL_ROLES | CLIENT_ROLES)
     if kind not in ("chat", "legal", "all"):
         raise HTTPException(400, "kind chỉ nhận 'chat', 'legal' hoặc 'all'")
+    limit = _kep_limit(limit, 1000)
     channel = _user_channel(user)
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
@@ -956,6 +1072,9 @@ def _sse_nen(sinh, heartbeat_sec: int = 15):
         except ai_ngoai.LoiAiNgoai as e:
             q.put(("error", e.thong_bao))
         except Exception as e:  # noqa: BLE001 — báo lỗi qua dòng, không chết câm
+            # Hai cửa dùng hàm này chỉ mở cho nội bộ (_chot_ai_ngoai) nên giữ
+            # nguyên văn lỗi cho nhân viên; vẫn ghi log để còn dấu vết.
+            log.exception("ai_ngoai SSE lỗi")
             q.put(("error", f"{type(e).__name__}: {e}"))
         finally:
             q.put((xong, None))
@@ -1060,6 +1179,7 @@ def chat_search(q: str, user=Depends(current_user), limit: int = 40):
     """Tìm trong TẤT CẢ hội thoại của chính người đang đăng nhập. Trả kèm
     conversation_id để giao diện mở đúng hội thoại rồi nhảy tới đoạn."""
     require(user, INTERNAL_ROLES | CLIENT_ROLES)
+    limit = _kep_limit(limit, 200)
     q = (q or "").strip()
     if len(q) < 2:
         return []
@@ -1092,6 +1212,7 @@ class NoteIn(BaseModel):
 def notes_list(user=Depends(current_user), limit: int = 100):
     """Ghi chú cá nhân của người đang đăng nhập."""
     require(user, INTERNAL_ROLES | CLIENT_ROLES)
+    limit = _kep_limit(limit, 500)
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
             cur.execute("""SELECT id, content, source_message_id, created_at FROM notes
@@ -1175,44 +1296,10 @@ def conversation_create(user=Depends(current_user), kind: str = "legal"):
 
 
 # ---------- 2. UPLOAD FILE TRONG CHAT ----------
-class UploadIn(BaseModel):
-    conversation_id: int
-    filename: str
-    content: str                 # văn bản đã trích sẵn (hoặc text thô)
-    mode: str = "temp"           # 'temp' = dùng xong bỏ | 'save' = lưu vào kho
-
-
-@app.post("/upload")
-def upload_in_chat(body: UploadIn, user=Depends(current_user)):
-    require(user, INTERNAL_ROLES | CLIENT_ROLES)
-    _can_tinh_nang(user, "dinh_kem")
-    if body.mode == "temp":
-        # File tạm gắn vào cuộc trao đổi và sẽ được đọc lại làm ngữ cảnh —
-        # phải chắc cuộc trao đổi là của chính người này.
-        check_conversation(user, body.conversation_id, "internal")
-        n, temp_id = rag.add_temp_file(body.conversation_id, user["id"],
-                                       body.filename, body.content)
-        return {"ok": True, "mode": "temp", "chunks": n, "temp_file_id": temp_id,
-                "note": "File dùng xong bỏ — tự xóa sau 6 giờ, không vào kho."}
-    # mode == 'save' → vào hàng chờ duyệt
-    from app.ingest import split_document
-    from app.models import embed
-    pieces = split_document(body.content, "other")
-    vecs = embed(pieces) if pieces else []
-    with db.session(role="internal", admin=True) as conn:
-        with conn.cursor() as cur:
-            cur.execute("""INSERT INTO documents (title,doc_type,access_level,source_kind,
-                           uploaded_by,approved,label_verified)
-                           VALUES (%s,'other','internal','chat',%s,false,false) RETURNING id""",
-                        (body.filename, user["id"]))
-            doc_id = cur.fetchone()[0]
-            for i, (pc, v) in enumerate(zip(pieces, vecs)):
-                cur.execute("""INSERT INTO chunks (document_id,chunk_index,content,access_level,doc_type,embedding)
-                               VALUES (%s,%s,%s,'internal','other',%s)""",
-                            (doc_id, i, pc, json.dumps(v)))
-        db.audit(conn, user["id"], "upload_save", "documents", doc_id, {"file": body.filename})
-    return {"ok": True, "mode": "save", "document_id": doc_id,
-            "note": "Đã vào hàng chờ duyệt. Duyệt xong mới thành tri thức lâu dài."}
+# POST /upload (text trích sẵn ở trình duyệt, mode temp/save) đã GỠ 11/11/2026:
+# giao diện không còn gọi, mà nó vẫn mở cho cả vai khách và chèn thẳng tài liệu
+# 'internal' vào kho không qua bộ đọc. Đường đính kèm là /upload/extract, đường
+# nạp kho là /files/upload.
 
 
 @app.get("/upload/formats")
@@ -1220,7 +1307,11 @@ def upload_formats(user=Depends(current_user)):
     """Danh sách đuôi file đính kèm được — để giao diện KHÔNG phải chép tay
     một bản thứ hai rồi lệch với máy chủ (chép tay là cảnh file bị hộp thoại
     chặn dù máy chủ đọc được, hoặc ngược lại)."""
-    require(user, INTERNAL_ROLES)
+    # Khách được tick "Đính kèm" cũng đính kèm qua /upload/extract — trước
+    # 11/11/2026 cửa này chỉ mở cho nội bộ nên cổng khách không lấy được danh sách.
+    require(user, INTERNAL_ROLES | CLIENT_ROLES)
+    if user["role"] in CLIENT_ROLES:
+        _can_tinh_nang(user, "dinh_kem")
     from app.ingest import ATTACHMENT_EXTENSIONS
     return {"extensions": sorted(ATTACHMENT_EXTENSIONS), "max_mb": MAX_UPLOAD_MB}
 
@@ -1234,10 +1325,7 @@ async def upload_extract(conversation_id: int = Form(...),
     Đây là đường đính kèm DUY NHẤT của cả hai tab chat: người dùng kéo file
     vào, MÁY CHỦ trích văn bản + OCR bằng đúng bộ đọc của kho, bot đọc rồi trả
     lời. File chỉ nằm trong thư mục tạm lúc trích, KHÔNG vào kho tri thức,
-    không cần duyệt, tự xoá sau 6 giờ.
-
-    (POST /upload vẫn còn cho các client cũ tự đọc text ở trình duyệt nên chỉ
-    kham được .txt/.md/.csv — giao diện hiện tại không dùng nữa.)"""
+    không cần duyệt, tự xoá sau 6 giờ."""
     import tempfile
 
     require(user, INTERNAL_ROLES | CLIENT_ROLES)
@@ -1847,6 +1935,22 @@ def _kiem_nhan(body: LabelIn):
         raise HTTPException(422, "Trạng thái hiệu lực không hợp lệ")
 
 
+def _ly_do_bo_qua_nhanh(it: LabelIn) -> str | None:
+    """Kiểm THUẦN một dòng duyệt nhanh (không chạm CSDL): trả lý do bỏ qua, hoặc
+    None nếu dòng hợp lệ. Gồm cả ngày sai — trước 11/11/2026 _ngay_hop_le ném
+    422 GIỮA vòng lặp nên một ngày gõ nhầm làm rớt cả lô 200 tài liệu, trái với
+    lời hứa "bỏ qua và báo lý do" của endpoint."""
+    try:
+        _kiem_nhan(it)
+        _ngay_hop_le(it.ngay_ban_hanh, "Ngày ban hành")
+        _ngay_hop_le(it.ngay_hieu_luc, "Ngày hiệu lực")
+    except HTTPException as e:
+        if it.access_level == "client" and it.client_id is None:
+            return 'Mức "Hồ sơ khách hàng" chưa chọn khách hàng sở hữu'
+        return str(e.detail)
+    return None
+
+
 class GoiYLyDoIn(BaseModel):
     content: str
 
@@ -1926,13 +2030,9 @@ def review_duyet_nhanh(body: NhanhIn, user=Depends(current_user)):
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
             for it in items:
-                if it.access_level == "client" and it.client_id is None:
-                    bo_qua.append({"id": it.id,
-                                   "ly_do": 'Mức "Hồ sơ khách hàng" chưa chọn khách hàng sở hữu'})
-                    continue
-                if (it.trang_thai_hieu_luc
-                        and it.trang_thai_hieu_luc not in van_ban.TRANG_THAI_HIEU_LUC):
-                    bo_qua.append({"id": it.id, "ly_do": "Trạng thái hiệu lực không hợp lệ"})
+                ly_do = _ly_do_bo_qua_nhanh(it)
+                if ly_do:
+                    bo_qua.append({"id": it.id, "ly_do": ly_do})
                     continue
                 cur.execute("""SELECT 1 FROM documents
                                 WHERE id=%s AND NOT label_verified
@@ -1940,8 +2040,19 @@ def review_duyet_nhanh(body: NhanhIn, user=Depends(current_user)):
                 if not cur.fetchone():
                     bo_qua.append({"id": it.id, "ly_do": "Không còn trong hàng chờ duyệt"})
                     continue
-                if _ghi_nhan_duyet(cur, it.id, it):
-                    cham_luat = True
+                # Điểm lưu riêng cho từng dòng: lỗi CSDL của MỘT tài liệu (nhãn
+                # trái ràng buộc CHECK…) chỉ huỷ dòng đó, không làm hỏng cả lô.
+                try:
+                    with conn.transaction():
+                        if _ghi_nhan_duyet(cur, it.id, it):
+                            cham_luat = True
+                except HTTPException as e:
+                    bo_qua.append({"id": it.id, "ly_do": str(e.detail)})
+                    continue
+                except Exception:  # noqa: BLE001
+                    log.exception("duyet-nhanh: tài liệu %s ghi lỗi", it.id)
+                    bo_qua.append({"id": it.id, "ly_do": "Lỗi khi ghi nhãn — hãy duyệt riêng tài liệu này"})
+                    continue
                 da_duyet.append(it.id)
             # Soi lại hiệu lực MỘT lần cho cả lô — chạy theo từng tài liệu là
             # quét lại toàn bộ bảng quan hệ hàng trăm lần cho một cú bấm.
@@ -1963,6 +2074,7 @@ def learn_pending(user=Depends(current_user), limit: int = 30):
     người báo cáo để admin biết sai ở đâu. Gộp nhiều báo cáo cho cùng một câu
     thành một dòng."""
     require_reviewer(user)
+    limit = _kep_limit(limit, 500)
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
             cur.execute("""
@@ -1994,6 +2106,20 @@ class LearnIn(BaseModel):
     access_level: str = "internal"
 
 
+def _noi_dung_hoi_dap(question, answer) -> str:
+    """Nội dung đoạn tri thức hỏi-đáp. Không thấy câu hỏi (tin đầu hội thoại bị
+    xoá, câu trả lời mở đầu) thì chỉ ghi phần trả lời — f-string trơn từng ghi
+    "HỎI: None" vào kho, và chữ "None" đó đi vào embedding lẫn prompt."""
+    q = (question or "").strip()
+    a = (answer or "").strip()
+    return f"HỎI: {q}\n\nTRẢ LỜI:\n{a}" if q else f"TRẢ LỜI:\n{a}"
+
+
+def _tieu_de_hoi_dap(question, answer, tien_to: str = "Hỏi đáp") -> str:
+    q = " ".join((question or "").split())
+    return f"{tien_to}: {(q or ' '.join((answer or '').split()))[:60]}"
+
+
 @app.post("/learn/{message_id}")
 def learn_review(message_id: int, body: LearnIn, user=Depends(current_user)):
     require_reviewer(user)
@@ -2018,39 +2144,58 @@ def learn_review(message_id: int, body: LearnIn, user=Depends(current_user)):
         with conn.cursor() as cur:
             cur.execute("""SELECT m.content,
                            (SELECT content FROM messages WHERE conversation_id=m.conversation_id
-                            AND role='user' AND id<m.id ORDER BY id DESC LIMIT 1)
+                            AND role='user' AND id<m.id ORDER BY id DESC LIMIT 1),
+                           m.role, m.review_status
                            FROM messages m WHERE m.id=%s""", (message_id,))
             row = cur.fetchone()
-            if not row:
-                raise HTTPException(404, "Không thấy tin nhắn")
-            answer_text, question = row
+            # Chỉ câu TRẢ LỜI của trợ lý mới nạp được: trước 11/11/2026 gửi id
+            # một câu HỎI của người dùng là nạp nguyên văn câu hỏi thành tri thức.
+            if not row or row[2] != "assistant":
+                raise HTTPException(404, "Không thấy câu trả lời")
+            answer_text, question, _, trang_thai = row
+    if trang_thai != "pending":
+        raise HTTPException(409, "Câu trả lời này đã được xử lý")
+    # GIÀNH QUYỀN XỬ LÝ bằng UPDATE … WHERE review_status='pending' RETURNING,
+    # trong CÙNG giao dịch với INSERT: trước 11/11/2026 kiểm trạng thái và ghi ở
+    # hai phiên khác nhau, bấm hai lần (hoặc hai người duyệt cùng lúc) là kho
+    # có hai bản "Hỏi đáp" trùng. Lượt thua nhận 409, không ghi gì.
     if body.action == "reject":
         with db.session(role="internal", admin=True) as conn:
             with conn.cursor() as cur:
                 cur.execute("""UPDATE messages SET review_status='rejected',reviewed_by=%s,
-                               reviewed_at=now() WHERE id=%s""", (user["id"], message_id))
+                               reviewed_at=now()
+                                WHERE id=%s AND role='assistant' AND review_status='pending'
+                               RETURNING id""", (user["id"], message_id))
+                if not cur.fetchone():
+                    raise HTTPException(409, "Câu trả lời này đã được xử lý")
                 # Đóng luôn báo cáo đang chờ của tin nhắn này để không còn treo lại
                 cur.execute("""UPDATE answer_feedback SET status='rejected',reviewed_by=%s,
                                reviewed_at=now() WHERE message_id=%s AND status='pending'""",
                             (user["id"], message_id))
         return {"ok": True, "action": "rejected"}
     final = body.edited_content if body.action == "edit" else answer_text
-    content = f"HỎI: {question}\n\nTRẢ LỜI:\n{final}"
+    content = _noi_dung_hoi_dap(question, final)
     from app.models import embed
     vec = embed(content)
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
+            cur.execute("""UPDATE messages SET review_status=%s,reviewed_by=%s,reviewed_at=now(),
+                           edited_content=%s,edit_reason=%s
+                            WHERE id=%s AND role='assistant' AND review_status='pending'
+                           RETURNING id""",
+                        ("edited" if body.action == "edit" else "approved",
+                         user["id"], body.edited_content, body.edit_reason, message_id))
+            if not cur.fetchone():
+                raise HTTPException(409, "Câu trả lời này đã được xử lý")
             cur.execute("""INSERT INTO documents (title,doc_type,access_level,approved,label_verified)
                            VALUES (%s,'advisory',%s,true,true) RETURNING id""",
-                        (f"Hỏi đáp: {(question or '')[:60]}", body.access_level))
+                        (_tieu_de_hoi_dap(question, final), body.access_level))
             doc_id = cur.fetchone()[0]
             cur.execute("""INSERT INTO chunks (document_id,chunk_index,content,access_level,doc_type,embedding)
                            VALUES (%s,0,%s,%s,'advisory',%s)""",
                         (doc_id, content, body.access_level, json.dumps(vec)))
-            cur.execute("""UPDATE messages SET review_status=%s,reviewed_by=%s,reviewed_at=now(),
-                           edited_content=%s,edit_reason=%s,promoted_doc_id=%s WHERE id=%s""",
-                        ("edited" if body.action == "edit" else "approved",
-                         user["id"], body.edited_content, body.edit_reason, doc_id, message_id))
+            cur.execute("UPDATE messages SET promoted_doc_id=%s WHERE id=%s",
+                        (doc_id, message_id))
             # Đã nạp bản chuẩn vào kho → đóng báo cáo đang chờ của tin nhắn này
             cur.execute("""UPDATE answer_feedback SET status='applied',reviewed_by=%s,
                            reviewed_at=now() WHERE message_id=%s AND status='pending'""",
@@ -2126,7 +2271,8 @@ def users_list(user=Depends(current_user)):
                                   u.api_key_at, u.client_id, c.name, c.code,
                                   u.monthly_quota, u.used_this_month, u.features,
                                   coalesce(u.must_change_password, false),
-                                  u.last_login_at, u.created_at
+                                  u.last_login_at, u.created_at,
+                                  coalesce(u.can_delete_docs, false)
                              FROM users u LEFT JOIN clients c ON c.id=u.client_id
                             ORDER BY u.id""")
             rows = cur.fetchall()
@@ -2149,6 +2295,8 @@ def users_list(user=Depends(current_user)):
              "must_change_password": r[15],
              "last_login_at": str(r[16])[:16] if r[16] else None,
              "created_at": str(r[17])[:10] if r[17] else None,
+             "can_delete_docs": co_quyen_xoa({"role": r[3],
+                                              "can_delete_docs": len(r) > 18 and r[18]}),
              "department_ids": phong.get(r[0], []),
              "head_of": truong.get(r[0], [])}
             for r in rows]
@@ -2322,6 +2470,10 @@ def users_add(body: UserIn, user=Depends(current_user)):
     ho_ten = " ".join((body.full_name or "").split())
     if not ho_ten:
         raise HTTPException(422, "Thiếu họ tên")
+    # Cùng biên với cửa sửa hạn mức: số âm lọt vào là "<= 0 = không giới hạn"
+    # — một lỗi gõ dấu trừ thành tài khoản khách hỏi vô hạn (11/11/2026).
+    if not (0 <= (body.monthly_quota or 0) <= 100000):
+        raise HTTPException(422, "Hạn mức câu hỏi/tháng phải trong khoảng 0–100.000")
     # Vai khách BẮT BUỘC gắn hồ sơ khách; vai nội bộ không được gắn.
     _kiem_tra_vai_va_khach(body.role, body.client_id)
     features = quyen_tinh_nang.chuan_hoa(body.features)
@@ -2463,7 +2615,10 @@ def users_reset_password(uid: int, body: ResetPwIn, user=Depends(current_user)):
                 mat_khau_tam = body.new_password
             else:
                 mat_khau_tam = auth.new_temp_password()
-            cur.execute("""UPDATE users SET password_hash=%s, must_change_password=true
+            # password_changed_at: mọi phiên đang mở của tài khoản này rơi ra
+            # ngay — đặt lại mật khẩu thường vì nghi lộ.
+            cur.execute("""UPDATE users SET password_hash=%s, must_change_password=true,
+                                  password_changed_at=now()
                             WHERE id=%s""", (auth.hash_password(mat_khau_tam), uid))
         db.audit(conn, user["id"], "reset_password", "users", uid, {})
     return {"ok": True, "user_id": uid, "mat_khau_tam": mat_khau_tam}
@@ -2480,6 +2635,25 @@ def users_set_review(uid: int, grant: bool, user=Depends(current_user)):
                 raise HTTPException(404, "Không thấy người dùng")
         db.audit(conn, user["id"], "set_review_perm", "users", uid, {"grant": grant})
     return {"ok": True, "user_id": uid, "can_review": grant}
+
+
+@app.post("/users/{uid}/delete-permission")
+def users_set_delete(uid: int, grant: bool, user=Depends(current_user)):
+    """Admin cấp/thu quyền GỠ tài liệu khỏi kho cho một nhân viên (15/11/2026).
+    Gỡ = bot xoá ngay phần đã học, tệp gốc sang thùng đã gỡ (khôi phục được).
+    Tài khoản khách không cấp được — chặn ở đây lẫn ở co_quyen_xoa."""
+    require(user, {"admin"})
+    with db.session(role="internal", admin=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT role FROM users WHERE id=%s", (uid,))
+            r = cur.fetchone()
+            if not r:
+                raise HTTPException(404, "Không thấy người dùng")
+            if grant and r[0] not in INTERNAL_ROLES:
+                raise HTTPException(400, "Không cấp quyền xoá tài liệu cho tài khoản khách")
+            cur.execute("UPDATE users SET can_delete_docs=%s WHERE id=%s", (grant, uid))
+        db.audit(conn, user["id"], "set_delete_perm", "users", uid, {"grant": grant})
+    return {"ok": True, "user_id": uid, "can_delete_docs": grant or r[0] == "admin"}
 
 
 @app.post("/users/{uid}/finance-permission")
@@ -2528,8 +2702,12 @@ def users_revoke_api_key(uid: int, user=Depends(current_user)):
     require(user, {"admin"})
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
-            cur.execute("UPDATE users SET api_key_hash=NULL, api_key_at=NULL WHERE id=%s",
-                        (uid,))
+            cur.execute("""UPDATE users SET api_key_hash=NULL, api_key_at=NULL
+                            WHERE id=%s RETURNING id""", (uid,))
+            # Tài khoản không tồn tại → 404 như các cửa /users/{uid} khác; trước
+            # 11/11/2026 vẫn trả ok và ghi nhật ký "thu hồi" cho một id ma.
+            if not cur.fetchone():
+                raise HTTPException(404, "Không thấy tài khoản")
         db.audit(conn, user["id"], "revoke_api_key", "users", uid, {})
     return {"ok": True, "user_id": uid}
 
@@ -2667,6 +2845,10 @@ def drive_sync_status(user=Depends(current_user)):
     còn khai DRIVE_FOLDER_ID thì vẫn là bộ quét Drive (app/auto_learn.py). Cả
     hai ghi chung một khoá trạng thái, phân biệt bằng trường `source`.
 
+    Nhánh "drive" GIỮ LẠI có chủ ý (rà soát 11/11/2026): auto_learn.FOLDER_ID
+    còn sống và local_learn TỰ DỪNG khi .env còn DRIVE_FOLDER_ID — lúc đó bộ
+    đang chạy thật là bộ Drive, thẻ trạng thái phải nói đúng như vậy.
+
     Đây là nơi admin biết bot đã học file nào, file nào bị bỏ qua và lý do —
     không cần SSH vào máy chủ xem log."""
     require_reviewer(user)
@@ -2689,7 +2871,8 @@ def drive_sync_status(user=Depends(current_user)):
 
 
 def _open_ingest_failures(limit: int = 200):
-    """Tài liệu có trong Drive nhưng chưa học được, kèm cách sửa."""
+    """Tệp có trong kho tài liệu (thư mục trên máy chủ) nhưng chưa học được,
+    kèm cách sửa. Cột drive_file_id giữ tên cũ — nay là khoá tệp local:…"""
     try:
         with db.session(role="internal", admin=True) as conn:
             with conn.cursor() as cur:
@@ -2822,10 +3005,58 @@ def kho_ho_so_khach_tep(user=Depends(current_user), path: str = ""):
 
 @app.post("/kho/go")
 def kho_go(body: KhoGoBody, user=Depends(current_user)):
-    """Gỡ tài liệu khỏi kho: chỉ admin — bot ngừng dùng ngay, file chuyển sang
-    thùng đã gỡ (không xoá hẳn)."""
-    require(user, {"admin"})
+    """Gỡ tài liệu khỏi kho: admin hoặc người được cấp quyền xoá (15/11/2026) —
+    bot xoá ngay phần đã học, file chuyển sang thùng đã gỡ (không xoá hẳn)."""
+    require_xoa(user)
     return _kho_hoac_400(kho.go_tai_lieu, body.document_id, user["id"])
+
+
+# ---------- Phiên bản khi tải trùng tên (app/phien_ban_kho.py, 15/11/2026) ----------
+@app.get("/kho/phien-ban")
+def kho_phien_ban(path: str, user=Depends(current_user)):
+    """Các bản đã lưu của một tệp trong kho + bản đang dùng (phần tử cuối)."""
+    require_reviewer(user)
+    return _kho_hoac_400(phien_ban_kho.danh_sach, path)
+
+
+@app.get("/kho/phien-ban/tai")
+def kho_phien_ban_tai(path: str, so: int, user=Depends(current_user)):
+    """Tải nguyên tệp của một phiên bản. Cùng quyền với cây kho (người duyệt
+    thấy mọi tệp trong cây) — vai khách không bao giờ tới được đây."""
+    require_reviewer(user)
+    p, ten = _kho_hoac_400(phien_ban_kho.tep, path, so)
+    with db.session(role="internal", admin=True) as conn:
+        db.audit(conn, user["id"], "kho_tai_phien_ban", None, None, {"path": path, "so": so})
+    # Tệp trong kho giữ nguyên tên; bản tải về mang số bản ('abc (v1).doc') để
+    # người dùng không nhầm bản cũ với bản đang dùng (15/11/2026).
+    return FileResponse(p, filename=tich_hop.ten_kem_phien_ban(ten, so),
+                        media_type="application/octet-stream")
+
+
+class KhoKhoiPhucBody(BaseModel):
+    path: str
+    so: int
+
+
+@app.post("/kho/phien-ban/khoi-phuc")
+async def kho_phien_ban_khoi_phuc(body: KhoKhoiPhucBody, user=Depends(current_user)):
+    """Đưa một bản cũ thành bản đang dùng; bản hiện tại được lưu thành phiên
+    bản trước rồi tệp được học lại (bot chỉ dùng bản vừa khôi phục)."""
+    require_reviewer(user)
+    from fastapi.concurrency import run_in_threadpool
+    try:
+        r = await run_in_threadpool(phien_ban_kho.khoi_phuc, body.path, body.so, user["id"])
+    except kho.LoiKho as e:
+        raise HTTPException(400, str(e))
+    if r.get("ket_qua") != "da_khoi_phuc":
+        return {"ok": True, **r}
+    fut = kho.gui_hoc(body.path, user["id"])
+    try:
+        r.update(await _cho_hoc(fut, time.monotonic() + KHO_HOC_CHO_GIAY))
+    except kho.LoiKho as e:
+        r.update({"ok": False, "loi": str(e), "da_luu": True})
+    r.setdefault("ok", True)
+    return r
 
 
 class KhoHocBody(BaseModel):
@@ -3001,7 +3232,11 @@ async def kho_tai_len(
          đọc phải tệp đang ghi dở.
       3. Học trong luồng nền của kho (kho.gui_hoc), chờ tới KHO_HOC_CHO_GIAY
          cho CẢ lượt; tệp chưa xong báo "đang học" và vẫn học tiếp.
+      4. (15/11/2026) Tệp trùng tên với tệp đang có = phiên bản mới
+         (phien_ban_kho.thay_ban), mỗi kết quả mang ket_qua 'moi' |
+         'phien_ban_moi' (+ phien_ban_luu) | 'khong_doi'.
     """
+    from fastapi.concurrency import run_in_threadpool
     require_reviewer(user)
     if len(files) > 20:
         raise HTTPException(400, "Mỗi lần tối đa 20 file")
@@ -3044,14 +3279,34 @@ async def kho_tai_len(
             ket_qua.append({"filename": safe, "ok": False,
                             "loi": f"Tệp vượt quá {MAX_UPLOAD_MB} MB"})
             continue
+        ket = {"ket_qua": "moi"}
         try:
-            kho.dat_vao_cho(tam, dest)
+            if dest.is_file():
+                # Trùng tên = PHIÊN BẢN MỚI (15/11/2026): bản đang dùng được lưu
+                # lại, tệp mới thay vào đúng chỗ, bot bỏ ngay phần đã học từ bản
+                # cũ. Băm md5 + chép tệp lớn nên chạy ngoài event loop.
+                ket = await run_in_threadpool(phien_ban_kho.thay_ban, tam, dest, user["id"])
+            else:
+                kho.dat_vao_cho(tam, dest)
         except kho.LoiKho as e:
             ket_qua.append({"filename": safe, "ok": False, "loi": str(e)})
             continue
+        except Exception:  # noqa: BLE001 — một tệp lỗi máy không được nuốt cả lượt
+            tam.unlink(missing_ok=True)
+            log.exception("kho/tai-len: lưu phiên bản %s lỗi", safe)
+            ket_qua.append({"filename": safe, "ok": False,
+                            "loi": "Lỗi máy khi lưu phiên bản — bản đang dùng còn nguyên, thử lại sau."})
+            continue
         rel = kho.rel_cua(dest)
-        r = {"filename": safe, "bytes": size, "path": rel}
+        r = {"filename": safe, "bytes": size, "path": rel, **ket}
         ket_qua.append(r)
+        if ket.get("ket_qua") == "khong_doi":
+            # Không học lại — trả trạng thái của bản đang dùng để giao diện hiện
+            # đúng nhãn (thiếu trường này thì nhãn rơi về "lỗi học").
+            cu = kho._tai_lieu_theo_khoa([kho.LOCAL_PREFIX + rel]).get(kho.LOCAL_PREFIX + rel)
+            r.update({"ok": True, "document_id": (cu or {}).get("id"),
+                      "trang_thai": kho.trang_thai_file(cu, dest.suffix)})
+            continue
         dang_cho.append((r, kho.gui_hoc(rel, user["id"], auto_approve=bool(auto_approve))))
     for r, fut in dang_cho:
         try:
@@ -3321,21 +3576,32 @@ def clients_list(user=Depends(current_user)):
     return [{"id": r[0], "name": r[1], "code": r[2], "department": r[3]} for r in rows]
 
 
-@app.get("/clients/{client_id}/360")
-def client_dossier(client_id: int, user=Depends(current_user)):
-    """HỒ SƠ 360° của một khách. Chỉ Ban QT hoặc người cùng phòng khách."""
-    require(user, INTERNAL_ROLES)
+def _phong_cho_phep(user, client_dept) -> bool:
+    """Khách chưa gán phòng (NULL) coi như dùng chung — mọi nội bộ xem được."""
+    return bool(user["is_banqt"] or client_dept is None
+                or client_dept in (user["dept_ids"] or []))
+
+
+def _kiem_phong_khach(user, client_id: int):
+    """404 nếu khách không tồn tại, 403 nếu khách thuộc phòng khác; trả phòng
+    của khách. Dùng chung cho XEM và SỬA hồ sơ 360° — trước 11/11/2026 cửa sửa
+    không kiểm phòng: trưởng phòng A ghi đè cảnh báo của khách phòng B."""
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT department_id FROM clients WHERE id=%s", (client_id,))
             row = cur.fetchone()
     if not row:
         raise HTTPException(404, "Không thấy khách hàng")
-    client_dept = row[0]
-    # Khách chưa gán phòng (NULL) coi như dùng chung — mọi nội bộ xem được.
-    if (not user["is_banqt"] and client_dept is not None
-            and client_dept not in (user["dept_ids"] or [])):
+    if not _phong_cho_phep(user, row[0]):
         raise HTTPException(403, "Khách hàng này thuộc phòng khác — không có quyền xem")
+    return row[0]
+
+
+@app.get("/clients/{client_id}/360")
+def client_dossier(client_id: int, user=Depends(current_user)):
+    """HỒ SƠ 360° của một khách. Chỉ Ban QT hoặc người cùng phòng khách."""
+    require(user, INTERNAL_ROLES)
+    client_dept = _kiem_phong_khach(user, client_id)
     dossier = rag.client_360(client_id, user["dept_ids"], user["is_banqt"])
     if not dossier:
         raise HTTPException(404, "Không dựng được hồ sơ")
@@ -3417,6 +3683,7 @@ def alerts_list(user=Depends(current_user), limit: int = 100):
     Tính trực tiếp từ view v_matter_alerts nên luôn đúng tại thời điểm gọi.
     Bảng matters không có RLS → phải tự lọc theo phòng ban ở đây."""
     require(user, INTERNAL_ROLES)
+    limit = _kep_limit(limit, 1000)
     sql = """SELECT matter_id, matter_code, matter_title, matter_type, status,
                     deadline, days_left, client_id, client_name, client_code,
                     kind, severity, last_doc_at
@@ -3456,8 +3723,10 @@ class ProfileIn(BaseModel):
 @app.post("/clients/{client_id}/profile")
 def update_client_profile(client_id: int, body: ProfileIn, user=Depends(current_user)):
     """Cập nhật (train) hồ sơ 360°: lịch sử, vấn đề, cảnh báo, gợi ý.
-    Chỉ người có quyền duyệt."""
+    Chỉ người có quyền duyệt, và phải cùng phòng với khách như cửa xem."""
     require_reviewer(user)
+    require(user, INTERNAL_ROLES)
+    _kiem_phong_khach(user, client_id)
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
             cur.execute("""INSERT INTO client_profiles
@@ -3532,11 +3801,16 @@ def health(request: Request):
     from app.models import check_models
     st = check_models()
     out = {"database": db.check_connection(), **st}
-    truc_tiep = (not request.headers.get("x-forwarded-for")
-                 and (request.client.host if request.client else "") in ("127.0.0.1", "::1"))
-    if truc_tiep:
+    if _goi_truc_tiep(request):
         return out
     return {k: bool(out.get(k)) for k in ("database", "ollama", "llm", "embed")}
+
+
+def _goi_truc_tiep(request: Request) -> bool:
+    """Gọi thẳng trên máy chủ (127.0.0.1, không qua nginx/Cloudflare)."""
+    return (not request.headers.get("x-forwarded-for")
+            and not request.headers.get("cf-connecting-ip")
+            and (request.client.host if request.client else "") in ("127.0.0.1", "::1"))
 
 
 # ---- Đọc giấy tờ cho web Đăng ký kinh doanh -------------------------------------
@@ -3579,10 +3853,15 @@ async def dkkd_extract_documents(request: Request):
 
 
 @app.get("/dkkd/status")
-def dkkd_status():
+def dkkd_status(request: Request):
     """Cho IT kiểm nhanh: model đã pull chưa, đang nằm trong VRAM không, đã khai
-    origin chưa. Không lộ gì ngoài tên model (như /health)."""
-    return dkkd_extract.status()
+    origin chưa. Cùng chốt F-03 với /health (11/11/2026): từ Internet chỉ còn cờ
+    đúng/sai — tên model, keep_alive và nguyên văn lỗi Ollama (lộ địa chỉ nội bộ)
+    là thông tin trinh sát. Gọi thẳng trên máy chủ thì trả đủ."""
+    st = dkkd_extract.status()
+    if _goi_truc_tiep(request):
+        return st
+    return {k: bool(st.get(k)) for k in ("enabled", "ollama", "pulled", "loaded")}
 
 
 @app.get("/models")
@@ -3683,18 +3962,15 @@ def models_benchmark(user=Depends(current_user), model: str | None = None):
 
 
 # ---------- 8a. TỆP: TẢI LÊN / TẢI VỀ QUA WEB ----------
-# Khác /upload (nhận text đã trích sẵn, chỉ dùng được .txt): các endpoint dưới đây
-# nhận TỆP THẬT (pdf/docx/...), tự lưu vào đúng thư mục trên server, tự trích văn
+# Các endpoint dưới đây nhận TỆP THẬT (pdf/docx/...), tự lưu vào đúng thư mục trên server, tự trích văn
 # bản + OCR nếu là bản scan, rồi nạp vào kho. Không cần SSH, không cần chép tay.
 
 DATA_RAW = Path(os.getenv("DATA_RAW", "./data/raw"))
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "50"))
-# .doc (Word 97) nhận như bộ quét kho và /kho/tai-len — trước 03/10/2026 riêng
-# đường "Nạp tài liệu vào kho" từ chối .doc (F-15).
-ALLOWED_UPLOAD_EXT = {".pdf", ".docx", ".doc", ".xlsx", ".csv", ".txt", ".md",
-                      # Ảnh chụp giấy tờ (CCCD, sơ yếu, CV…) — đọc bằng OCR,
-                      # luôn vào hàng chờ duyệt vì OCR có thể sai ký tự.
-                      ".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp"}
+# Đúng bộ đuôi của bộ quét kho — THAM CHIẾU, không chép tay: trước 03/10/2026
+# bản chép tay ở đây thiếu .doc nên riêng đường "Nạp tài liệu vào kho" từ chối
+# Word 97 (F-15). Ảnh (CCCD, sơ yếu…) đọc bằng OCR, vào hàng chờ duyệt.
+from app.ingest import SUPPORTED_EXTENSIONS as ALLOWED_UPLOAD_EXT  # noqa: E402
 
 
 def _safe_filename(name: str) -> str:
@@ -3727,6 +4003,12 @@ async def files_upload(
     if auto_approve:
         require_reviewer(user)
 
+    # doc_type đi thẳng vào ĐƯỜNG DẪN ghi tệp ở dưới: "../../x" hay đường dẫn
+    # tuyệt đối sẽ tạo thư mục và ghi tệp ra ngoài kho. Ràng buộc CHECK của
+    # CSDL chỉ chặn SAU khi tệp đã nằm trên đĩa.
+    if not re.fullmatch(r"[a-z0-9_]{1,40}", doc_type or ""):
+        raise HTTPException(422, "Loại tài liệu không hợp lệ")
+
     safe = _safe_filename(file.filename)
     ext = Path(safe).suffix.lower()
     if ext not in ALLOWED_UPLOAD_EXT:
@@ -3753,7 +4035,7 @@ async def files_upload(
         await file.close()
 
     from fastapi.concurrency import run_in_threadpool
-    from app.ingest import ingest_file
+    from app.ingest import ExtractionError, ingest_file
     try:
         # Trích + OCR + nhúng chạy trong threadpool — gọi thẳng trong hàm async
         # là treo event loop, cả trang web đứng theo tới khi học xong.
@@ -3763,9 +4045,18 @@ async def files_upload(
             department_id=department_id, matter_id=matter_id,
             approved=auto_approve, label_verified=auto_approve, source_kind="web",
         )
-    except Exception as e:
+    except ExtractionError as e:
+        # Lỗi đọc tệp có câu tiếng Việt viết sẵn cho người dùng (tệp hỏng, có
+        # mật khẩu…) — đưa nguyên câu đó.
         dest.unlink(missing_ok=True)
-        raise HTTPException(500, f"Không nạp được tài liệu: {e}")
+        raise HTTPException(400, f"Không nạp được tài liệu: {e}")
+    except Exception:
+        # Lỗi khác (CSDL, model) KHÔNG đưa nguyên văn ra ngoài: trước 11/11/2026
+        # câu báo lộ tên bảng/ràng buộc/đường dẫn. Chi tiết nằm ở log máy chủ.
+        dest.unlink(missing_ok=True)
+        log.exception("files/upload: nạp %s lỗi", safe)
+        raise HTTPException(500, "Không nạp được tài liệu do lỗi máy chủ. "
+                                 "Vui lòng thử lại hoặc báo quản trị viên.")
 
     if not doc_id:
         dest.unlink(missing_ok=True)
@@ -3799,6 +4090,8 @@ async def files_upload(
                  {"file": safe, "bytes": size, "auto_approve": auto_approve,
                   "tu_duyet": tu_duyet_ly_do})
 
+    thay_the = _thay_ban_cung_ten_tai_len(doc_id, doc_type, client_id, safe, user["id"])
+
     if actual_approved:
         note = ("Đã nạp vào kho (tự duyệt: tỉ lệ chữ đọc lỗi dưới ngưỡng)."
                 if tu_duyet_ly_do else "Đã nạp vào kho.")
@@ -3807,9 +4100,63 @@ async def files_upload(
                 "chờ duyệt, cần người duyệt soát nội dung trước khi dùng.")
     else:
         note = "Đã vào hàng chờ duyệt nhãn."
+    if thay_the:
+        note += (f" Đây là phiên bản mới của tệp cùng tên đã nạp trước (thay {len(thay_the)} "
+                 "bản cũ) — bot chỉ dùng bản mới này.")
     return {"ok": True, "document_id": doc_id, "filename": safe, "bytes": size,
             "stored_path": str(dest),
-            "extraction_status": extraction_status, "note": note}
+            "extraction_status": extraction_status, "note": note, "thay_the": thay_the}
+
+
+_TEN_TAI_LEN_RE = re.compile(r"^[0-9a-f]{8}_(?P<ten>.+)$")
+
+
+def _thay_ban_cung_ten_tai_len(doc_id: int, doc_type: str, client_id, ten: str,
+                               user_id) -> list:
+    """/files/upload lưu tệp dưới tên '<8 hex>_<tên gốc>' nên tải lại cùng tên
+    trước đây thành HAI tài liệu và bot dùng cả hai. Từ 15/11/2026 cùng tên +
+    cùng loại + cùng khách = phiên bản mới: SAU KHI bản mới nạp xong (nạp hỏng
+    thì bản cũ vẫn là bản mới nhất), gỡ các bản cũ — bot xoá phần đã học của
+    chúng, tệp gốc sang thùng đã gỡ. Trả [{document_id, title}] đã thay."""
+    mau = "%" + ("_" + ten).replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_")
+    with db.session(role="internal", admin=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""SELECT id, title, source_path FROM documents
+                            WHERE source_kind='web' AND doc_type=%s
+                              AND client_id IS NOT DISTINCT FROM %s::int
+                              AND coalesce(active,true) AND id <> %s
+                              AND source_path LIKE %s""",
+                        (doc_type, client_id, doc_id, mau))
+            rows = cur.fetchall()
+    out = []
+    for cu_id, tieu_de, sp in rows:
+        p = Path(str(sp or "").replace("\\", "/"))
+        m = _TEN_TAI_LEN_RE.match(p.name)
+        # Chỉ tệp nạp qua chính cửa này (thư mục uploads/<loại>/…), đúng tên gốc.
+        if not m or m.group("ten") != ten or "uploads" not in p.parts:
+            continue
+        try:
+            kho.go_tai_lieu(cu_id, user_id)
+        except kho.LoiKho:
+            continue
+        out.append({"document_id": cu_id, "title": tieu_de})
+    if out:
+        with db.session(role="internal", admin=True) as conn:
+            db.audit(conn, user_id, "web_upload_thay_ban", "documents", doc_id,
+                     {"file": ten, "thay_the": [x["document_id"] for x in out]})
+    return out
+
+
+def _mo_duoc_theo_trang_thai_duyet(user, approved, label_verified) -> bool:
+    """Tài liệu chưa qua cổng người duyệt (approved + label_verified — đúng cổng
+    RAG dùng) chỉ người duyệt mới mở. Nhãn 'công khai' của tài liệu chờ duyệt là
+    nhãn MÁY gắn, có thể sai: trước 11/11/2026 khách dò id là mở được tài liệu
+    chờ duyệt bị gắn nhầm. Trả 404 như không tồn tại để không xác nhận id."""
+    role = user.get("role")
+    # Cờ can_review chỉ có nghĩa với nhân viên — vai khách lỡ mang cờ cũng không mở.
+    if role == "admin" or (role in INTERNAL_ROLES and user.get("can_review")):
+        return True
+    return bool(approved) and bool(label_verified)
 
 
 def _original_file(doc_id: int, user) -> tuple[Path, str]:
@@ -3828,12 +4175,13 @@ def _original_file(doc_id: int, user) -> tuple[Path, str]:
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
             cur.execute("""SELECT d.title, d.source_path, d.access_level, d.department_id,
-                                  d.doc_type, d.client_id, dep.name
+                                  d.doc_type, d.client_id, dep.name,
+                                  coalesce(d.approved, false), coalesce(d.label_verified, false)
                              FROM documents d
                              LEFT JOIN departments dep ON dep.id=d.department_id
-                            WHERE d.id=%s""", (doc_id,))
+                            WHERE d.id=%s AND coalesce(d.active, true)""", (doc_id,))
             row = cur.fetchone()
-    if not row:
+    if not row or not _mo_duoc_theo_trang_thai_duyet(user, row[7], row[8]):
         raise HTTPException(404, "Không thấy tài liệu")
 
     doc = {"id": doc_id, "access_level": row[2], "department_id": row[3], "doc_type": row[4],
@@ -3885,13 +4233,14 @@ def files_download(doc_id: int, user=Depends(current_user)):
             content=xem_truoc.docx_tu_markdown(xem_truoc.doc_markdown(resolved), title),
             media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
-    return FileResponse(resolved, filename=resolved.name.split("_", 1)[-1])
+    return FileResponse(resolved, filename=re.sub(r"^[0-9a-f]{8}_", "", resolved.name))
 
 
-# Các định dạng trình duyệt tự mở được — trả thẳng, không cần chuyển đổi.
-_INLINE_SUFFIXES = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".txt", ".md"}
-# Định dạng Office: chuyển sang PDF một lần bằng LibreOffice rồi cache lại.
-_CONVERT_SUFFIXES = {".docx", ".doc", ".xlsx", ".csv"}
+# Định dạng trình duyệt tự mở được, và định dạng Office đổi sang PDF bằng
+# LibreOffice: lấy THẲNG từ xem_truoc (cửa xem của CRM dùng chung) để hai cửa
+# xem không bao giờ lệch nhau về loại nào được phát inline.
+_INLINE_SUFFIXES = xem_truoc.HIEN_THANG
+_CONVERT_SUFFIXES = xem_truoc.DOI_SANG_PDF
 DATA_WORK = Path(os.getenv("DATA_WORK", "./data/work"))
 
 
@@ -3947,10 +4296,8 @@ def files_preview(doc_id: int, user=Depends(current_user)):
         except xem_truoc.LoiXemTruoc:
             pass
     if suffix in _INLINE_SUFFIXES:
-        media = {".pdf": "application/pdf", ".txt": "text/plain; charset=utf-8",
-                 ".md": "text/plain; charset=utf-8"}.get(suffix)
-        return FileResponse(resolved, media_type=media,
-                            filename=resolved.name.split("_", 1)[-1],
+        return FileResponse(resolved, media_type=_INLINE_SUFFIXES[suffix],
+                            filename=re.sub(r"^[0-9a-f]{8}_", "", resolved.name),
                             content_disposition_type="inline")
     if suffix in {".tif", ".tiff", ".bmp"} or suffix in _CONVERT_SUFFIXES:
         if suffix in {".tif", ".tiff", ".bmp"}:
@@ -4008,7 +4355,8 @@ def template_files(user=Depends(current_user)):
 def _fill_cua_toi(token: str, user):
     """File đã tạo là CỦA RIÊNG người tạo (chủ dự án 18/09/2026: "bản nháp
     hoặc tạo file… là của người đó, không xem được của nhau; chỉ admin được
-    toàn quyền").
+    toàn quyền"). Mã hiện cho cả admin LẪN Ban QT (is_banqt) mở file của người
+    khác — Ban QT vốn thấy mọi phòng ở mọi chốt khác.
 
     File sinh trước khi có chốt này không ghi chủ — vẫn cho mở (token là chuỗi
     32 ký tự ngẫu nhiên, chỉ người tạo mới có) và tất cả sẽ tự hết hạn trong 7
@@ -4027,7 +4375,8 @@ def _fill_cua_toi(token: str, user):
 @app.get("/template-fills/{token}/download")
 def template_fill_download(token: str, user=Depends(current_user)):
     """Tải file mẫu ĐÃ ĐIỀN chủ thể (tạo từ khung chat). File là hàng tạm
-    trong data/work/template_fills, của riêng người tạo, tự dọn sau 7 ngày."""
+    trong data/work/template_fills, tự dọn sau 7 ngày. Quyền mở: người tạo,
+    admin, Ban QT, hoặc file cũ không ghi chủ (xem _fill_cua_toi)."""
     require(user, INTERNAL_ROLES)
     from app import template_fill as _tf
     _fill_cua_toi(token, user)
@@ -4612,10 +4961,11 @@ def ho_so_da_luu_xoa(ma: str, user=Depends(current_user)):
     return {"ok": True}
 
 
-# ---------- 8b. CÀI ĐẶT AI (phong cách tư vấn, bản đồ Drive) ----------
+# ---------- 8b. CÀI ĐẶT AI (phong cách tư vấn, bản đồ thư mục kho) ----------
 @app.get("/settings")
 def settings_get(user=Depends(current_user)):
-    """Đọc toàn bộ cài đặt. Chỉ admin — đây là nơi chứa prompt và bản đồ Drive."""
+    """Đọc toàn bộ cài đặt. Chỉ admin — đây là nơi chứa prompt và bản đồ thư
+    mục kho (khoá drive_map, giữ tên từ thời Drive)."""
     require(user, {"admin"})
     return {"settings": settings.get_all(), "editable_keys": sorted(settings.EDITABLE_KEYS),
             "defaults": settings.DEFAULTS}
@@ -4698,6 +5048,7 @@ def feedback_retract(fid: int, user=Depends(current_user)):
 def feedback_pending(user=Depends(current_user), limit: int = 50):
     """Hàng chờ xử lý báo cáo. Chỉ admin hoặc người được cấp quyền duyệt."""
     require_reviewer(user)
+    limit = _kep_limit(limit, 500)
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
             cur.execute("""SELECT f.id, f.message_id, f.rating, f.note, f.created_at,
@@ -4755,18 +5106,33 @@ def feedback_review(fid: int, body: FeedbackReviewIn, user=Depends(current_user)
     message_id, answer_text, question = row
 
     doc_id = None
+    content = vec = None
     if body.action == "apply":
-        final = (body.corrected_answer or answer_text).strip()
+        final = (body.corrected_answer or answer_text or "").strip()
         if not final:
             raise HTTPException(400, "Nội dung nạp vào bộ nhớ không được để trống")
-        content = f"HỎI: {question}\n\nTRẢ LỜI:\n{final}"
+        content = _noi_dung_hoi_dap(question, final)
         from app.models import embed
-        vec = embed(content)
-        with db.session(role="internal", admin=True) as conn:
-            with conn.cursor() as cur:
+        vec = embed(content)          # chậm (gọi model) — làm TRƯỚC khi mở giao dịch
+
+    # Giành báo cáo bằng UPDATE … WHERE status='pending' RETURNING, rồi mới
+    # INSERT — tất cả trong MỘT giao dịch. Trước 11/11/2026 kiểm 'pending' và
+    # ghi ở các phiên khác nhau: bấm "Nạp" hai lần là kho có hai bản trùng.
+    with db.session(role="internal", admin=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""UPDATE answer_feedback
+                              SET status=%s, admin_note=%s, reviewed_by=%s, reviewed_at=now()
+                            WHERE id=%s AND status='pending'
+                           RETURNING id""",
+                        ("applied" if body.action == "apply" else "rejected",
+                         body.admin_note, user["id"], fid))
+            if not cur.fetchone():
+                raise HTTPException(409, "Báo cáo này đã được xử lý")
+            if body.action == "apply":
                 cur.execute("""INSERT INTO documents (title,doc_type,access_level,approved,label_verified)
                                VALUES (%s,'advisory',%s,true,true) RETURNING id""",
-                            (f"Hỏi đáp (từ báo cáo): {(question or '')[:60]}", body.access_level))
+                            (_tieu_de_hoi_dap(question, final, "Hỏi đáp (từ báo cáo)"),
+                             body.access_level))
                 doc_id = cur.fetchone()[0]
                 cur.execute("""INSERT INTO chunks (document_id,chunk_index,content,access_level,doc_type,embedding)
                                VALUES (%s,0,%s,%s,'advisory',%s)""",
@@ -4775,14 +5141,6 @@ def feedback_review(fid: int, body: FeedbackReviewIn, user=Depends(current_user)
                                reviewed_at=now(), edited_content=%s, promoted_doc_id=%s
                                WHERE id=%s""",
                             (user["id"], body.corrected_answer, doc_id, message_id))
-
-    with db.session(role="internal", admin=True) as conn:
-        with conn.cursor() as cur:
-            cur.execute("""UPDATE answer_feedback
-                              SET status=%s, admin_note=%s, reviewed_by=%s, reviewed_at=now()
-                            WHERE id=%s""",
-                        ("applied" if body.action == "apply" else "rejected",
-                         body.admin_note, user["id"], fid))
         db.audit(conn, user["id"], "review_feedback", "answer_feedback", fid,
                  {"action": body.action, "document_id": doc_id})
 
@@ -4950,7 +5308,11 @@ def tom_tat_audit(action: str, entity: str | None, entity_id, detail) -> str:
         "seed_accounts": "Tạo tài khoản ban đầu", "ra_soat_tai_khoan": "Rà soát tài khoản",
         "login": "Đăng nhập", "lead_create": "Khách để lại liên hệ",
         "lead_update": "Xử lý khách quan tâm", "legal_checklist": "Rà soát rủi ro hợp đồng",
-        "learn_review": "Duyệt câu trả lời (tự học)", "feedback_review": "Xử lý phản hồi",
+        # Khoá theo ĐÚNG tên action đang ghi (learn_review ghi "promote_to_kb",
+        # feedback_review ghi "review_feedback") — trước 11/11/2026 khoá đặt theo
+        # tên hàm nên hai dòng này luôn hiện mã thô.
+        "promote_to_kb": "Duyệt câu trả lời (tự học)", "review_feedback": "Xử lý phản hồi",
+        "send_feedback": "Gửi đánh giá câu trả lời",
     }.get(action, action)
     phu = []
     for k in ("question", "title", "file", "version", "edit_reason", "status", "model"):
@@ -4962,31 +5324,39 @@ def tom_tat_audit(action: str, entity: str | None, entity_id, detail) -> str:
     return dau + (" · " + ", ".join(phu) if phu else "")
 
 
+def _audit_dieu_kien(action: str, user_id, q: str) -> tuple[str, list]:
+    """Mệnh đề WHERE (chỉ cột của audit_log, bí danh a) + tham số — dùng chung
+    cho danh sách lẫn đếm tổng để hai số không lệch nhau."""
+    dk, params = ["true"], []
+    if action:
+        dk.append("a.action=%s"); params.append(action)
+    if user_id is not None:
+        dk.append("a.user_id=%s"); params.append(user_id)
+    if (q or "").strip():
+        dk.append("(a.detail::text ILIKE %s OR a.action ILIKE %s OR a.entity ILIKE %s)")
+        like = f"%{q.strip()}%"; params += [like, like, like]
+    return " AND ".join(dk), params
+
+
 @app.get("/audit")
 def audit_list(user=Depends(current_user), limit: int = 200, offset: int = 0,
                action: str = "", user_id: int | None = None, q: str = ""):
     _require_audit_viewer(user)
     limit = max(1, min(limit, 1000)); offset = max(0, offset)
-    sql = """SELECT a.id,a.user_id,u.full_name,u.email,a.action,a.entity,a.entity_id,
+    where, params = _audit_dieu_kien(action, user_id, q)
+    sql = ("""SELECT a.id,a.user_id,u.full_name,u.email,a.action,a.entity,a.entity_id,
                     a.detail,a.created_at, c.name
                FROM audit_log a
                LEFT JOIN users u ON u.id=a.user_id
                LEFT JOIN clients c ON c.id=u.client_id
-              WHERE true"""
-    params: list = []
-    if action:
-        sql += " AND a.action=%s"; params.append(action)
-    if user_id is not None:
-        sql += " AND a.user_id=%s"; params.append(user_id)
-    if q.strip():
-        sql += " AND (a.detail::text ILIKE %s OR a.action ILIKE %s OR a.entity ILIKE %s)"
-        like = f"%{q.strip()}%"; params += [like, like, like]
-    sql += " ORDER BY a.id DESC LIMIT %s OFFSET %s"; params += [limit, offset]
+              WHERE """ + where + " ORDER BY a.id DESC LIMIT %s OFFSET %s")
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
-            cur.execute(sql, params)
+            cur.execute(sql, params + [limit, offset])
             rows = cur.fetchall()
-            cur.execute("SELECT count(*) FROM audit_log")
+            # Tổng theo CÙNG bộ lọc — trước 11/11/2026 đếm cả bảng, lọc ra 3
+            # dòng mà giao diện vẫn chia trang theo hàng trăm nghìn.
+            cur.execute("SELECT count(*) FROM audit_log a WHERE " + where, params)
             tong = cur.fetchone()[0]
     items = []
     for r in rows:
@@ -5129,11 +5499,14 @@ def _van_ban_de_ra_soat(body: RaSoatIn, user) -> tuple[str, str]:
         with db.session(role="internal", admin=True) as conn:
             with conn.cursor() as cur:
                 cur.execute("""SELECT d.id,d.title,d.doc_type,d.access_level,d.client_id,
-                                      d.department_id,dep.name
+                                      d.department_id,dep.name,
+                                      coalesce(d.approved,false), coalesce(d.label_verified,false)
                                  FROM documents d LEFT JOIN departments dep ON dep.id=d.department_id
-                                WHERE d.id=%s""", (body.document_id,))
+                                WHERE d.id=%s AND coalesce(d.active,true)""",
+                            (body.document_id,))
                 d = cur.fetchone()
-                if not d:
+                # Cùng cổng với cửa mở tệp: đã gỡ, hoặc chờ duyệt với người không duyệt.
+                if not d or not _mo_duoc_theo_trang_thai_duyet(user, d[7], d[8]):
                     raise HTTPException(404, "Không thấy tài liệu")
                 doc = {"id": d[0], "title": d[1], "doc_type": d[2], "access_level": d[3],
                        "client_id": d[4], "department_id": d[5], "department_name": d[6]}
@@ -5153,16 +5526,30 @@ def _van_ban_de_ra_soat(body: RaSoatIn, user) -> tuple[str, str]:
 def _kem_can_cu_kho(muc: list[dict], user) -> None:
     """Gắn đoạn luật thật trong kho cho mục cảnh báo/thiếu — người đọc thấy
     nguyên văn điều luật, không chỉ số điều do danh mục gợi ý."""
+    # Tra kho bằng KÊNH THEO VAI (11/11/2026): trước đây khách cũng tra bằng
+    # kênh "internal" — RLS mở theo mức nội bộ — và kết quả không qua ma trận
+    # quyền mở. Khách đi kênh cổng khách (RLS mức khách, đúng mã khách); mọi
+    # vai sau đó còn qua loc_theo_quyen_mo như khung chat.
+    kenh = "internal" if user["role"] in INTERNAL_ROLES else "portal"
+    rules = rag.load_access_rules()
     dem = 0
     for m in muc:
         if m.get("trang_thai") == "dat" or dem >= RA_SOAT_TRA_LUAT_TOI_DA:
             continue
         dem += 1
         try:
-            rows = rag.retrieve(ra_soat_rui_ro.cau_hoi_tra_luat(m), "internal",
+            rows = rag.retrieve(ra_soat_rui_ro.cau_hoi_tra_luat(m), kenh,
+                                client_id=user.get("client_id") if kenh == "portal" else None,
                                 dept_ids=user["dept_ids"], is_banqt=user["is_banqt"],
+                                can_finance=user["can_finance"],
                                 doc_types=["law"], top_k=2, neighbours=False)
-        except Exception:
+            rows, _ = rag.loc_theo_quyen_mo(rows or [], user["role"], user["dept_ids"],
+                                            user["is_banqt"],
+                                            can_finance=user["can_finance"],
+                                            dept_codes=user["dept_codes"], rules=rules)
+        except Exception:  # noqa: BLE001 — thiếu căn cứ kho không làm hỏng bảng rà soát
+            # Ghi lại: lỗi SQL thật trước đây chỉ hiện ra là "không có căn cứ".
+            log.exception("ra-soat: tra căn cứ kho lỗi (user %s)", user.get("id"))
             rows = []
         m["can_cu_kho"] = [{
             "document_id": r.get("document_id"), "chunk_id": r.get("chunk_id"),
@@ -5249,8 +5636,6 @@ from app.tich_hop_api import build_router as _build_tich_hop_router
 app.include_router(_build_tich_hop_router(current_user, require, get_user, _tra_loi_portal,
                                           max_upload_mb=MAX_UPLOAD_MB, chay_nen=True))
 
-
 # ---------- 9. Giao diện quản trị ----------
-@app.get("/admin", response_class=HTMLResponse)
-def admin_page():
-    return ADMIN_HTML
+# Trang /admin một-tệp cũ (app/admin_ui.py) đã GỠ 11/11/2026: nó trả trang không
+# cần đăng nhập và không ai dùng nữa — quản trị nằm trong web app hds-ai-assistant.

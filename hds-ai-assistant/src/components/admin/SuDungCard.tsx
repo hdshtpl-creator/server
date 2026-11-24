@@ -3,6 +3,7 @@ import * as api from '../../api';
 import { useApp } from '../../context/AppContext';
 import type { SuDungNguoiDung } from '../../types';
 import { AlertTriangle, HardDrive, Loader2, RefreshCw } from 'lucide-react';
+import { dinhDangDungLuong } from '../../utils/chung';
 
 /**
  * "Ai đang dùng đến đâu" — bảng chỉ admin thấy (18/09/2026, chủ dự án: "chỉ
@@ -11,12 +12,9 @@ import { AlertTriangle, HardDrive, Loader2, RefreshCw } from 'lucide-react';
  * Cố ý chỉ hiện SỐ ĐẾM và dung lượng: hội thoại, bản nháp, file đã tạo vẫn là
  * của riêng từng người — admin thấy khối lượng, không đọc nội dung ở đây.
  */
-function dungLuong(bytes: number): string {
-  if (!bytes) return '0';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
+// Bảng này cố ý hiện "0" (không đơn vị) cho người chưa tốn gì — dễ lướt hơn
+// một cột toàn "0 B"; phần còn lại dùng chung bộ định dạng.
+const dungLuong = (bytes: number): string => (bytes ? dinhDangDungLuong(bytes) : '0');
 
 export const SuDungCard: React.FC = () => {
   const { showToast } = useApp();

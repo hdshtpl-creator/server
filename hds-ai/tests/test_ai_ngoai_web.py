@@ -61,11 +61,48 @@ class GhepLichSuTests(unittest.TestCase):
             {"role": "user", "content": "hkd đang được miễn bao nhiêu"},
             {"role": "assistant", "content": "Qwen: 500 triệu [Nguồn 1]", "evidence": self.EV_LUAT,
              "answer_mode": "grounded",
-             "ai_khac": {"trang_thai": "xong", "text": "Từ 2026 là 01 tỷ đồng [Nguồn 3].\n\n---\n*⚠ chân trang*"}},
+             "ai_khac": {"trang_thai": "xong", "scope": "law_only",
+                         "text": "Từ 2026 là 01 tỷ đồng [Nguồn 3].\n\n---\n*⚠ chân trang*"}},
         ]
         ls = ai_ngoai.ghep_lich_su(rows, "law_only", 6)
         self.assertEqual(ls, [("user", "hkd đang được miễn bao nhiêu"),
                               ("assistant", "Từ 2026 là 01 tỷ đồng.")])
+
+    def _mot_luot(self, khac, evidence=None):
+        return [{"role": "user", "content": "hợp đồng của khách này thế nào"},
+                {"role": "assistant", "content": "Qwen: theo HĐ [Nguồn 1]",
+                 "evidence": evidence if evidence is not None else self.EV_KHACH,
+                 "answer_mode": "grounded", "ai_khac": khac}]
+
+    def test_cau_tra_loi_ngoai_sinh_o_pham_vi_rong_hon_khong_gui_lai(self):
+        """A9 (11/11/2026): quản trị hẹp phạm vi xuống law_only thì câu trả lời
+        ngoài cũ sinh ở all_but_finance (có thể đã chép hồ sơ khách) không đi
+        theo lịch sử ra ngoài nữa."""
+        khac = {"trang_thai": "xong", "scope": "all_but_finance",
+                "text": "Hợp đồng Minh Phát hết hạn 01/03."}
+        ls = ai_ngoai.ghep_lich_su(self._mot_luot(khac), "law_only", 6)
+        self.assertEqual(ls[1][1], ai_ngoai._GIU_CHO_DAP)
+        # Cùng phạm vi thì vẫn gửi lại.
+        ls = ai_ngoai.ghep_lich_su(self._mot_luot(khac), "all_but_finance", 6)
+        self.assertIn("01/03", ls[1][1])
+
+    def test_ban_ghi_cu_khong_luu_pham_vi_thi_khong_gui_lai(self):
+        khac = {"trang_thai": "xong", "text": "Hợp đồng Minh Phát hết hạn 01/03."}
+        ls = ai_ngoai.ghep_lich_su(self._mot_luot(khac), "law_only", 6)
+        self.assertEqual(ls[1][1], ai_ngoai._GIU_CHO_DAP)
+        # …và lui về câu Qwen khi Qwen nằm trong phạm vi.
+        ls = ai_ngoai.ghep_lich_su(self._mot_luot(khac, self.EV_LUAT), "law_only", 6)
+        self.assertTrue(ls[1][1].startswith("[Trợ lý nội bộ"))
+
+    def test_nguon_cua_cau_tra_loi_ngoai_ngoai_pham_vi_thi_khong_gui_lai(self):
+        khac = {"trang_thai": "xong", "scope": "law_only", "text": "Đáp.",
+                "sources": [{"n": 1, "kind": "document", "doc_type": "contract",
+                             "client_name": "Minh Phát"}]}
+        ls = ai_ngoai.ghep_lich_su(self._mot_luot(khac), "law_only", 6)
+        self.assertEqual(ls[1][1], ai_ngoai._GIU_CHO_DAP)
+        khac["sources"] = [{"n": 1, "kind": "web", "url": "https://vbpl.vn/x"}]
+        ls = ai_ngoai.ghep_lich_su(self._mot_luot(khac), "law_only", 6)
+        self.assertEqual(ls[1][1], "Đáp.")
 
     def test_cau_tra_loi_qwen_chi_gui_khi_trong_pham_vi(self):
         rows = [
@@ -287,7 +324,8 @@ class CauTraLoiKhacCoWebTests(unittest.TestCase):
         _gan(self, ai_ngoai, "_doc_lich_su", lambda cid, truoc, n: [
             {"role": "user", "content": "Tôi là Lan, SĐT 0912345678, hỏi thuế hkd"},
             {"role": "assistant", "content": "x", "evidence": [], "answer_mode": "mixed",
-             "ai_khac": {"trang_thai": "xong", "text": "Ngưỡng 500 triệu theo NĐ 68/2026."}}])
+             "ai_khac": {"trang_thai": "xong", "scope": "law_only",
+                         "text": "Ngưỡng 500 triệu theo NĐ 68/2026."}}])
 
         def prepare(question, channel, **kw):
             self.kw_prepare = kw
@@ -325,6 +363,7 @@ class CauTraLoiKhacCoWebTests(unittest.TestCase):
         self.assertIn("500 triệu", ls[1][1])
         kq = evs[-1]["ket_qua"]
         self.assertEqual(kq["trang_thai"], "xong")
+        self.assertEqual(kq["scope"], "law_only", "phạm vi lúc sinh phải được lưu")
         self.assertIn("[Nguồn 2]", kq["text"], "nguồn web nối tiếp sau 1 nguồn kho")
         self.assertNotIn("Đã lược", kq["text"], "đoạn có nguồn web không bị lược")
         self.assertEqual(kq["grounding_status"], "verified")

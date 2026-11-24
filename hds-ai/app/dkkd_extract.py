@@ -8,7 +8,7 @@ Vì sao là một module riêng, không đi qua rag.py:
   * App ĐKKD là web công khai cho khách tự điền hồ sơ, KHÔNG có tài khoản trên
     hệ thống này. Không đi qua kho tri thức, không chạm CSDL, không cần đăng
     nhập — chỉ nhận ảnh, trả JSON các trường, xong.
-  * GPU 16GB không chứa cùng lúc qwen3:14b lẫn model thị giác. Mặc định
+  * GPU 16GB không chứa cùng lúc model chat (Qwen 27B) lẫn model thị giác. Mặc định
     VISION_KEEP_ALIVE=0: Ollama dỡ model thị giác khỏi VRAM NGAY sau khi trả
     lời — "chỉ nạp khi dùng". Lượt đọc kế tiếp nạp lại mất vài giây, đổi lại
     chat nội bộ không bị chiếm VRAM giữa chừng.

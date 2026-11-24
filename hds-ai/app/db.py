@@ -114,6 +114,13 @@ def db_level(role: str) -> str:
 
 
 def _conn_str(as_app: bool = True) -> str:
+    # deploy/update.sh chạy bộ unittest NGAY TRÊN MÁY PRODUCTION với .env thật.
+    # Rà ngày 11/11/2026 thấy 13 test vẫn mở kết nối thật (đọc app_settings,
+    # bảng khách…) — kết quả test phụ thuộc dữ liệu thật, và một test lỡ ghi
+    # là ghi vào kho thật. Cờ này làm MỌI kết nối hỏng như lúc máy dev không có
+    # Postgres: đúng điều kiện bộ test được viết và đã qua.
+    if os.getenv("HDS_TEST_KHONG_CSDL") == "1":
+        raise psycopg.OperationalError("HDS_TEST_KHONG_CSDL=1: bộ test không được chạm CSDL thật")
     # Tên đăng nhập có mặc định được (không phải bí mật), mật khẩu thì không:
     # mật khẩu mặc định nằm trong mã nguồn công khai là mật khẩu ai cũng biết.
     if as_app:

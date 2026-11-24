@@ -1,7 +1,7 @@
 """Tests của chính quality-eval harness.
 
 Chạy:
-    python -m unittest tests.quality_eval_test -v
+    python -m unittest tests.test_quality_eval -v
 """
 
 import unittest

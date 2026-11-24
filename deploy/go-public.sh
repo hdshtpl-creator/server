@@ -8,8 +8,8 @@
 #   2. Thử tự mở cổng 80/443 trên router qua UPnP (nhiều router gia đình
 #      bật sẵn tính năng này — không cần đăng nhập router thủ công).
 #   3. Gắn thêm một tên miền dùng NGAY, KHÔNG cần sửa gì ở Namecheap:
-#      sslip.io tự phân giải theo IP nhúng trong tên (vd 14-248-82-87.sslip.io
-#      luôn trỏ đúng về 14.248.82.87 — không cấu hình DNS, có ngay lập tức).
+#      sslip.io tự phân giải theo IP nhúng trong tên (vd 203-0-113-10.sslip.io
+#      luôn trỏ đúng về 203.0.113.10 — không cấu hình DNS, có ngay lập tức).
 #   4. Nếu bạn có tên miền thật đã trỏ A record đúng, truyền vào làm đối số
 #      để script xin luôn HTTPS cho tên đó.
 #   5. Tự xin chứng chỉ HTTPS (Let's Encrypt) cho tên nào đã sẵn sàng.
@@ -18,6 +18,9 @@
 #   sudo bash deploy/go-public.sh                        # chỉ dùng sslip.io
 #   sudo bash deploy/go-public.sh app.hdslaw.vn           # kèm tên miền thật
 #   sudo bash deploy/go-public.sh app.hdslaw.vn ban@hdslaw.vn   # + email riêng
+#
+# KHÔNG dùng script này khi web đang ra Internet qua Cloudflare Tunnel (đường
+# đang chạy của HDS): script tự dừng nếu thấy cloudflared.
 # ====================================================================
 set -euo pipefail
 
@@ -35,6 +38,21 @@ NGINX_SITE="/etc/nginx/sites-available/hds-ai"
 DEPLOY_ENV="$SCRIPT_DIR/deploy.env"
 
 [ -f "$NGINX_SITE" ] || die "Chưa thấy $NGINX_SITE — chạy 'sudo bash deploy/setup.sh' trước đã."
+
+# Cloudflare Tunnel đang chạy thì DỪNG trước khi đụng router/nginx (11/11/2026).
+# Tunnel giữ HTTPS ở phía Cloudflare và gọi vào máy này bằng http://localhost:80.
+# certbot --redirect (bước 5) thêm vào khối cổng 80 lệnh chuyển sang https://:
+# tunnel gọi http → nhận 301 sang https → Cloudflare lại gọi http → vòng lặp
+# chuyển hướng, trình duyệt báo "quá nhiều lần chuyển hướng", web chết với mọi
+# người. Bước 2 còn mở cổng 80/443 ra Internet — thứ tunnel sinh ra để khỏi mở.
+if systemctl is-active --quiet cloudflared 2>/dev/null || pgrep -x cloudflared >/dev/null 2>&1; then
+  c_err "cloudflared đang chạy — web đang ra Internet qua Cloudflare Tunnel."
+  c_err "Script này mở cổng router và chạy certbot --redirect: tunnel sẽ rơi vào"
+  c_err "vòng lặp chuyển hướng http→https và web chết. KHÔNG làm gì cả."
+  c_info "Đổi/thêm tên miền với tunnel: sửa Public Hostname trong Cloudflare Zero Trust"
+  c_info "(Networks → Tunnels), dịch vụ vẫn trỏ http://localhost:80 — không cần certbot."
+  exit 1
+fi
 
 REAL_DOMAIN="${1:-}"
 EMAIL="${2:-}"

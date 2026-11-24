@@ -3,20 +3,26 @@
 Toàn bộ hệ thống chạy trên **một máy chủ Ubuntu**:
 
 ```
-Trình duyệt ──HTTPS──▶ nginx ──▶ /            → giao diện tĩnh (React build)
-                              └▶ /api/*       → FastAPI (127.0.0.1:8000)
-                                                  ├─ PostgreSQL + pgvector (Docker)
-                                                  └─ Ollama (127.0.0.1:11434)
+Trình duyệt ──HTTPS──▶ Cloudflare Tunnel ──▶ nginx :80 ──▶ /        → giao diện tĩnh (React build)
+                                                      └▶ /api/*   → FastAPI (127.0.0.1:8000)
+                                                                     ├─ PostgreSQL + pgvector (Docker)
+                                                                     └─ Ollama (127.0.0.1:11434, GPU)
 ```
 
 Vì giao diện và API cùng một tên miền nên **không cần CORS, không dính mixed-content**.
+Máy chủ HDS ra Internet qua **Cloudflare Tunnel** (HTTPS do Cloudflare cấp, không mở cổng router) —
+xem mục *Đưa ra Internet* bên dưới.
 
 ## Yêu cầu máy chủ
 
 - **Ubuntu 22.04 / 24.04**, quyền `sudo`.
-- **RAM ≥ 24 GB** nếu chạy Ollama cùng máy (mặc định `qwen3:14b` + `bge-m3`). Máy 16 GB nên đổi sang `qwen3:8b` ở Quản trị → Cài đặt AI (biến `.env` chỉ là giá trị khởi đầu).
-- Đặt mã nguồn ở `/home/<user>/` hoặc `/opt/` — **đừng** đặt trong `/root/` (nginx không đọc được).
-- Cổng 80/443 mở ra Internet nếu dùng tên miền + HTTPS.
+- **GPU NVIDIA 16 GB VRAM** (máy chủ HDS: RTX 5060 Ti 16 GB). Model mặc định
+  `hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL` (Qwen3.8-27B) + `bge-m3` để tạo vector; đổi model ở
+  Quản trị → Cài đặt AI (biến `LLM_MODEL` trong `.env` chỉ là giá trị khởi đầu). Không có GPU vẫn chạy được
+  nhưng mỗi câu trả lời chậm hàng phút.
+- Đặt mã nguồn ở thư mục nhà của user chạy dịch vụ — máy chủ HDS: `/home/pc/hds-ai-full` (`~/hds-ai-full`).
+  **Đừng** đặt trong `/root/` (nginx không đọc được).
+- Không cần mở cổng 80/443 khi dùng Cloudflare Tunnel; chỉ cần máy ra được Internet.
 
 Máy chủ tự cài giúp bạn: Docker, Node.js 20, nginx, certbot, thư viện Python. Bạn không phải cài tay.
 
@@ -28,85 +34,46 @@ cd hds-ai-full
 sudo bash deploy/setup.sh
 ```
 
-Script sẽ hỏi **tên miền** và **email** (Enter để bỏ qua nếu chạy bằng IP nội bộ).
-Muốn khỏi bị hỏi, điền trước:
+Script sẽ hỏi **tên miền** và **email** — máy dùng Cloudflare Tunnel thì **Enter để bỏ trống**
+(nginx nghe cổng 80 nội bộ, tunnel trỏ vào đó, không chạy certbot). Muốn khỏi bị hỏi, điền trước:
 
 ```bash
 cp deploy/deploy.env.example deploy/deploy.env
-nano deploy/deploy.env          # điền DOMAIN và LETSENCRYPT_EMAIL
+nano deploy/deploy.env          # DOMAIN và LETSENCRYPT_EMAIL (để trống nếu dùng Tunnel)
 sudo bash deploy/setup.sh
 ```
 
-Xong, script tự làm hết: sinh mật khẩu ngẫu nhiên, dựng CSDL, nạp schema, tạo tài khoản
-đăng nhập, chạy backend bằng systemd, build giao diện, cấu hình nginx, và cấp HTTPS nếu
-có tên miền. Cuối cùng nó in ra địa chỉ truy cập và tài khoản admin (mật khẩu tạm, bắt đổi lần đầu).
+Xong, script tự làm hết: sinh mật khẩu ngẫu nhiên, dựng CSDL, nạp schema, chạy backend bằng systemd,
+build giao diện, cấu hình nginx (đã có cấu hình nginx thì **giữ nguyên**, không ghi đè), và cấp HTTPS nếu
+có tên miền. Seed chỉ tạo **một tài khoản admin** với mật khẩu tạm ngẫu nhiên (in ra cuối, bắt đổi ở lần
+đăng nhập đầu) — không còn tài khoản mẫu; tài khoản nhân viên tạo ở Quản trị → Người dùng.
 
-## Đưa ra Internet ngay — không cần sửa gì ở Namecheap
+## Đưa mã lên máy chủ — chỉ qua GitHub
 
-Sau khi `setup.sh` chạy xong (đã có giao diện, chỉ chưa công khai), chạy tiếp:
-
-```bash
-sudo bash deploy/go-public.sh
-```
-
-Script này tự động: dò IP công khai, **thử tự mở cổng 80/443 trên router qua UPnP**
-(nhiều router gia đình bật sẵn, không cần đăng nhập router), gắn thêm một tên miền
-**dùng ngay lập tức** dạng `hds-ai.<ip>.sslip.io` (dịch vụ DNS công cộng tự trỏ theo IP
-nhúng trong tên — **không cần đụng vào Namecheap**), rồi tự xin HTTPS Let's Encrypt.
-
-Có tên miền thật muốn dùng luôn (vd `app.hdslaw.vn`, chỉ cần **thêm bản ghi A** ở
-Namecheap Advanced DNS — không phải đổi nameserver):
+Đường duy nhất: **máy phát triển → GitHub → máy chủ `git pull`**. Không chép tay (`scp`, tar, patch) lên
+máy chủ: cây trên máy chủ lệch GitHub thì lần `git pull` sau xung đột và `update.sh` chạy trên mã không ai
+biết rõ. Cập nhật khi có mã mới — **một câu lệnh**, chạy trên máy chủ:
 
 ```bash
-sudo bash deploy/go-public.sh app.hdslaw.vn ban@hdslaw.vn
+cd ~/hds-ai-full && sudo bash deploy/update.sh
 ```
 
-Nếu tên miền thật chưa trỏ kịp, script vẫn cấp HTTPS cho `sslip.io` để bạn xem web ngay;
-chạy lại y nguyên lệnh sau khi trỏ DNS xong — an toàn khi chạy nhiều lần.
+`update.sh` tự kéo mã (`git fetch` + `git merge --ff-only origin/main` — không cần `git pull` trước), cài
+thư viện, **chạy unit test ngay trên máy chủ**, đồng bộ schema, build lại giao diện rồi khởi động lại
+backend. Máy chủ lệch nhánh với GitHub (có sửa tay) thì script dừng và in lệnh xem phần lệch — hỏi người
+phụ trách mã trước khi `git reset --hard origin/main`.
 
-Nếu router không hỗ trợ UPnP, script in ra chính xác 2 dòng cần thêm trong trang quản trị
-router (Port Forwarding / Virtual Server: TCP 80 và 443 trỏ về IP LAN của máy).
-
-## Nếu máy chủ ĐÃ chạy backend (nâng cấp từ bản demo)
-
-Trường hợp bạn đã cài `~/hds-ai` trước đó và backend đang chạy: **không cần làm lại từ
-đầu, không mất dữ liệu.** Chỉ cần đưa mã mới (có frontend + deploy) về và giữ lại cấu
-hình CSDL đang chạy:
-
-```bash
-cd ~
-git clone <repo-url> hds-ai-full            # mã mới: backend + frontend + deploy
-cp ~/hds-ai/.env hds-ai-full/hds-ai/.env    # GIỮ mật khẩu CSDL cũ (khớp dữ liệu sẵn có)
-pkill -f 'uvicorn app.api' || true          # dừng backend chạy tay cũ
-cd hds-ai-full
-sudo bash deploy/setup.sh
-```
-
-Vì thấy `.env` đã có, `setup.sh` **giữ nguyên mật khẩu CSDL** (không đụng dữ liệu), chỉ
-**thay `JWT_SECRET` mẫu bằng khoá mạnh** (mã mới từ chối khoá mẫu — nếu không đổi sẽ
-không đăng nhập được) và tự đồng bộ mật khẩu vai `hds_app`. Sau đó nó cài systemd (thay
-cho `uvicorn` chạy tay), build giao diện và cấu hình nginx.
-
-> Bản demo chạy `uvicorn ... --host 0.0.0.0` phơi thẳng cổng 8000. Sau khi dùng bộ này,
-> backend chỉ nghe `127.0.0.1:8000` (chỉ nginx gọi tới), an toàn hơn.
-
-## Đưa mã lên máy chủ: GitHub hay chép tay?
-
-**Nên dùng GitHub** — về sau chỉ cần `git pull && sudo bash deploy/update.sh` là cập nhật
-cả frontend lẫn backend, có lịch sử phiên bản, không sợ chép thiếu file. Chép tay
-(`scp`/tar) chỉ hợp khi máy chủ không ra được Internet để `git clone`.
-
-```bash
-# Chép tay (thay cho git clone) nếu cần:
-#   scp -r hds-ai-full user@server:~/       (từ máy của bạn)
-```
-
-`.env` (chứa bí mật) và `dist/` (build) đều được `.gitignore` loại khỏi GitHub — đó là lý
-do phải `cp .env` thủ công như bước trên, và giao diện được build lại trên máy chủ.
+`.env` (chứa bí mật) và `dist/` (build) đều được `.gitignore` loại khỏi GitHub — `.env` nằm sẵn trên máy
+chủ, giao diện được build lại trên máy chủ.
 
 ## Đưa ra Internet + tên miền
 
-Trước tiên kiểm tra máy chủ có IP công khai thật hay không (chạy trên server):
+**Máy chủ HDS đang dùng Cách A — Cloudflare Tunnel** (dịch vụ `cloudflared` chạy trên máy, nginx chỉ nghe
+cổng 80 nội bộ, không certbot). Các cách còn lại chỉ dành cho máy KHÔNG dùng Tunnel. Đừng chạy
+`go-public.sh` hay `certbot` trên máy đang có Tunnel: chúng đổi cấu hình nginx sang 443/chuyển hướng HTTPS
+và có thể làm tunnel mất đường vào (`go-public.sh` nay tự dừng khi thấy `cloudflared`).
+
+Với máy mới, trước tiên kiểm tra máy chủ có IP công khai thật hay không (chạy trên server):
 
 ```bash
 curl -s https://ifconfig.me; echo          # IP mà Internet nhìn thấy
@@ -117,9 +84,7 @@ Nếu IP ở card mạng là dạng **riêng tư** (`192.168.x`, `10.x`, `172.16
 hoặc khác với `ifconfig.me`, nghĩa là máy **nằm sau NAT/CGNAT** — rất phổ biến với cáp
 quang doanh nghiệp ở VN. Khi đó không thể "trỏ A record thẳng vào máy" được.
 
-Có hai đường:
-
-### Cách A — Cloudflare Tunnel (khuyến nghị cho máy vật lý sau NAT)
+### Cách A — Cloudflare Tunnel (đang dùng; khuyến nghị cho máy vật lý sau NAT)
 
 Miễn phí, tự có HTTPS, dùng tên miền riêng, **không cần IP công khai, không mở cổng router**.
 Chỉ cần máy ra được Internet.
@@ -136,9 +101,9 @@ Chỉ cần máy ra được Internet.
    sudo cloudflared service install <TOKEN-TỪ-DASHBOARD>
    ```
 3. Vẫn trong tunnel đó → **Public Hostname → Add**:
-   - Subdomain `app`, Domain `hdslaw.vn`
+   - Subdomain + Domain = `<tên-miền>` muốn dùng
    - Service: **HTTP** → `localhost:80`
-4. Xong. `https://app.hdslaw.vn` chạy, HTTPS tự động. Chạy `setup.sh` **để trống tên miền**
+4. Xong. `https://<tên-miền>` chạy, HTTPS tự động. Chạy `setup.sh` **để trống tên miền**
    (nginx nghe cổng 80 nội bộ, tunnel trỏ vào đó) — **không** dùng certbot.
 
 ### Cách B — IP công khai thật (VPS, hoặc ISP cấp IP tĩnh + mở cổng)
@@ -147,9 +112,20 @@ Chỉ khả thi khi `ifconfig.me` = IP máy và bạn mở được cổng 80/44
 (VPS thuê thì có sẵn; máy văn phòng thì phải xin ISP cấp **IP tĩnh công khai** + NAT
 port-forward 80,443 trên router về máy).
 
-1. Tạo bản ghi **A**: `app.hdslaw.vn → <IP công khai>`. Kiểm tra: `dig +short app.hdslaw.vn`.
+1. Tạo bản ghi **A**: `<tên-miền> → <IP công khai>`. Kiểm tra: `dig +short <tên-miền>`.
 2. Chạy `sudo bash deploy/setup.sh` và điền tên miền — certbot tự cấp HTTPS. (Nếu chạy
-   trước khi DNS kịp trỏ: sau đó `sudo certbot --nginx -d app.hdslaw.vn`.)
+   trước khi DNS kịp trỏ: sau đó `sudo certbot --nginx -d <tên-miền>`.)
+
+### Cách C — `go-public.sh` (máy sau router gia đình, KHÔNG dùng Tunnel)
+
+```bash
+sudo bash deploy/go-public.sh                         # chỉ tên tạm hds-ai.<ip>.sslip.io
+sudo bash deploy/go-public.sh <tên-miền> <email>      # kèm tên miền thật đã trỏ bản ghi A
+```
+
+Script dò IP công khai, thử mở cổng 80/443 trên router qua UPnP (không được thì in 2 dòng port-forward cần
+thêm tay), gắn tên tạm `hds-ai.<ip>.sslip.io` (DNS công cộng tự trỏ theo IP, không cần sửa DNS) rồi xin HTTPS
+Let's Encrypt. Chạy lại nhiều lần an toàn.
 
 Chưa cần tên miền vẫn dùng được ngay qua `http://<IP nội bộ hoặc Tailscale>`.
 
@@ -158,7 +134,7 @@ Chưa cần tên miền vẫn dùng được ngay qua `http://<IP nội bộ ho�
 Let's Encrypt công khai **không cấp được** cho máy chỉ có trong Tailscale. Hai lựa chọn:
 
 - **Dùng HTTP qua Tailscale (đơn giản nhất):** chạy `setup.sh`, để trống tên miền. Truy
-  cập `http://<tailscale-ip>` (vd `http://100.101.107.89`). Lưu lượng đã được Tailscale
+  cập `http://<tailscale-ip>` (vd `http://100.x.y.z`). Lưu lượng đã được Tailscale
   mã hoá sẵn nên HTTP trong mạng này là chấp nhận được cho dùng nội bộ.
 - **Muốn HTTPS + tên đẹp:** dùng Tailscale Serve (cần bật HTTPS trong bảng điều khiển
   Tailscale › DNS › MagicDNS + HTTPS Certificates):
@@ -167,8 +143,24 @@ Let's Encrypt công khai **không cấp được** cho máy chỉ có trong Tail
   ```
   Địa chỉ sẽ là `https://<tên-máy>.<tailnet>.ts.net`. Khi đó **không** chạy certbot.
 
-Muốn dùng tên miền công ty thật (`app.hdslaw.vn`) với HTTPS Let's Encrypt thì máy chủ
+Muốn dùng tên miền công ty thật với HTTPS Let's Encrypt thì máy chủ
 phải có **IP công khai** và mở cổng 80/443 ra Internet — không thể chỉ nằm trong Tailscale.
+
+### Đặt giao diện trên một VPS riêng (tuỳ chọn, 19/11/2026)
+
+Tài liệu, CSDL, AI vẫn ở máy chủ văn phòng; VPS chỉ giữ giao diện tĩnh (vài MB) và gọi API của
+máy chủ qua HTTPS. Bản giao diện trên máy chủ vẫn chạy song song — khung chat nhúng website
+(`/embed/`) và API tích hợp vẫn dùng tên miền của máy chủ.
+
+1. Máy phát triển: `cd hds-ai-assistant && HDS_API=https://<tên miền máy chủ AI> npm run build:vps`
+   → thư mục `dist-vps/` (đã có `.htaccess` cho Apache, đã bỏ `embed/`).
+2. VPS: tạo site tĩnh cho tên miền giao diện, bật SSL, chép nội dung `dist-vps/` vào thư mục gốc.
+3. Máy chủ văn phòng: thêm `CORS_ORIGINS=https://<tên miền giao diện trên VPS>` vào `hds-ai/.env`
+   (nhiều tên ngăn bằng dấu phẩy) rồi `sudo systemctl restart hds-ai-backend` — thiếu dòng này trình duyệt
+   chặn mọi lời gọi API.
+
+Máy chủ văn phòng tắt hay mất mạng thì trang trên VPS vẫn mở nhưng không đăng nhập/hỏi được.
+Tải tệp vẫn đi qua Cloudflare về máy chủ nên giới hạn 100 MB/lượt của Cloudflare giữ nguyên.
 
 ## Ollama (phần Hỏi đáp AI)
 
@@ -176,23 +168,27 @@ phải có **IP công khai** và mở cổng 80/443 ra Internet — không thể
 
 ```bash
 curl -fsSL https://ollama.com/install.sh | sh
-ollama pull qwen3:14b
-ollama pull bge-m3
+ollama pull hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL   # model trả lời (≈ vừa GPU 16 GB)
+ollama pull bge-m3                                       # model tạo vector
 ```
+
+Model 14b/8b đời trước đã xoá khỏi máy chủ (02/11/2026). Đổi model ở Quản trị → Cài đặt AI; model nhìn ảnh
+cho web ĐKKD (`qwen2.5vl:7b`) là tuỳ chọn — xem [DOC_GIAY_TO_DKKD.md](DOC_GIAY_TO_DKKD.md).
 
 ## Dạy bot học tài liệu (train)
 
-Bot tự học **mỗi file mới thả vào Google Drive** theo cấu trúc thư mục:
+Kho tài liệu nằm **trên đĩa máy chủ** — `hds-ai/data/raw/` (hoặc thư mục khai ở `DATA_LIB` trong
+`hds-ai/.env`); Google Drive đã bỏ từ 27/08/2026. Bot tự học **mỗi file mới hoặc vừa sửa** trong kho:
+bộ quét `app.local_learn` chạy mỗi **3 phút** qua `deploy/hoc-tu-thu-muc.sh`. File vào kho bằng nút tải lên
+trên web (Quản trị → Tổng quan → Kho tài liệu), ổ mạng Samba trỏ vào kho, hoặc CRM gửi qua API tích hợp.
+Tên thư mục chính là nhãn phân loại + mức truy cập.
 
 | Tài liệu | Nội dung |
 |---|---|
-| [**CAU_TRUC_DRIVE.md**](CAU_TRUC_DRIVE.md) | **Cây thư mục Drive chuẩn** — làm cái này trước |
-| [TRAIN_DRIVE.md](TRAIN_DRIVE.md) | Tạo service account, cấp quyền, bật lịch tự học |
+| [**CAU_TRUC_KHO.md**](CAU_TRUC_KHO.md) | **Cây thư mục kho chuẩn**, quy tắc đặt tên, ổ mạng, sự cố bộ quét — làm cái này trước |
 | [LUU_TRU_DU_LIEU.md](LUU_TRU_DU_LIEU.md) | Sơ đồ luồng dữ liệu, dữ liệu AI nằm ở đâu, sao lưu |
 | [API_KHACH_HANG.md](API_KHACH_HANG.md) | Cấp khoá API cho khách, phạm vi 3 gói Free/Plus/Pro |
-
-> Từ 27/08/2026 kho nằm trên máy chủ (`hds-ai/data/raw/`), không dùng Google Drive —
-> cây thư mục ở CAU_TRUC_DRIVE.md vẫn đúng; TRAIN_DRIVE.md đã lỗi thời.
+| [API_TICH_HOP.md](API_TICH_HOP.md) | API tích hợp CRM (v1, khoá `hdsi_`) và HDS Work theo vụ việc (v2) |
 
 ```bash
 bash deploy/hoc-tu-thu-muc.sh --dry-run          # xem sẽ học gì
@@ -211,9 +207,9 @@ bash deploy/kiem-tra-vector.sh
 
 Chỉ đọc và báo cáo, không sửa gì. Nó trả lời: pgvector đã cài chưa, chỉ mục
 còn không, có đoạn nào thiếu vector không, model tạo vector còn chạy không, và
-**tài liệu nào có trong Drive mà chưa học được**.
+**tệp nào có trong kho mà chưa học được**.
 
-### Bot nói "không có thông tin" về một người, dù giấy tờ nằm sẵn trên Drive
+### Bot nói "không có thông tin" về một người, dù giấy tờ nằm sẵn trong kho
 
 Gần như luôn là **giấy tờ vào kho nhưng không có chữ** (bản scan mờ, PDF nhiều
 cột, thiếu công cụ OCR), chứ không phải tìm kiếm sai. Soi thẳng bộ hồ sơ đó:
@@ -253,8 +249,8 @@ nên nhanh hơn `--pdf` rất nhiều và không làm xáo trộn phần kho đa
 Trước khi xoá, script luôn sao lưu hai bảng `documents`/`chunks`, in danh sách
 và bắt gõ xác nhận. Trạng thái duyệt được ghi nhớ rồi **trả lại cho những file
 lần này đọc sạch**; file scan mang cảnh báo vẫn phải qua người duyệt vì nội
-dung đã khác đi. Tài liệu tải lên qua web (không có trên Drive) được bỏ qua —
-xoá chúng là mất hẳn, không có nguồn nào để học lại.
+dung đã khác đi. Tài liệu không có tệp trong kho (đính kèm trong chat) được bỏ
+qua — xoá chúng là mất hẳn, không có nguồn nào để học lại.
 
 Thêm `--thu` để chỉ xem danh sách và ước lượng khối lượng. Chạy `--pdf` trên
 kho lớn có thể mất hàng giờ (mỗi đoạn tạo lại vector, bản scan còn phải OCR
@@ -265,10 +261,10 @@ phần lớn bản scan kém. Nếu vẫn hỏng thì bản gốc quá mờ: tha
 vào kho, hoặc vào Quản trị → Duyệt nhãn tài liệu → "Đối chiếu bản gốc ↔ AI đọc"
 gõ tay phần quan trọng.
 
-### Tài liệu có trong Drive nhưng bot không đọc được
+### Tệp có trong kho nhưng bot không đọc được
 
 Xem ở **Quản trị → Kho tài liệu đã học**, khối đỏ trên cùng. Mỗi dòng ghi rõ
-tên tệp, vị trí trong Drive, lý do, **cách sửa**, và đã thử bao nhiêu lần.
+tên tệp, vị trí trong kho, lý do, **cách sửa**, và đã thử bao nhiêu lần.
 
 Khối này giữ lỗi cho tới khi tệp học được — khác báo cáo "lần quét gần nhất"
 vốn chỉ hiện những tệp vừa được đụng tới. Trước đây một tệp hỏng từ ba lần quét
@@ -299,13 +295,14 @@ trả lời không bị cụt ở chỗ ý vắt sang đoạn kế (điều ki�
 Cần khi vừa đổi cách tách đoạn, hoặc nghi kho vector bị lỗi:
 
 ```bash
-sudo bash deploy/hoc-lai-tu-dau.sh
+sudo bash deploy/hoc-lai-tu-dau.sh --toi-hieu-se-xoa-het
 ```
 
-Script tự sao lưu hai bảng `documents`/`chunks` trước khi xoá, hỏi xác nhận
-bằng cách gõ `XOA`, rồi học lại toàn bộ từ Drive. **Tệp gốc trên Drive không bị
-đụng tới**; lịch sử hội thoại, ghi chú, bản nháp, khách hàng, vụ việc cũng giữ
-nguyên. Kho vài trăm tài liệu có thể mất nhiều giờ — nên chạy ngoài giờ làm.
+Thiếu cờ xác nhận thì script không xoá gì. Nó tự sao lưu hai bảng `documents`/`chunks` trước khi xoá,
+hỏi xác nhận thêm lần nữa, rồi chạy bộ quét kho học lại từ `data/raw` (`DATA_LIB`). **Tệp gốc trong kho
+không bị đụng tới**; lịch sử hội thoại, ghi chú, bản nháp, khách hàng, vụ việc cũng giữ nguyên.
+**Kho hiện hơn 100 nghìn tài liệu (khoảng 2 triệu đoạn): học lại mất NHIỀU NGÀY** và id tài liệu đổi hết
+— chỉ làm khi thật cần, báo trước cho người dùng. Lỗi đọc vài tệp thì dùng `hoc-lai-file.sh` ở trên.
 
 ## Soạn tài liệu từ mẫu (tab Soạn tài liệu + lệnh chat)
 
@@ -368,7 +365,7 @@ báo sai.
 Kiểm tra streaming có thật sự tới trình duyệt không:
 
 ```bash
-curl -N -X POST https://app.diginix.io.vn/api/chat/stream \
+curl -N -X POST https://<tên-miền>/api/chat/stream \
   -H "Authorization: Bearer <token>" -H 'Content-Type: application/json' \
   -d '{"question":"thời hiệu khởi kiện là bao lâu"}'
 ```
@@ -381,8 +378,9 @@ Ba kênh cũ (`/chat/internal`, `/chat/portal`, `/chat/public`) vẫn giữ nguy
 một cục như trước — dành cho khách gọi qua API.
 
 **Cái bẫy prefill (đã xử lý).** Ngay cả khi streaming, vẫn có một khoảng lặng dài
-NGAY SAU khi hiện nguồn trích dẫn: model đang ĐỌC toàn bộ prompt (prefill), trên
-máy CPU mất cả trăm giây và không đẩy byte nào ra. Cloudflare thấy kết nối im quá
+NGAY SAU khi hiện nguồn trích dẫn: model đang ĐỌC toàn bộ prompt (prefill) — prompt dài
+(nhiều đoạn tham chiếu) hoặc Ollama lỡ rơi về CPU (GPU lỗi, xem `kiem-tra-toc-do.sh`) thì mất cả trăm giây
+mà không đẩy byte nào ra. Cloudflare thấy kết nối im quá
 ~100 giây liền cắt → "network error" trước khi có chữ. `/chat/stream` gửi "nhịp
 tim" vô hình mỗi 15 giây trong quãng này để giữ kết nối sống. Nếu vẫn thấy network
 error sau khi hiện nguồn, kiểm tra `proxy_read_timeout` (phải ≥ 320s) và bảo đảm
@@ -416,10 +414,10 @@ sudo journalctl -u hds-ai-backend -n 200 | grep CHAM
 ## Cập nhật khi có mã mới
 
 ```bash
-cd hds-ai-full
-git pull
-sudo bash deploy/update.sh
+cd ~/hds-ai-full && sudo bash deploy/update.sh
 ```
+
+Xem mục *Đưa mã lên máy chủ — chỉ qua GitHub* ở trên.
 
 ## Vận hành
 
@@ -444,8 +442,10 @@ sudo bash deploy/setup.sh
 
 ## Xử lý sự cố nhanh
 
-- **Trang trắng / 403**: mã nguồn có nằm trong `/root/` không? Chuyển sang `/home` hoặc `/opt`.
+- **Trang trắng / 403**: mã nguồn có nằm trong `/root/` không? Chuyển sang thư mục nhà của user (`~/hds-ai-full`).
 - **Hỏi đáp AI báo lỗi**: Ollama chưa chạy hoặc chưa `ollama pull` model.
 - **Đăng nhập lỗi 500**: xem `journalctl -u hds-ai-backend -n 40` — thường do `.env` thiếu biến.
-- **HTTPS không cấp được**: DNS chưa trỏ đúng IP; sửa xong chạy `sudo certbot --nginx -d <domain>`.
+- **Web không vào được từ Internet** (máy dùng Tunnel): `systemctl status cloudflared`; nginx phải nghe cổng 80
+  nội bộ (`curl -I http://localhost`). Máy không dùng Tunnel mà HTTPS không cấp được: DNS chưa trỏ đúng IP;
+  sửa xong chạy `sudo certbot --nginx -d <tên-miền>`.
 - **502 Bad Gateway**: backend chưa lên; `sudo systemctl restart hds-ai-backend`.

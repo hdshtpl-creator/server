@@ -46,7 +46,11 @@ const CountBadge: React.FC<{
   </div>
 );
 
-export const DriveSyncStatusCard: React.FC = () => {
+// Tên cũ DriveSyncStatusCard (đổi 11/11/2026): kho đã nằm trên máy chủ từ
+// 27/08/2026. Đường gọi /drive/sync-status và kiểu DriveSync* GIỮ tên vì
+// backend vẫn phục vụ đúng cửa đó; nhánh isDrive bên dưới chỉ còn cho máy nào
+// cấu hình lại nguồn Drive.
+export const TrangThaiKhoCard: React.FC = () => {
   const { showToast } = useApp();
   const [status, setStatus] = useState<DriveSyncStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -61,7 +65,7 @@ export const DriveSyncStatusCard: React.FC = () => {
     try {
       setStatus(await api.getDriveSyncStatus());
     } catch (err: any) {
-      if (!silent) showToast(err?.message || 'Không tải được trạng thái đồng bộ Drive.', 'error');
+      if (!silent) showToast(err?.message || 'Không tải được trạng thái đồng bộ kho tài liệu.', 'error');
     } finally {
       if (!silent) setIsLoading(false);
     }
@@ -365,7 +369,7 @@ export const DriveSyncStatusCard: React.FC = () => {
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
                     Bot vẫn trả lời bằng nội dung đã học. Muốn bot dùng lại bản mới nhất thì đưa tệp
                     trở lại đúng thư mục; muốn gỡ hẳn khỏi kho thì nhờ IT (xem{' '}
-                    <code className="font-mono">deploy/CHUYEN_VE_LOCAL.md</code>).
+                    <code className="font-mono">deploy/CAU_TRUC_KHO.md, mục Xử lý sự cố bộ quét</code>).
                   </p>
                   <ul className="mt-2 space-y-1.5">
                     {run.missing_items!.map((it, idx) => (

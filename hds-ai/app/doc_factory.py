@@ -41,6 +41,11 @@ from pathlib import Path
 
 from app import chong_chen_lenh, db, settings, template_fill
 
+
+def _nam_nay() -> int:
+    from datetime import date
+    return date.today().year
+
 # 0 = KHÔNG giới hạn số file một lượt (chủ dự án 15/09/2026: "nới từ 8 lên vô
 # hạn"). Admin muốn đặt trần thì sửa cài đặt doc_factory_max_files trên web.
 MAX_FILES = 0
@@ -375,7 +380,7 @@ def build_draft_prompt(ten_file: str, yeu_cau: str, question: str,
         "- Mọi con số, tên bên, số tài khoản, số hợp đồng phải lấy từ DỮ LIỆU "
         "ở trên hoặc câu lệnh; thông tin chưa có thì ghi [CẦN BỔ SUNG: mô tả] "
         "— tuyệt đối không bịa.\n"
-        "- Ngày tháng chưa chốt thì viết 'ngày … tháng … năm 2026'.\n"
+        f"- Ngày tháng chưa chốt thì viết 'ngày … tháng … năm {_nam_nay()}'.\n"
     )
     return prompt, system
 

@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app import auto_learn
-from app.auto_learn import auto_approve_from_env, drive_fingerprint
+from app.auto_learn import auto_approve_from_env
 from app.ingest import (ATTACHMENT_EXTENSIONS, LIBREOFFICE_BRIDGE,
                         SUPPORTED_EXTENSIONS, ExtractionError, ExtractionResult,
                         _needs_ocr, _pdf_text_via_pypdf, _split_units,
@@ -477,13 +477,17 @@ class AutoLearnSafetyTests(unittest.TestCase):
         self.assertEqual([], _matter_code_candidates(
             "Mua bán sáp nhập 2026 - CTCP Đại Hữu"))
 
-    def test_google_native_file_has_stable_modified_time_fingerprint(self):
-        info = {"modifiedTime": "2026-08-19T12:00:00.000Z"}
-        self.assertEqual("gdrive-modified:2026-08-19T12:00:00.000Z",
-                         drive_fingerprint(info))
-        # File nhị phân giữ checksum cũ để không nạp lại một lần không cần thiết.
-        self.assertEqual("abc", drive_fingerprint({"md5Checksum": "abc",
-                                                   "modifiedTime": "later"}))
+    def test_bo_hoc_drive_da_go_bao_loi_khac_0(self):
+        # 11/11/2026: lịch cũ còn sót gọi `python -m app.auto_learn` phải thấy
+        # lỗi, không được "thành công" im lặng.
+        import contextlib
+        import io
+        from app import auto_learn
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertNotEqual(auto_learn.main(), 0)
+        self.assertIn("app.local_learn", err.getvalue())
+        for ten in ("get_service", "walk", "download", "run", "drive_fingerprint"):
+            self.assertFalse(hasattr(auto_learn, ten), ten)
 
     def test_learn_one_writes_chunk_provenance_without_real_db_or_ollama(self):
         from openpyxl import Workbook

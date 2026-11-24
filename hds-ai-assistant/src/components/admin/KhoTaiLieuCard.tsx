@@ -1,7 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import * as api from '../../api';
-import type { KhoKetQuaTim, KhoTang, KhoTapTin, KhoThuMuc, KhoTrangThai } from '../../types';
+import type {
+  KhoHocKetQua,
+  KhoKetQuaTim,
+  KhoPhienBan,
+  KhoTang,
+  KhoTapTin,
+  KhoThuMuc,
+  KhoTrangThai,
+} from '../../types';
 import { DOC_TYPE_LABELS } from '../../constants';
 import {
   ChevronDown,
@@ -13,14 +21,18 @@ import {
   FolderPlus,
   GraduationCap,
   HardDrive,
+  History,
   Info,
   RefreshCw,
+  RotateCcw,
   Search,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import { DocumentDetailModal } from './DocumentDetailModal';
+import { dinhDangDungLuong } from '../../utils/chung';
+import { xacNhan } from '../common/XacNhan';
 
 /**
  * Thẻ "Kho tài liệu trên máy chủ" trên trang Tổng quan: cây thư mục thật của
@@ -64,12 +76,6 @@ export const TRANG_THAI: Record<KhoTrangThai, { label: string; cls: string }> = 
 
 const TRANG = 200;
 
-function dinhDangKichThuoc(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
 export const TrangThaiBadge: React.FC<{ trangThai: KhoTrangThai; title?: string }> = ({ trangThai, title }) => {
   const t = TRANG_THAI[trangThai] || TRANG_THAI.chua_hoc;
   return (
@@ -93,10 +99,244 @@ interface NutCay {
   dangTai?: boolean;
 }
 
+/** Vì sao một bản được lưu lại (GET /kho/phien-ban, 15/11/2026). */
+const LY_DO_PHIEN_BAN: Record<string, string> = {
+  thay_ban: 'Bị thay khi tải bản mới lên',
+  khoi_phuc: 'Lưu lại khi khôi phục bản cũ',
+};
+
+const dinhDangLuc = (iso: string | null): string => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+};
+
+/**
+ * Hộp "Phiên bản" của một tệp trong kho (15/11/2026, yêu cầu chủ dự án: tải
+ * trùng tên = phiên bản mới, bản cũ được lưu, bot chỉ dùng bản mới nhất).
+ * Ai thấy cây đều xem/tải được; Khôi phục chỉ cho người có quyền tải lên vì
+ * máy chủ chốt cùng quyền với /kho/tai-len.
+ */
+const PhienBanModal: React.FC<{
+  tapTin: KhoTapTin;
+  choKhoiPhuc: boolean;
+  onClose: () => void;
+  /** Gọi sau khi khôi phục xong; true = bản vừa khôi phục còn đang học nền. */
+  onDaKhoiPhuc: (dangHocNen: boolean) => void;
+}> = ({ tapTin, choKhoiPhuc, onClose, onDaKhoiPhuc }) => {
+  const { showToast } = useApp();
+  const [ds, setDs] = useState<KhoPhienBan[] | null>(null);
+  const [loi, setLoi] = useState<string | null>(null);
+  const [dangTaiSo, setDangTaiSo] = useState<number | null>(null);
+  const [dangKhoiPhucSo, setDangKhoiPhucSo] = useState<number | null>(null);
+
+  const napLai = useCallback(async () => {
+    setLoi(null);
+    try {
+      const r = await api.getPhienBanKho(tapTin.path);
+      setDs(Array.isArray(r?.items) ? r.items : []);
+    } catch (err: any) {
+      setLoi(err?.message || 'Không tải được danh sách phiên bản.');
+    }
+  }, [tapTin.path]);
+
+  useEffect(() => {
+    napLai();
+  }, [napLai]);
+
+  // Esc đóng hộp. Hộp xacNhan() (khi đang hỏi khôi phục) bắt Esc ở pha
+  // capture và chặn lan truyền nên Esc lúc đó chỉ đóng hộp hỏi.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && dangKhoiPhucSo == null) onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose, dangKhoiPhucSo]);
+
+  const tai = async (pb: KhoPhienBan) => {
+    setDangTaiSo(pb.so);
+    try {
+      // Bản đang dùng đã có bản ghi thì tải qua /files/{id}/download — cửa
+      // tải sẵn có, cùng nút "Tải về" ở dòng tệp; các bản cũ đi
+      // /kho/phien-ban/tai.
+      if (pb.hien_tai && tapTin.document_id != null) {
+        await api.downloadDocument(tapTin.document_id, pb.ten_file || tapTin.ten);
+      } else {
+        await api.taiPhienBanKho(tapTin.path, pb.so, pb.ten_file || tapTin.ten);
+      }
+    } catch (err: any) {
+      showToast(err?.message || 'Không tải được bản này.', 'error');
+    } finally {
+      setDangTaiSo(null);
+    }
+  };
+
+  const khoiPhuc = async (pb: KhoPhienBan) => {
+    const ok = await xacNhan(
+      `Khôi phục bản ${pb.so} của "${tapTin.ten}"?\n\n` +
+        'Bản đang dùng được lưu lại thành một phiên bản (không mất). ' +
+        `Bản ${pb.so} trở thành bản hiện tại và bot học lại từ nó — từ đó bot trả lời theo nội dung bản ${pb.so}.`,
+      { nutXacNhan: 'Khôi phục bản này' }
+    );
+    if (!ok) return;
+    setDangKhoiPhucSo(pb.so);
+    try {
+      const r = await api.khoiPhucPhienBanKho(tapTin.path, pb.so);
+      if (r.ket_qua === 'khong_doi') {
+        showToast(r.note || `Bản ${pb.so} giống hệt bản đang dùng — không đổi.`, 'info');
+      } else {
+        showToast(
+          r.note ||
+            `Đã khôi phục bản ${pb.so}.${
+              r.phien_ban_luu != null ? ` Bản đang dùng trước đó lưu thành bản ${r.phien_ban_luu}.` : ''
+            }`,
+          'success'
+        );
+      }
+      onDaKhoiPhuc(r.trang_thai === 'dang_hoc');
+      await napLai();
+    } catch (err: any) {
+      showToast(err?.message || 'Không khôi phục được bản này.', 'error');
+    } finally {
+      setDangKhoiPhucSo(null);
+    }
+  };
+
+  // Mới nhất lên đầu: máy chủ trả cũ → mới, bản đang dùng ở cuối.
+  const hienThi = ds ? [...ds].reverse() : null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="kho-phien-ban-title"
+      onClick={() => dangKhoiPhucSo == null && onClose()}
+    >
+      <div
+        className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-3xl w-full max-h-[85vh] flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h4 id="kho-phien-ban-title" className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <History className="w-4 h-4 text-hds-navy dark:text-blue-300" />
+              Phiên bản của tệp
+            </h4>
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 break-words mt-0.5">{tapTin.ten}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Bot chỉ dùng bản <b>đang dùng</b> (dòng đầu). Bản cũ được lưu khi có người tải tệp trùng tên đè lên
+              hoặc khi khôi phục một bản trước.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 shrink-0"
+            aria-label="Đóng"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-5 overflow-auto">
+          {loi ? (
+            <div className="p-6 text-center text-xs text-rose-700 dark:text-rose-300 space-y-2">
+              <div>{loi}</div>
+              <button type="button" onClick={napLai} className={NUT_XANH}>
+                <RefreshCw className="w-3 h-3" />
+                <span>Thử lại</span>
+              </button>
+            </div>
+          ) : hienThi === null ? (
+            <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2">
+              <RefreshCw className="w-4 h-4 animate-spin" /> Đang tải danh sách phiên bản…
+            </div>
+          ) : hienThi.length === 0 ? (
+            <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">Chưa có phiên bản nào được lưu.</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs min-w-[640px]">
+                <thead className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider text-xs">
+                  <tr>
+                    <th className="p-2.5">Bản</th>
+                    <th className="p-2.5">Tên tệp</th>
+                    <th className="p-2.5 text-right">Kích thước</th>
+                    <th className="p-2.5">Thời điểm</th>
+                    <th className="p-2.5">Người lưu</th>
+                    <th className="p-2.5">Lý do</th>
+                    <th className="p-2.5 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {hienThi.map((pb) => (
+                    <tr key={pb.so} className={pb.hien_tai ? 'bg-emerald-50/60 dark:bg-emerald-950/30' : ''}>
+                      <td className="p-2.5 whitespace-nowrap">
+                        <div className="font-bold text-slate-900 dark:text-slate-100">Bản {pb.so}</div>
+                        {pb.hien_tai && (
+                          <span className="inline-block mt-0.5 text-xs font-semibold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-900">
+                            Đang dùng
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-2.5 font-mono text-slate-700 dark:text-slate-200 break-all max-w-[14rem]">{pb.ten_file}</td>
+                      <td className="p-2.5 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        {typeof pb.kich_thuoc === 'number' ? dinhDangDungLuong(pb.kich_thuoc) : '—'}
+                      </td>
+                      <td className="p-2.5 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{dinhDangLuc(pb.luu_luc)}</td>
+                      <td className="p-2.5 text-slate-600 dark:text-slate-300">{pb.nguoi_luu || '—'}</td>
+                      <td className="p-2.5 text-slate-600 dark:text-slate-300">
+                        {pb.ly_do ? LY_DO_PHIEN_BAN[pb.ly_do] || pb.ly_do : pb.hien_tai ? 'Bản đang dùng' : '—'}
+                      </td>
+                      <td className="p-2.5 text-right">
+                        <div className="flex flex-wrap justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => tai(pb)}
+                            disabled={dangTaiSo === pb.so}
+                            className={NUT_XANH}
+                            title={`Tải bản ${pb.so} về máy`}
+                          >
+                            {dangTaiSo === pb.so ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
+                            <span>Tải</span>
+                          </button>
+                          {choKhoiPhuc && !pb.hien_tai && (
+                            <button
+                              type="button"
+                              onClick={() => khoiPhuc(pb)}
+                              disabled={dangKhoiPhucSo != null}
+                              className={NUT_XANH}
+                              title={`Đưa bản ${pb.so} trở lại làm bản đang dùng; bản hiện tại được lưu thành phiên bản`}
+                            >
+                              {dangKhoiPhucSo === pb.so ? <RefreshCw className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
+                              <span>Khôi phục</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const KhoTaiLieuCard: React.FC = () => {
   const { showToast, currentUser } = useApp();
   const isAdmin = currentUser?.role === 'admin';
   const canReview = Boolean(currentUser && (isAdmin || currentUser.can_review));
+  // Gỡ tài liệu: admin HOẶC người được admin cấp quyền xoá (15/11/2026, yêu
+  // cầu chủ dự án). Máy chủ vẫn tự chốt quyền ở /kho/go; đây chỉ để khỏi hiện
+  // nút mà bấm vào là 403.
+  const coQuyenGo = Boolean(currentUser && (isAdmin || currentUser.can_delete_docs));
 
   // Cây bên trái
   const [goc, setGoc] = useState<KhoThuMuc[] | null>(null);
@@ -127,12 +367,11 @@ export const KhoTaiLieuCard: React.FC = () => {
   const [duyetLuon, setDuyetLuon] = useState(false);
   const [dangTaiLen, setDangTaiLen] = useState(false);
   const [tienDo, setTienDo] = useState(0);
-  const [ketQuaTaiLen, setKetQuaTaiLen] = useState<KhoTaiLenKq[] | null>(null);
+  const [ketQuaTaiLen, setKetQuaTaiLen] = useState<KhoHocKetQua[] | null>(null);
   const [moTaoThuMuc, setMoTaoThuMuc] = useState(false);
   const [tenThuMucMoi, setTenThuMucMoi] = useState('');
+  const [phienBanCua, setPhienBanCua] = useState<KhoTapTin | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
-
-  type KhoTaiLenKq = { filename?: string; ok: boolean; note?: string; loi?: string; trang_thai?: KhoTrangThai; warnings?: string[] };
 
   const taiTang = useCallback(
     async (p: string, q: string, off: number) => {
@@ -257,10 +496,15 @@ export const KhoTaiLieuCard: React.FC = () => {
     setDangGo(true);
     try {
       const r = await api.goTaiLieuKho(xacNhanGo.document_id);
+      // Nói rõ số đoạn đã xoá để người gỡ biết bot thật sự "quên" tài liệu,
+      // không chỉ ẩn tệp (15/11/2026).
+      const soDoan = typeof r.so_doan_da_xoa === 'number' && r.so_doan_da_xoa > 0
+        ? ` Đã xoá ${r.so_doan_da_xoa.toLocaleString('vi-VN')} đoạn bot đã học.`
+        : '';
       showToast(
-        r.da_chuyen_toi
-          ? 'Đã gỡ khỏi kho. Bot ngừng dùng ngay; file gốc chuyển sang thùng đã gỡ.'
-          : 'Đã gỡ khỏi kho. Bot ngừng dùng ngay.',
+        `Đã gỡ khỏi kho. Bot ngừng dùng ngay.${soDoan}${
+          r.da_chuyen_toi ? ' Tệp gốc chuyển vào thùng đã gỡ.' : ''
+        }`,
         'success'
       );
       setXacNhanGo(null);
@@ -299,15 +543,24 @@ export const KhoTaiLieuCard: React.FC = () => {
       setKetQuaTaiLen(r.ket_qua);
       const tong = r.ket_qua.length;
       const loi = r.ket_qua.filter((k) => !k.ok).length;
-      const dangHoc = r.ket_qua.filter((k) => k.ok && k.trang_thai === 'dang_hoc').length;
-      const xong = tong - loi - dangHoc;
+      // Từ 15/11/2026 tệp trùng tên không bị từ chối: thành phiên bản mới,
+      // hoặc 'khong_doi' khi nội dung giống hệt bản đang dùng (không học lại
+      // — không được đếm vào "đã học").
+      const khongDoi = r.ket_qua.filter((k) => k.ok && k.ket_qua === 'khong_doi').length;
+      const dangHoc = r.ket_qua.filter((k) => k.ok && k.ket_qua !== 'khong_doi' && k.trang_thai === 'dang_hoc').length;
+      const banMoi = r.ket_qua.filter((k) => k.ok && k.ket_qua === 'phien_ban_moi').length;
+      const xong = tong - loi - dangHoc - khongDoi;
       const phan = [
         xong ? `${xong} đã học` : '',
         dangHoc ? `${dangHoc} đang học nền` : '',
+        khongDoi ? `${khongDoi} không đổi` : '',
         loi ? `${loi} lỗi` : '',
       ].filter(Boolean).join(', ');
+      const ghiChuBanMoi = banMoi ? ` (${banMoi} là phiên bản mới của tệp đã có)` : '';
       showToast(
-        `Tải lên ${tong} file: ${phan}${loi || dangHoc ? ' — xem chi tiết bên dưới.' : '.'}`,
+        `Tải lên ${tong} file: ${phan}${ghiChuBanMoi}${
+          loi || dangHoc || khongDoi || banMoi ? ' — xem chi tiết bên dưới.' : '.'
+        }`,
         loi ? 'info' : 'success'
       );
       lamMoi();
@@ -434,10 +687,20 @@ export const KhoTaiLieuCard: React.FC = () => {
           <span>Học ngay</span>
         </button>
       )}
-      {isAdmin && f.document_id != null && (
-        <button onClick={() => setXacNhanGo(f)} className={NUT_DO} title="Gỡ khỏi kho: bot ngừng dùng, file chuyển sang thùng đã gỡ">
+      {(f.so_phien_ban ?? 0) > 0 && (
+        <button
+          onClick={() => setPhienBanCua(f)}
+          className={NUT_XANH}
+          title="Các bản cũ được lưu khi tải tệp trùng tên đè lên — tải về hoặc khôi phục"
+        >
+          <History className="w-3 h-3" />
+          <span>Phiên bản ({f.so_phien_ban})</span>
+        </button>
+      )}
+      {coQuyenGo && f.document_id != null && (
+        <button onClick={() => setXacNhanGo(f)} className={NUT_DO} title="Gỡ khỏi kho: bot xoá ngay phần đã học, tệp gốc chuyển vào thùng đã gỡ">
           <Trash2 className="w-3 h-3" />
-          <span>Bỏ</span>
+          <span>Gỡ</span>
         </button>
       )}
     </div>
@@ -551,8 +814,8 @@ export const KhoTaiLieuCard: React.FC = () => {
                               {k.path && (
                                 <button onClick={() => handlePreview(k.document_id)} className={NUT_XANH}><Eye className="w-3 h-3" /><span>Xem</span></button>
                               )}
-                              {isAdmin && (
-                                <button onClick={() => setXacNhanGo(k)} className={NUT_DO}><Trash2 className="w-3 h-3" /><span>Bỏ</span></button>
+                              {coQuyenGo && (
+                                <button onClick={() => setXacNhanGo(k)} className={NUT_DO} title="Gỡ khỏi kho: bot xoá ngay phần đã học, tệp gốc chuyển vào thùng đã gỡ"><Trash2 className="w-3 h-3" /><span>Gỡ</span></button>
                               )}
                             </div>
                           </td>
@@ -613,6 +876,18 @@ export const KhoTaiLieuCard: React.FC = () => {
                 </div>
               </div>
 
+              {/* Trước 15/11/2026 tệp trùng tên bị từ chối; nay thành phiên
+                  bản mới — nói trước để người tải không ngại tải đè. */}
+              {canReview && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 flex items-start gap-1.5">
+                  <Info className="w-3.5 h-3.5 shrink-0 mt-px text-hds-blue" />
+                  <span>
+                    Tải tệp <b>trùng tên</b> với tệp đã có trong thư mục = <b>phiên bản mới</b>: bản cũ
+                    được lưu lại (xem ở nút "Phiên bản"), bot chỉ dùng bản mới nhất.
+                  </span>
+                </p>
+              )}
+
               {moTaoThuMuc && (
                 <form onSubmit={taoThuMuc} className="flex items-center gap-2 text-xs">
                   <input
@@ -637,6 +912,19 @@ export const KhoTaiLieuCard: React.FC = () => {
                     <div key={i} className="flex flex-wrap items-center gap-2">
                       <span className="font-mono truncate max-w-xs" title={k.filename}>{k.filename}</span>
                       {k.ok && k.trang_thai ? <TrangThaiBadge trangThai={k.trang_thai} /> : <TrangThaiBadge trangThai="loi" />}
+                      {k.ok && k.ket_qua === 'phien_ban_moi' && (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-900">
+                          <History className="w-3 h-3" />
+                          {k.phien_ban_luu != null
+                            ? `Phiên bản mới — bản cũ lưu thành bản ${k.phien_ban_luu}`
+                            : 'Phiên bản mới — bản cũ đã được lưu'}
+                        </span>
+                      )}
+                      {k.ok && k.ket_qua === 'khong_doi' && (
+                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">
+                          Nội dung giống hệt bản đang dùng — không đổi
+                        </span>
+                      )}
                       <span className={k.ok ? 'text-slate-600 dark:text-slate-300' : 'text-rose-700 dark:text-rose-300'}>{k.ok ? k.note : k.loi}</span>
                       {k.warnings && k.warnings.length > 0 && <span className="text-amber-700 dark:text-amber-300">· {k.warnings[0]}</span>}
                     </div>
@@ -704,7 +992,7 @@ export const KhoTaiLieuCard: React.FC = () => {
                             </td>
                             <td className="p-2.5"><TrangThaiBadge trangThai={f.trang_thai} /></td>
                             <td className="p-2.5 text-slate-600 dark:text-slate-300 whitespace-nowrap">{f.doc_type ? DOC_TYPE_LABELS[f.doc_type] || f.doc_type : '—'}</td>
-                            <td className="p-2.5 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{dinhDangKichThuoc(f.kich_thuoc)}</td>
+                            <td className="p-2.5 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{dinhDangDungLuong(f.kich_thuoc)}</td>
                             <td className="p-2.5 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{f.sua_luc}</td>
                             <td className="p-2.5 text-right">{nutHanhDong(f)}</td>
                           </tr>
@@ -738,9 +1026,21 @@ export const KhoTaiLieuCard: React.FC = () => {
             <p className="text-xs text-slate-600 dark:text-slate-300 break-words">
               <span className="font-semibold">{'title' in xacNhanGo && xacNhanGo.title ? xacNhanGo.title : xacNhanGo.ten}</span>
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Bot ngừng dùng tài liệu này ngay. File gốc được chuyển sang thùng đã gỡ trên máy chủ (không xoá hẳn), bộ quét sẽ không học lại.
-            </p>
+            {/* Từ 15/11/2026 gỡ là xoá luôn phần bot đã học — nói thẳng điều
+                đó, phần nào mất ngay, phần nào còn khôi phục được. */}
+            <ul className="text-xs text-slate-600 dark:text-slate-300 list-disc pl-4 space-y-1">
+              <li>
+                Bot <b>xoá NGAY phần đã học</b> từ tài liệu này
+                {'so_doan' in xacNhanGo && xacNhanGo.so_doan
+                  ? ` (${xacNhanGo.so_doan.toLocaleString('vi-VN')} đoạn)`
+                  : ''}{' '}
+                và <b>không trả lời theo nó nữa</b>.
+              </li>
+              <li>
+                Tệp gốc được chuyển vào <b>thùng đã gỡ</b> trên máy chủ (không xoá hẳn) nên vẫn khôi
+                phục được; bộ quét không tự học lại.
+              </li>
+            </ul>
             <div className="flex justify-end gap-2 pt-1">
               <button type="button" onClick={() => setXacNhanGo(null)} className="px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">Huỷ</button>
               <button type="button" onClick={goTaiLieu} disabled={dangGo} className="px-3 py-1.5 text-xs font-bold text-white bg-hds-red hover:bg-red-700 rounded-lg disabled:opacity-60 inline-flex items-center gap-1">
@@ -750,6 +1050,20 @@ export const KhoTaiLieuCard: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {phienBanCua && (
+        <PhienBanModal
+          tapTin={phienBanCua}
+          choKhoiPhuc={canReview}
+          onClose={() => setPhienBanCua(null)}
+          onDaKhoiPhuc={(dangHocNen) => {
+            lamMoi();
+            // Bản vừa khôi phục còn học nền: làm mới cây thêm một lần như
+            // sau tải lên để nhãn tự đổi.
+            if (dangHocNen) window.setTimeout(() => lamMoiRef.current(), 60000);
+          }}
+        />
       )}
 
       {detailId != null && (

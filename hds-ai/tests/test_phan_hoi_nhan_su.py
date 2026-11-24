@@ -240,7 +240,8 @@ class PromptCoDuBaChinhSachMoi(unittest.TestCase):
         from app import settings
         p = settings.DEFAULTS["prompt_internal"]
         self.assertIn("THIẾU DỮ KIỆN", p)
-        self.assertIn("Cần bổ sung để kết luận chắc chắn", p)
+        # Một tên mục duy nhất ở mọi nơi (11/11/2026) — bộ kiểm thử dò tên này.
+        self.assertIn("Cần làm rõ để tư vấn chắc chắn hơn", p)
 
 
 if __name__ == "__main__":

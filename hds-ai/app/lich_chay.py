@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import sys
 import threading
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -292,8 +293,10 @@ def _audit(user_id, hanh_dong, ma, chi_tiet):
     try:
         with db.session(role="internal", admin=True) as conn:
             db.audit(conn, user_id, hanh_dong, "lich_chay", None, {"ma": ma, **chi_tiet})
-    except Exception:  # noqa: BLE001 — nhật ký hỏng không chặn thao tác đã xong
-        pass
+    except Exception as e:  # noqa: BLE001 — nhật ký hỏng không chặn thao tác đã xong
+        # …nhưng phải để lại dấu: ai bật/tắt lịch chạy là thứ cần tra lại được.
+        print(f"[lich_chay] KHÔNG ghi được nhật ký {hanh_dong}: {type(e).__name__}: {e}",
+              file=sys.stderr)
 
 
 def dat(ma: str, bat: bool, user_id=None) -> dict:

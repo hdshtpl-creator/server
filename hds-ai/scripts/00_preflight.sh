@@ -19,8 +19,15 @@ else bad "Chưa có nvidia-smi"; fi
 echo "-- Ollama + model --"
 if curl -s --max-time 3 http://localhost:11434/api/tags >/dev/null 2>&1; then
   ok "Ollama chạy"
-  ollama list 2>/dev/null | grep -qi qwen && ok "Có Qwen" || warn "Chưa có Qwen — ollama pull qwen3:8b"
-  ollama list 2>/dev/null | grep -qi bge && ok "Có bge-m3" || warn "Chưa có bge-m3 — ollama pull bge-m3"
+  # Tên model lấy từ .env (hoặc .env.example khi chưa có .env) — không viết cứng:
+  # gợi ý cũ "ollama pull qwen3:8b" trỏ vào model đã xoá khỏi máy chủ 02/11/2026.
+  ENV_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+  doc_env(){ grep -hE "^$1=" "$ENV_DIR/.env" "$ENV_DIR/.env.example" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"'"; }
+  LLM="$(doc_env LLM_MODEL)"; EMB="$(doc_env EMBED_MODEL)"; EMB="${EMB:-bge-m3}"
+  if [ -n "$LLM" ]; then
+    ollama list 2>/dev/null | awk '{print $1}' | grep -qxF "$LLM" && ok "Có $LLM" || warn "Chưa có $LLM — ollama pull $LLM"
+  else warn "Không đọc được LLM_MODEL trong .env / .env.example"; fi
+  ollama list 2>/dev/null | awk '{print $1}' | grep -qE "^${EMB}(:|$)" && ok "Có $EMB" || warn "Chưa có $EMB — ollama pull $EMB"
 else bad "Ollama chưa chạy"; fi
 echo "-- Docker --"
 command -v docker >/dev/null && ok "Có docker" || bad "Chưa có docker"

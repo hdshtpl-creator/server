@@ -61,7 +61,7 @@ def _upsert(conn, dep, tk, *, ghi_de_mat_khau: bool):
             # Cấp lại mật khẩu: chỉ đụng mật khẩu + mở khoá, giữ nguyên vai,
             # phòng ban, quyền đã chỉnh tay trên web.
             cur.execute("""UPDATE users SET password_hash=%s, must_change_password=true,
-                                  active=true WHERE id=%s""",
+                                  active=true, password_changed_at=now() WHERE id=%s""",
                         (auth.hash_password(pw), row[0]))
             return row[0], True
         cur.execute("""INSERT INTO users (email,password_hash,full_name,role,can_review,

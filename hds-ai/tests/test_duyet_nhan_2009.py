@@ -196,6 +196,11 @@ class _Conn:
     def cursor(self):
         return self._cur
 
+    @contextlib.contextmanager
+    def transaction(self):
+        # Điểm lưu (SAVEPOINT) cho từng dòng duyệt nhanh — giả: lỗi thì ném tiếp.
+        yield
+
 
 def _endpoint(path, method):
     for route in api.app.routes:
@@ -266,6 +271,40 @@ class DuyetNhanh(unittest.TestCase):
         self.assertEqual(da_ghi, [12])
         self.assertEqual(ket_qua["bo_qua"][0]["id"], 11)
         self.assertIn("hàng chờ", ket_qua["bo_qua"][0]["ly_do"])
+
+    def test_ngay_sai_chi_bo_qua_dong_do(self):
+        """11/11/2026: ngày gõ nhầm từng ném 422 giữa vòng lặp, rớt cả lô."""
+        ket_qua, da_ghi, _ = self._chay([
+            _item(11, ngay_ban_hanh="2024-02-31"),
+            _item(12),
+        ])
+        self.assertEqual(da_ghi, [12])
+        self.assertEqual([b["id"] for b in ket_qua["bo_qua"]], [11])
+        self.assertIn("ngày", ket_qua["bo_qua"][0]["ly_do"].lower())
+
+    def test_loi_ghi_csdl_mot_dong_khong_lam_rot_ca_lo(self):
+        cur = _Cursor({})
+        da_ghi = []
+
+        def ghi(_cur, doc_id, body):
+            if doc_id == 11:
+                raise RuntimeError("check constraint")
+            da_ghi.append(doc_id)
+            return False
+
+        @contextlib.contextmanager
+        def session(**_kw):
+            yield _Conn(cur)
+
+        with unittest.mock.patch.object(api.db, "session", session), \
+                unittest.mock.patch.object(api.db, "audit", lambda *a, **k: None), \
+                unittest.mock.patch.object(api, "_ghi_nhan_duyet", ghi), \
+                self.assertLogs("app.api", level="ERROR"):
+            ket_qua = self.endpoint(body=api.NhanhIn(items=[_item(11), _item(12)]),
+                                    user=ADMIN)
+        self.assertEqual(da_ghi, [12])
+        self.assertEqual(ket_qua["da_duyet"], 1)
+        self.assertEqual([b["id"] for b in ket_qua["bo_qua"]], [11])
 
     def test_hieu_luc_chi_soi_lai_MOT_lan_cho_ca_lo(self):
         _ket_qua, _da_ghi, hieu_luc = self._chay(

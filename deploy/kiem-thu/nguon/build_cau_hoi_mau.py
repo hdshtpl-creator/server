@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Sinh BO_CAU_HOI_MAU.md + BO_CAU_HOI_TAI_LIEU_TIENG_ANH.md + PHIEU_CAU_HOI_MAU.xlsx
 từ cau_hoi_mau.py (câu hỏi) + do_nguon_0510.json (máy đo TRƯỚC sửa) + do_nguon_0510_sau.json
-(máy đo SAU khi sửa và cập nhật máy chủ cùng ngày).
+(máy đo SAU khi sửa và cập nhật máy chủ cùng ngày) — hai JSON ở data/kiem-thu-ket-qua/ (duong_dan.py).
 Chạy: python deploy/kiem-thu/nguon/build_cau_hoi_mau.py deploy/kiem-thu"""
 import json
 import os
@@ -10,12 +10,16 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cau_hoi_mau as Q  # noqa: E402
 import kb_cases  # noqa: E402
-from build_docs import bang, plain  # noqa: E402
+from build_docs import bang, phai_dan, plain  # noqa: E402
+from che_du_lieu_khach import che_tep  # noqa: E402
+from duong_dan import ket_qua  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(HERE)
-DO_TRUOC = json.load(open(os.path.join(HERE, "do_nguon_0510.json"), encoding="utf-8"))
-DO = json.load(open(os.path.join(HERE, "do_nguon_0510_sau.json"), encoding="utf-8"))
+# Kết quả máy đo nằm ngoài git (duong_dan.py). Che lại lúc đọc: cột "đứng đầu: …" in
+# tiêu đề nguồn số 1, mà nguồn đó có thể là hồ sơ khách.
+DO_TRUOC = che_tep(json.load(open(ket_qua("do_nguon_0510.json"), encoding="utf-8")))
+DO = che_tep(json.load(open(ket_qua("do_nguon_0510_sau.json"), encoding="utf-8")))
 TEN_VN = {m: (t, b) for m, t, b in Q.NHOM_VN}
 TEN_EN = {m: (t, g) for m, t, g in Q.NHOM_EN}
 KB = [k for k in kb_cases.load() if k["id"] not in Q.KB_DA_DUNG]
@@ -82,9 +86,11 @@ def md_vn():
          "Bộ này **mở rộng từng loại bài** trong [KIEM_THU_CHO_NHAN_VIEN.md](KIEM_THU_CHO_NHAN_VIEN.md) (B1…D12): mỗi loại "
          "thêm vài câu ở lĩnh vực khác để thử rộng hơn. Làm xong bộ 43 bài gốc rồi mới làm bộ này; mỗi người chọn các câu "
          "đúng phòng mình (cột *Ai làm*), mỗi câu một **Cuộc trò chuyện mới** trừ nhóm 6 (hỏi nối tiếp).", "",
-         "Mọi đáp án ở cột *Đạt khi* đã **đối chiếu với văn bản đang có trong kho** ngày 05/10/2026 (đúng số Điều, đúng con "
-         "số) — không lấy từ trí nhớ. Kho dùng bản luật/văn bản hợp nhất mới nhất; nếu công ty chốt bản khác thì chấm theo "
-         "bản công ty chốt.", "",
+         "Đáp án ở cột *Đạt khi* của các câu nhóm 1–13 được soạn ngày 05/10/2026 từ văn bản có trong kho lúc đó (số Điều, "
+         "con số) — không lấy từ trí nhớ, nhưng **chưa được luật sư HDS duyệt**. Một số văn bản đã được thay sau ngày đó "
+         "(Luật Đầu tư 143/2025, NĐ 168/2025, NĐ 96/2026…): cột *Phải dẫn* của tình huống dài in thêm tiêu chí **theo luật "
+         "hiện hành — đề xuất, chờ luật sư HDS xác nhận**; bot dẫn đúng bản hiện hành thì không chấm Sai chỉ vì khác tiêu chí "
+         "gốc. Công ty chốt bản nào thì chấm theo bản đó.", "",
          "Bộ câu riêng cho **tài liệu tiếng Anh mới học** (2.304 hợp đồng Hoa Kỳ – SEC): "
          "[BO_CAU_HOI_TAI_LIEU_TIENG_ANH.md](BO_CAU_HOI_TAI_LIEU_TIENG_ANH.md).", "",
          "## 1. Cách làm & cách chấm", "", CHAM_TXT, "",
@@ -115,7 +121,7 @@ def md_vn():
           "**SAI** = bot không dẫn Điều nào trong tiêu chí — ưu tiên thử lại các câu này.", "",
           bang(["Mã", "Lĩnh vực · Chủ đề", "Phòng", "Câu gửi bot", "Phải dẫn", "Máy chấm 03/10"],
                [(k["id"], f"{k['linh_vuc']} · {k['tieu_de']}", Q.KB_PHONG[k["id"].split(".")[0]], k["cau_hoi"],
-                 k["dieu"], Q.KB_MAY_CHAM_0310.get(k["id"], "—")) for k in KB]), ""]
+                 phai_dan(k), Q.KB_MAY_CHAM_0310.get(k["id"], "—")) for k in KB]), ""]
     return "\n".join(L)
 
 
@@ -276,7 +282,7 @@ def build_xlsx(path):
     header(wk, 9, cols, [7, 30, 18, 70, 50, 32, 12, 12, 30, 10, 30])
     for i, k in enumerate(KB, 10):
         vals = [k["id"], f"{k['linh_vuc']} · {k['tieu_de']}", Q.KB_PHONG[k["id"].split(".")[0]], k["cau_hoi"],
-                k["tieu_chi"], k["dieu"], Q.KB_MAY_CHAM_0310.get(k["id"], "—")]
+                k["tieu_chi"], phai_dan(k), Q.KB_MAY_CHAM_0310.get(k["id"], "—")]
         for j, v in enumerate(vals, 1):
             c = wk.cell(row=i, column=j, value=v)
             c.font, c.alignment, c.border = fn, wrap, bd

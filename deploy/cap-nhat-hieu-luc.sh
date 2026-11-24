@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Do trang thai hieu luc tu vbpl.vn (tep ~/vbpl_hieu_luc.tsv) vao cot
-# trang_thai_hieu_luc — cron moi gio (crontab: 7 * * * * … ~/cap-nhat-hieu-luc.sh).
+# Do trang thai hieu luc tu vbpl.vn (tep TSV, mac dinh /home/pc/vbpl_hieu_luc.tsv,
+# doi bang bien HDS_TSV_HIEU_LUC) vao cot trang_thai_hieu_luc — cron moi gio.
 #
 # Chu du an chot 17/09/2026: lay vbpl.vn lam chuan. NHUNG (05/10/2026): tep tsv
 # cua dot tai ve KHONG CO gia tri "het_hieu_luc" nao (55.485 con_hieu_luc, 4.985
@@ -10,10 +10,15 @@
 # boc quan he dat (cau "… het hieu luc ke tu …" / "thay the" trong chinh van ban
 # thay the dang nam trong kho, xem app/backfill_hieu_luc.py).
 #
-# Ban goc nam o ~/cap-nhat-hieu-luc.sh tren may chu; ban nay la nguon trong repo.
+# Cron PHAI tro thang ban trong repo (git pull la cap nhat theo). Truoc
+# 11/11/2026 cron chay ban chep tay ~/cap-nhat-hieu-luc.sh nam ngoai repo — sua
+# trong repo khong bao gio toi may chu. Dong crontab cua user pc:
+#   7 * * * * /usr/bin/env bash /home/pc/hds-ai-full/deploy/cap-nhat-hieu-luc.sh >> /home/pc/cap-nhat-hieu-luc.log 2>&1
 # Chay lai duoc nhieu lan: chi dong vao dong nao dang khac gia tri chuan.
-set -u
-TSV=/home/pc/vbpl_hieu_luc.tsv
+# -e/pipefail: psql loi (container tat, COPY hong) phai thoat ma khac 0 de cron
+# ghi lai, khong lang le nhu truoc.
+set -euo pipefail
+TSV="${HDS_TSV_HIEU_LUC:-/home/pc/vbpl_hieu_luc.tsv}"
 [ -s "$TSV" ] || { echo "thieu $TSV"; exit 1; }
 {
   echo "CREATE TEMP TABLE t(khoa text, tt text);"

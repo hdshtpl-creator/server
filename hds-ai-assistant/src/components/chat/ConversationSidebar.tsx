@@ -69,18 +69,24 @@ export const ConversationSidebar: React.FC = () => {
       setSearched(false);
       return;
     }
+    // Kết quả của từ khoá cũ về muộn không được đè lên kết quả của từ khoá mới.
+    let huy = false;
     searchTimer.current = setTimeout(async () => {
       setSearching(true);
       try {
-        setResults(await api.searchChat(q));
+        const kq = await api.searchChat(q);
+        if (!huy) setResults(kq);
       } catch (err: any) {
-        showToast(err?.message || 'Không tìm được.', 'error');
+        if (!huy) showToast(err?.message || 'Không tìm được.', 'error');
       } finally {
-        setSearching(false);
-        setSearched(true);
+        if (!huy) {
+          setSearching(false);
+          setSearched(true);
+        }
       }
     }, 350);
     return () => {
+      huy = true;
       if (searchTimer.current) clearTimeout(searchTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

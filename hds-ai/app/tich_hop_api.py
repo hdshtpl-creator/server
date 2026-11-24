@@ -100,6 +100,8 @@ def document_en(d: dict) -> dict:
         "storage_path": d.get("duong_dan"),
         "md5": d.get("checksum"),
         "sha256": d.get("sha256"),
+        # Số phiên bản của bản đang dùng (15/11/2026); null khi đã gỡ.
+        "version": d.get("phien_ban_hien_tai"),
         "case_id": d.get("case_id"),
         "is_shared": bool(d.get("is_shared")),
         "shared_expire_at": d.get("shared_expire_at"),
@@ -117,6 +119,11 @@ def document_en(d: dict) -> dict:
         out["changed"] = d["da_doi"]
     if "khoi_phuc_tu" in d:
         out["restored_from"] = d["khoi_phuc_tu"]
+    if d.get("gop_tu_ma"):
+        # Tệp trùng tên với tài liệu đã có → thành bản mới của tài liệu đó; từ đây
+        # dùng `external_id` (mã cũ), mã vừa gửi không được lưu (15/11/2026).
+        out["requested_external_id"] = d["gop_tu_ma"]
+        out["merged_into_existing"] = True
     return out
 
 
@@ -137,7 +144,7 @@ _EMPLOYEE = {"id": "id", "ma": "code", "ho_ten": "full_name", "chuc_danh": "titl
              "so_tai_lieu": "document_count", "so_tai_lieu_da_hoc": "learned_count",
              "da_co": "existed", "username": "username", "phong_ban": "department",
              "vai_tro": "role", "all_cases": "all_cases", "hr_access": "hr_access",
-             "finance_access": "finance_access"}
+             "finance_access": "finance_access", "delete_access": "delete_access"}
 _CASE = {"case_id": "case_id", "case_code": "case_code", "case_name": "case_name",
          "customer_id": "customer_id", "client_code": "client_code", "lead_lawyer": "lead_lawyer",
          "trang_thai": "status", "so_thanh_vien": "member_count", "so_tai_lieu": "document_count",
@@ -428,7 +435,10 @@ def build_router(current_user, require, get_user, tra_loi_khach, max_upload_mb: 
                 r = nhan_fn(khoa, ma, mn, ten, noi_dung, thu_muc_con=folder,
                             meta=meta_d, gioi_han_mb=max_upload_mb)
                 if thuoc_tinh:
-                    tich_hop_vu_viec.ghi_thuoc_tinh(khoa["nguon"], mn, thuoc_tinh)
+                    # Trùng tên gộp vào tài liệu cũ (15/11/2026) thì mã có hiệu lực là
+                    # mã CŨ trong kết quả, không phải mã vừa gửi.
+                    tich_hop_vu_viec.ghi_thuoc_tinh(khoa["nguon"], r.get("ma_ngoai") or mn,
+                                                    thuoc_tinh)
                     r = r | {k: tich_hop._iso(v) for k, v in thuoc_tinh.items()}
             except (tich_hop.LoiTichHop, kho.LoiKho) as e:
                 r = {"ok": False, "ma_ngoai": mn, "ten_file": ten, "loi": str(e),
@@ -617,6 +627,7 @@ def build_router(current_user, require, get_user, tra_loi_khach, max_upload_mb: 
         all_cases: bool | None = None
         hr_access: bool | None = None
         finance_access: bool | None = None
+        delete_access: bool | None = None
 
     @router.post(f"{TIEN_TO}/employees", tags=T)
     def employees_upsert(body: EmployeeIn, khoa: dict = Depends(can("employees:write"))):
@@ -630,7 +641,8 @@ def build_router(current_user, require, get_user, tra_loi_khach, max_upload_mb: 
                                       username=body.username, phong_ban=body.department,
                                       vai_tro=body.role, all_cases=body.all_cases,
                                       hr_access=body.hr_access,
-                                      finance_access=body.finance_access))
+                                      finance_access=body.finance_access,
+                                      delete_access=body.delete_access))
 
     @router.get(f"{TIEN_TO}/employees/{{code}}", tags=T)
     def employees_get(code: str, khoa: dict = Depends(can("employees:read"))):
@@ -801,13 +813,21 @@ def build_router(current_user, require, get_user, tra_loi_khach, max_upload_mb: 
     @router.get(f"{TIEN_TO}/documents/{{external_id}}/versions/{{version}}/download", tags=T)
     def documents_version_download(external_id: str, version: int,
                                    khoa: dict = Depends(can("documents:read"))):
+        """Tệp của một phiên bản, tên tải về kèm số bản: 'abc (v1).doc'."""
         p, ten, md5 = _hoac_http(tich_hop.tep_phien_ban, khoa["nguon"], external_id, version, khoa)
-        return _tra_tep(p, ten, md5)
+        return _tra_tep(p, tich_hop.ten_kem_phien_ban(ten, version), md5)
 
     @router.delete(f"{TIEN_TO}/documents/{{external_id}}", tags=T)
-    def documents_delete(external_id: str, khoa: dict = Depends(can("documents:delete"))):
-        """Remove: the assistant stops using it at once; the last version is archived."""
-        return document_en(_hoac_http(tich_hop.go, khoa["nguon"], external_id, khoa))
+    def documents_delete(external_id: str, username: str = "",
+                         khoa: dict = Depends(can("documents:delete"))):
+        """Remove: the assistant deletes what it learned from the file at once; the
+        file is archived as the last version (restorable). `username`: the HDS Work
+        user doing it — must be synced with `delete_access`=true, else 403."""
+        nguoi_go = None
+        if (username or "").strip():
+            nguoi_go = _hoac_http(tich_hop_vu_viec.kiem_quyen_go, username)["username"]
+        d = _hoac_http(tich_hop.go, khoa["nguon"], external_id, khoa, nguoi_go=nguoi_go)
+        return document_en(d) | ({"removed_by": nguoi_go} if nguoi_go else {})
 
     # ---- Xem thẳng trong trình duyệt (01/10/2026) ----
     @router.get(f"{TIEN_TO}/documents/{{external_id}}/preview", tags=T)

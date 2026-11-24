@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-BASE = os.getenv("HDS_API_BASE", "https://app.diginix.io.vn/api/integration/v1")
+BASE = os.getenv("HDS_API_BASE", "http://127.0.0.1:8000/integration/v1")
 KHOA = os.getenv("HDS_KHOA_THU", "")
 # Cloudflare chặn User-Agent mặc định của urllib (403, "error code: 1010") trước khi
 # tới máy chủ. Không gửi là mọi đường đều 403 và mục "link không mở được" đạt giả.

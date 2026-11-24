@@ -26,7 +26,11 @@ for v in kb.values():
         v["ket_qua"], v["ly_do"] = "BỎ QUA", "tiêu chí không nêu số Điều — máy không chấm, LUẬT SƯ CHẤM nội dung (máy ghi nhận: " + (v.get("ly_do") or "") + ")"
 
 src = os.path.join(OUT, "KICH_BAN_KIEM_THU.xlsx")
-dst = os.path.join(OUT, f"KET_QUA_TU_DONG_{NGAY.replace('/', '-')}.xlsx")
+# xlsx mang toàn văn câu trả lời chạy thật → để ngoài git cùng JSON (duong_dan.py, 11/11/2026);
+# chỉ bản md tóm tắt ghi vào OUT.
+from duong_dan import KET_QUA_DIR  # noqa: E402
+os.makedirs(KET_QUA_DIR, exist_ok=True)
+dst = os.path.join(KET_QUA_DIR, f"KET_QUA_TU_DONG_{NGAY.replace('/', '-')}.xlsx")
 wb = load_workbook(src)
 ws = wb["Ca kiểm thử"]
 wrap = Alignment(wrap_text=True, vertical="top")

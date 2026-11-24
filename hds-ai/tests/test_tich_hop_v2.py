@@ -121,6 +121,31 @@ class IpVaTanSuat(unittest.TestCase):
         h = {"cf-connecting-ip": "8.8.8.8", "x-forwarded-for": "1.2.3.4"}
         self.assertEqual(tich_hop.ip_that(h, "127.0.0.1"), "8.8.8.8")
 
+    def test_ip_that_khong_tin_cf_khi_vao_thang_nginx(self):
+        # 11/11/2026: máy LAN/Tailscale vào thẳng nginx tự điền CF-Connecting-IP;
+        # nginx đặt X-Real-IP = địa chỉ máy đó nên phải dùng X-Real-IP.
+        h = {"cf-connecting-ip": "1.2.3.4", "x-real-ip": "192.168.1.50",
+             "x-forwarded-for": "1.2.3.4, 192.168.1.50"}
+        self.assertEqual(tich_hop.ip_that(h, "127.0.0.1"), "192.168.1.50")
+        h = {"cf-connecting-ip": "1.2.3.4", "x-real-ip": "100.90.1.2"}
+        self.assertEqual(tich_hop.ip_that(h, "127.0.0.1"), "100.90.1.2")
+
+    def test_ip_that_tin_cf_khi_qua_cloudflared_cung_may(self):
+        h = {"cf-connecting-ip": "8.8.8.8", "x-real-ip": "127.0.0.1"}
+        self.assertEqual(tich_hop.ip_that(h, "127.0.0.1"), "8.8.8.8")
+        self.assertEqual(tich_hop.ip_that({"cf-connecting-ip": "8.8.8.8", "x-real-ip": "::1"}, "::1"), "8.8.8.8")
+
+    def test_ip_that_ket_noi_khong_phai_loopback_bo_moi_header(self):
+        h = {"cf-connecting-ip": "1.2.3.4", "x-real-ip": "1.2.3.4", "x-forwarded-for": "1.2.3.4"}
+        self.assertEqual(tich_hop.ip_that(h, "10.0.0.5"), "10.0.0.5")
+        # Địa chỉ kết nối không phải IP (TestClient ghi 'testclient') cũng không mở cửa header.
+        self.assertEqual(tich_hop.ip_that(h, "testclient"), "testclient")
+        self.assertFalse(tich_hop.ip_duoc_phep(tich_hop.ip_that(h, "testclient"), ["1.2.3.4"]))
+
+    def test_ip_that_cf_rac_thi_bo_qua(self):
+        h = {"cf-connecting-ip": "không phải ip", "x-real-ip": "127.0.0.1"}
+        self.assertEqual(tich_hop.ip_that(h, "127.0.0.1"), "127.0.0.1")
+
     def test_ip_that_goi_thang_tu_noi_bo(self):
         self.assertEqual(tich_hop.ip_that({}, "127.0.0.1"), "127.0.0.1")
         self.assertEqual(tich_hop.ip_that({"x-forwarded-for": "127.0.0.1"}, "10.0.0.5"), "10.0.0.5")
@@ -642,16 +667,75 @@ class Webhook(unittest.TestCase):
                 with self.assertRaises(tich_hop.LoiTichHop):
                     tich_hop_su_kien.chuan_hoa_url(xau)
 
-    def _gui(self, post, so_lan=0):
+    def _gui(self, post, so_lan=0, nhat_ky=None):
         cur = mock.MagicMock()
         cur.fetchall.return_value = [(5, "evt_1", "document.status_changed", {"external_id": "CD-1"},
                                       datetime(2026, 11, 20, tzinfo=timezone.utc), so_lan,
-                                      "https://a.vn/h", "bi-mat", True)]
+                                      "https://a.vn/h", "bi-mat")]
         phien = mock.MagicMock()
         phien.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value = cur
+        if nhat_ky is not None:
+            phien.return_value.__enter__.side_effect = lambda: nhat_ky.append("mo") or phien.return_value.__enter__.return_value
+            phien.return_value.__exit__.side_effect = lambda *a: nhat_ky.append("dong") and False
         with mock.patch.object(tich_hop_su_kien.db, "session", phien):
             so = tich_hop_su_kien.gui_mot_luot(post=post)
+        self.cur = cur
         return so, cur.execute.call_args_list[-1][0]
+
+    def test_nhan_lo_loc_nguon_tat_va_commit_truoc_khi_post(self):
+        nhat_ky = []
+
+        def post(*a, **k):
+            nhat_ky.append("post")
+            return mock.Mock(status_code=200)
+        self._gui(post, nhat_ky=nhat_ky)
+        sql_nhan = self.cur.execute.call_args_list[0][0][0]
+        self.assertIn("w2.active", sql_nhan)
+        self.assertIn("SET lan_sau", sql_nhan)
+        self.assertIn("SKIP LOCKED", sql_nhan)
+        # Phiên nhận lô đã đóng (commit) trước lần POST; kết quả ghi ở phiên mới.
+        self.assertEqual(nhat_ky, ["mo", "dong", "post", "mo", "dong"])
+
+    def test_so_phien_ban_tinh_duoi_khoa_tu_van_cung_giao_dich(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as td:
+            goc = Path(td) / "a.pdf"
+            goc.write_bytes(b"x")
+            cur = mock.MagicMock()
+            cur.fetchone.return_value = (3,)
+            phien = mock.MagicMock()
+            phien.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value = cur
+            with mock.patch.object(tich_hop.db, "session", phien), \
+                    mock.patch.object(tich_hop, "_tep_hien_tai", lambda ax: goc), \
+                    mock.patch.object(tich_hop, "thu_muc_phien_ban", lambda: Path(td) / "pb"):
+                r = tich_hop.luu_phien_ban({"nguon": "work", "ma_ngoai": "CD-1", "checksum": "m"}, "ghi_de")
+        self.assertEqual(r["so"], 3)
+        sqls = [c[0][0] for c in cur.execute.call_args_list]
+        self.assertEqual(len(sqls), 3)
+        self.assertIn("pg_advisory_xact_lock", sqls[0])
+        self.assertIn("max(so)", sqls[1])
+        self.assertIn("INSERT INTO tich_hop_phien_ban", sqls[2])
+        self.assertEqual(phien.call_count, 1)
+
+    def test_xoa_vinh_vien_che_trich_doan_mot_lenh_cho_moi_khoa(self):
+        from app import tich_hop_vu_viec
+        cur = mock.MagicMock()
+        cur.fetchall.side_effect = [[(1,)], [(7,), (8,)]]
+        cur.fetchone.return_value = (5,)
+        dem = {"chunks": 0, "chat_excerpts": 0}
+        tich_hop_vu_viec._xoa_trong_csdl(cur, ["local:a", "local:b"], dem)
+        sua_tin = [c for c in cur.execute.call_args_list if "UPDATE messages m" in c[0][0]]
+        self.assertEqual(len(sua_tin), 1)
+        sql, ps = sua_tin[0][0]
+        self.assertIn("@> ANY(%s::jsonb[])", sql)
+        self.assertEqual(ps[0], ["local:a", "local:b"])
+        self.assertEqual([json.loads(x) for x in ps[1]],
+                         [[{"drive_file_id": "local:a"}], [{"drive_file_id": "local:b"}]])
+        self.assertEqual(dem, {"chunks": 5, "chat_excerpts": 2})
+
+    def test_thoi_han_nhan_du_cho_ca_lo(self):
+        self.assertGreater(tich_hop_su_kien.thoi_han_nhan_giay(20), 20 * tich_hop_su_kien.CHO_PHAN_HOI_GIAY)
 
     def test_gui_duoc_thi_danh_dau_xong(self):
         nhan = {}
@@ -670,7 +754,7 @@ class Webhook(unittest.TestCase):
     def test_loi_thi_hen_lan_sau(self):
         so, (sql, ps) = self._gui(lambda *a, **k: mock.Mock(status_code=500))
         self.assertEqual(so, 0)
-        self.assertEqual(ps, (1, "HTTP 500", False, 60, 5))
+        self.assertEqual(ps, (1, "HTTP 500", False, 60, 5, 0))
 
     def test_het_luot_thi_bo_cuoc(self):
         def hong(*a, **k):
@@ -867,14 +951,22 @@ class ApiV2(unittest.TestCase):
 
     def test_ngoai_ip_thi_403_tru_link_xem(self):
         self.khoa["ip_cho_phep"] = ["1.2.3.4"]
-        r = self.client.get("/integration/v1/me", headers={**self.h, "CF-Connecting-IP": "9.9.9.9"})
-        self.assertEqual(r.status_code, 403)
-        self.assertIn("9.9.9.9", r.json()["detail"])
-        r = self.client.get("/integration/v1/me", headers={**self.h, "CF-Connecting-IP": "1.2.3.4"})
-        self.assertEqual(r.status_code, 200)
-        # Đường 30 không qua khoá: link sai là 401 chứ không phải 403 theo IP.
-        r = self.client.get("/integration/v1/view/sai", headers={"CF-Connecting-IP": "9.9.9.9"})
-        self.assertEqual(r.status_code, 401)
+        # TestClient ghi địa chỉ kết nối là 'testclient' — giả như đi qua
+        # cloudflared cùng máy (loopback) để header CF được tin như trên máy chủ.
+        that = tich_hop.ip_that
+        with mock.patch.object(tich_hop, "ip_that", side_effect=lambda h, _ip: that(h, "127.0.0.1")):
+            r = self.client.get("/integration/v1/me", headers={**self.h, "CF-Connecting-IP": "9.9.9.9"})
+            self.assertEqual(r.status_code, 403)
+            self.assertIn("9.9.9.9", r.json()["detail"])
+            r = self.client.get("/integration/v1/me", headers={**self.h, "CF-Connecting-IP": "1.2.3.4"})
+            self.assertEqual(r.status_code, 200)
+            # Vào thẳng nginx (X-Real-IP là máy LAN) thì CF tự điền không vượt được.
+            r = self.client.get("/integration/v1/me", headers={**self.h, "CF-Connecting-IP": "1.2.3.4",
+                                                               "X-Real-IP": "192.168.1.50"})
+            self.assertEqual(r.status_code, 403)
+            # Đường 30 không qua khoá: link sai là 401 chứ không phải 403 theo IP.
+            r = self.client.get("/integration/v1/view/sai", headers={"CF-Connecting-IP": "9.9.9.9"})
+            self.assertEqual(r.status_code, 401)
 
     def test_vuot_tan_suat_thi_429_kem_retry_after(self):
         with mock.patch.object(self.api, "API_MOI_PHUT", 1):

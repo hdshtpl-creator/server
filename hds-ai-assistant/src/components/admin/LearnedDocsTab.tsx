@@ -4,7 +4,7 @@ import * as api from '../../api';
 import type { LearnedDocument } from '../../types';
 import { DOC_TYPES, DOC_TYPE_LABELS, ACCESS_LEVEL_BADGES, SOURCE_KIND_BADGES } from '../../constants';
 import { BookOpen, Search, Filter, RefreshCw, Building2, Download, Eye, Info, Upload } from 'lucide-react';
-import { DriveSyncStatusCard } from './DriveSyncStatusCard';
+import { TrangThaiKhoCard } from './TrangThaiKhoCard';
 import { UploadToKnowledgeModal } from './UploadToKnowledgeModal';
 import { DocumentDetailModal } from './DocumentDetailModal';
 import { KhoTaiLieuCard } from './KhoTaiLieuCard';
@@ -117,8 +117,8 @@ export const LearnedDocsTab: React.FC = () => {
         />
       )}
 
-      {/* Trạng thái đồng bộ Drive — file nào đã học, file nào chờ xử lý và vì sao */}
-      <DriveSyncStatusCard />
+      {/* Trạng thái quét kho — file nào đã học, file nào chờ xử lý và vì sao */}
+      <TrangThaiKhoCard />
 
       {/* Cây thư mục thật của kho (cũng có ở Tổng quan) — người dùng tìm nó ở
           tab này trước tiên, nên đặt cả hai nơi. */}

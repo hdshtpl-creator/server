@@ -116,7 +116,7 @@ const ModelSection: React.FC = () => {
             <p className="mt-0.5 leading-relaxed">
               Hỏi đáp AI sẽ báo lỗi cho tới khi Ollama chạy. Trên máy chủ:{' '}
               <code className="font-mono">curl -fsSL https://ollama.com/install.sh | sh</code> rồi{' '}
-              <code className="font-mono">ollama pull qwen3:8b bge-m3</code>.
+              <code className="font-mono">ollama pull hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL bge-m3</code>.
             </p>
           </div>
         </div>
@@ -1052,7 +1052,7 @@ export const AiSettingsTab: React.FC = () => {
           <>
             Quy định thư mục trong kho tài liệu tương ứng loại tài liệu và mức truy cập nào. Tên
             thư mục được chuẩn hoá (bỏ số thứ tự, bỏ dấu) trước khi so khớp. Cấu trúc chuẩn xem
-            trong tài liệu <code className="font-mono">CAU_TRUC_DRIVE.md</code>.
+            trong tài liệu <code className="font-mono">deploy/CAU_TRUC_KHO.md</code>.
           </>
         }
         saveLabel="Lưu bản đồ thư mục"

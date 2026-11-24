@@ -10,7 +10,12 @@
 # Chạy MỘT LẦN (từ thư mục gốc repo):
 #     sudo bash deploy/setup.sh
 #
-# Chạy lại nhiều lần đều an toàn (không xoay lại mật khẩu đã sinh).
+# Chạy lại trên máy đã cài: giữ mật khẩu đã sinh, giữ cấu hình nginx đang có
+# (Cloudflare Tunnel / certbot sửa tay), giữ ma trận quyền khi bảng access_rules
+# đã có dữ liệu. Vẫn GHI LẠI dịch vụ systemd, khởi động lại backend, build lại
+# giao diện; có DOMAIN + LETSENCRYPT_EMAIL trong deploy.env là chạy certbot.
+#
+#     sudo bash deploy/setup.sh --ghi-de-nginx   # viết lại nginx từ mẫu (sao lưu .bak trước)
 # ====================================================================
 set -euo pipefail
 
@@ -22,6 +27,21 @@ c_err()  { printf '\033[31m  ✗ %s\033[0m\n' "$*" >&2; }
 die()    { c_err "$*"; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "Hãy chạy bằng quyền root:  sudo bash deploy/setup.sh"
+
+GHI_DE_NGINX=0
+for tham_so in "$@"; do
+  case "$tham_so" in
+    --ghi-de-nginx) GHI_DE_NGINX=1 ;;
+    *) die "Tham số lạ: $tham_so (chỉ có --ghi-de-nginx)" ;;
+  esac
+done
+
+# Đọc đúng một khoá từ tệp KEY=giá trị. Không `. tệp`: script chạy dưới root,
+# nạp cả tệp là mọi dòng trong đó (kể cả $(...) trong mật khẩu) thành lệnh root.
+_doc_khoa() {  # $1 = tệp, $2 = khoá
+  [ -f "$1" ] || return 0
+  grep -E "^$2=" "$1" | tail -n1 | cut -d= -f2- | tr -d '"' || true
+}
 
 # ---------- 0. Xác định đường dẫn & người dùng dịch vụ ----------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -51,8 +71,9 @@ c_info "Chạy backend bằng người dùng: $SERVICE_USER"
 DOMAIN="${DOMAIN:-}"
 LETSENCRYPT_EMAIL="${LETSENCRYPT_EMAIL:-}"
 if [ -f "$DEPLOY_ENV" ]; then
-  # shellcheck disable=SC1090
-  set -a; . "$DEPLOY_ENV"; set +a
+  # Biến môi trường (DOMAIN=... sudo -E bash setup.sh) thắng tệp.
+  DOMAIN="${DOMAIN:-$(_doc_khoa "$DEPLOY_ENV" DOMAIN)}"
+  LETSENCRYPT_EMAIL="${LETSENCRYPT_EMAIL:-$(_doc_khoa "$DEPLOY_ENV" LETSENCRYPT_EMAIL)}"
 fi
 if [ -z "${DOMAIN}${CI:-}" ] && [ ! -f "$DEPLOY_ENV" ]; then
   echo
@@ -178,7 +199,7 @@ DB_POOL_TIMEOUT=10
 SETTINGS_CACHE_SECONDS=2
 
 OPENAI_API_KEY=
-OPENAI_MODEL=gpt-4o-mini
+# OPENAI_MODEL= — bỏ trống thì dùng model chọn trong Cài đặt AI
 
 DATA_RAW=./data/raw
 DATA_WORK=./data/work
@@ -249,8 +270,8 @@ run_as "cd '$BACKEND_DIR' && { [ -d .venv ] || python3 -m venv .venv; } && \
 c_ok "Đã cài thư viện Python vào .venv"
 
 # Nạp schema bằng quyền root (docker exec), mật khẩu vai hds_app truyền qua -v.
-# shellcheck disable=SC1090
-set -a; . "$BACKEND_ENV"; set +a
+APP_DB_PASSWORD="$(_doc_khoa "$BACKEND_ENV" APP_DB_PASSWORD)"
+[ -n "$APP_DB_PASSWORD" ] || die "Thiếu APP_DB_PASSWORD trong $BACKEND_ENV"
 docker exec -i hds-postgres psql -U hds -d hdsai -v ON_ERROR_STOP=1 \
   -v app_pass="$APP_DB_PASSWORD" < "$BACKEND_DIR/sql/schema.sql" >/dev/null
 c_ok "Đã nạp schema + RLS"
@@ -264,10 +285,21 @@ docker exec -i hds-postgres psql -U hds -d hdsai -v ON_ERROR_STOP=1 \
   && c_ok "Mật khẩu vai hds_app đã khớp .env" \
   || c_warn "Không ALTER được hds_app (bỏ qua nếu vai chưa tồn tại)"
 
-# Seed phòng ban + tài khoản (chạy bằng người dùng dịch vụ, kết nối DB qua TCP).
-run_as "cd '$BACKEND_DIR' && .venv/bin/python -m app.seed_departments" >/dev/null 2>&1 \
-  && c_ok "Đã nạp 4 bộ phận + ma trận quyền" \
-  || c_warn "seed_departments báo lỗi (có thể đã nạp trước đó) — bỏ qua"
+# Seed phòng ban + ma trận quyền CHỈ khi access_rules còn rỗng (máy mới).
+# seed_departments chạy `DELETE FROM access_rules` rồi nạp lại bảng mẫu: chạy
+# trên máy đang vận hành là mất sạch quyền đã chỉnh tay ở tab Phân quyền. Không
+# đếm được (CSDL lỗi) thì KHÔNG seed — thà thiếu bước này còn hơn xoá nhầm.
+SO_QUY_TAC="$(docker exec hds-postgres psql -U hds -d hdsai -At \
+  -c "SELECT count(*) FROM access_rules" 2>/dev/null || echo '?')"
+if [ "$SO_QUY_TAC" = "0" ]; then
+  run_as "cd '$BACKEND_DIR' && .venv/bin/python -m app.seed_departments" >/dev/null 2>&1 \
+    && c_ok "Đã nạp 4 bộ phận + ma trận quyền" \
+    || c_warn "seed_departments báo lỗi — chạy tay: cd $BACKEND_DIR && .venv/bin/python -m app.seed_departments"
+elif [ "$SO_QUY_TAC" = "?" ]; then
+  c_warn "Không đếm được access_rules — bỏ qua seed ma trận quyền (không ghi đè gì)."
+else
+  c_ok "Ma trận quyền đã có $SO_QUY_TAC dòng — giữ nguyên (không chạy seed_departments)."
+fi
 
 SEED_OUT="$(run_as "cd '$BACKEND_DIR' && .venv/bin/python -m app.seed_accounts" 2>&1 || true)"
 echo "$SEED_OUT" | grep -q hdslaw.vn && c_ok "Đã tạo tài khoản quản trị (mật khẩu tạm in ở cuối)" \
@@ -321,6 +353,21 @@ c_ok "Đã build vào $FRONTEND_DIR/dist"
 # ---------- 8. nginx ----------
 c_info "8/8  Cấu hình nginx"
 NGINX_SITE="/etc/nginx/sites-available/hds-ai"
+# Tệp đã có thì KHÔNG ghi đè: trên máy đang chạy, nginx có thể đã được certbot
+# hay người vận hành sửa (HTTPS, Cloudflare Tunnel) — ghi đè từ mẫu là mất hết,
+# không bản sao (sổ tay vận hành, 11/11/2026). Muốn về mẫu thì --ghi-de-nginx.
+VIET_NGINX=1
+NGINX_BAK=""
+if [ -f "$NGINX_SITE" ] && [ "$GHI_DE_NGINX" -ne 1 ]; then
+  VIET_NGINX=0
+  c_ok "Đã có $NGINX_SITE — giữ nguyên."
+  c_info "     Viết lại từ mẫu (sao lưu .bak trước): sudo bash deploy/setup.sh --ghi-de-nginx"
+elif [ -f "$NGINX_SITE" ]; then
+  NGINX_BAK="$NGINX_SITE.bak.$(date +%Y%m%d%H%M%S)"
+  cp -p "$NGINX_SITE" "$NGINX_BAK"
+  c_warn "Ghi đè nginx theo --ghi-de-nginx; bản cũ: $NGINX_BAK"
+fi
+if [ "$VIET_NGINX" -eq 1 ]; then
 cat > "$NGINX_SITE" <<'NGINX'
 server {
     listen 80;
@@ -371,10 +418,24 @@ server {
 }
 NGINX
 sed -i "s|__SERVER_NAME__|$SERVER_NAME|g; s|__FRONTEND_DIST__|$FRONTEND_DIR/dist|g" "$NGINX_SITE"
+fi
 
-ln -sf "$NGINX_SITE" /etc/nginx/sites-enabled/hds-ai
-rm -f /etc/nginx/sites-enabled/default
-nginx -t >/dev/null 2>&1 || die "Cấu hình nginx sai — kiểm tra: nginx -t"
+if [ ! -e /etc/nginx/sites-enabled/hds-ai ]; then
+  ln -s "$NGINX_SITE" /etc/nginx/sites-enabled/hds-ai
+  # Site default cũng nghe cổng 80 và chiếm default_server. Chỉ gỡ ở lần bật
+  # hds-ai ĐẦU TIÊN (máy mới); máy đã chạy thì đó là lựa chọn của người vận hành.
+  if [ -L /etc/nginx/sites-enabled/default ]; then
+    rm -f /etc/nginx/sites-enabled/default
+    c_info "     Đã tắt site nginx 'default' (bật lại: ln -s ../sites-available/default /etc/nginx/sites-enabled/)"
+  fi
+fi
+if ! nginx -t >/dev/null 2>&1; then
+  if [ -n "$NGINX_BAK" ]; then
+    cp -p "$NGINX_BAK" "$NGINX_SITE"
+    die "Cấu hình nginx mới sai — đã trả lại bản cũ ($NGINX_BAK). Kiểm tra: nginx -t"
+  fi
+  die "Cấu hình nginx sai — kiểm tra: nginx -t"
+fi
 systemctl reload nginx
 c_ok "nginx đã phục vụ giao diện + proxy /api"
 
@@ -384,7 +445,17 @@ case "$FRONTEND_DIR" in
 esac
 
 # HTTPS
-if [ -n "$DOMAIN" ] && [ -n "$LETSENCRYPT_EMAIL" ]; then
+CO_TUNNEL=0
+if systemctl is-active --quiet cloudflared 2>/dev/null || pgrep -x cloudflared >/dev/null 2>&1; then
+  CO_TUNNEL=1
+fi
+if [ -n "$DOMAIN" ] && [ -n "$LETSENCRYPT_EMAIL" ] && [ "$CO_TUNNEL" -eq 1 ]; then
+  # Tunnel đã lo HTTPS ở phía Cloudflare và gọi vào http://localhost:80. certbot
+  # --redirect bắt cổng 80 chuyển sang https → tunnel nhận lại lệnh chuyển hướng
+  # mãi, web chết. Xem deploy/go-public.sh.
+  c_warn "cloudflared đang chạy — BỎ QUA certbot dù deploy.env có DOMAIN/LETSENCRYPT_EMAIL."
+  c_warn "Dùng Cloudflare Tunnel thì để trống hai dòng đó trong $DEPLOY_ENV."
+elif [ -n "$DOMAIN" ] && [ -n "$LETSENCRYPT_EMAIL" ]; then
   c_info "Xin chứng chỉ HTTPS cho $DOMAIN ..."
   if certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos \
        -m "$LETSENCRYPT_EMAIL" --redirect >/dev/null 2>&1; then

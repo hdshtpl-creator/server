@@ -23,6 +23,7 @@ import {
   Loader2, RefreshCw, Search, X, Zap,
 } from 'lucide-react';
 import { DocumentCompareModal, type CompareLabels } from './DocumentCompareModal';
+import { inputClass as inputClassChung } from '../../utils/chung';
 
 interface DocForm extends CompareLabels {
   error: string | null;
@@ -31,8 +32,7 @@ interface DocForm extends CompareLabels {
 
 const MOI_TRANG = 50;
 
-const inputClass =
-  'w-full px-3 py-2 border rounded-xl bg-white dark:bg-slate-800 dark:text-slate-100 border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-hds-blue focus:outline-none font-medium transition-colors';
+const inputClass = `${inputClassChung} bg-white font-medium`;
 
 const selectLocClass =
   'w-full xl:w-auto px-2.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-slate-100 font-medium focus:ring-2 focus:ring-hds-blue focus:outline-none';

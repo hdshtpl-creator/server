@@ -18,26 +18,10 @@ echo ">> 3/5 Môi trường Python"
 [ -d .venv ] || python3 -m venv .venv
 source .venv/bin/activate
 pip install -q --upgrade pip
-# requirements.txt đi kèm repo là nguồn chuẩn; chỉ sinh dự phòng nếu thiếu.
-[ -f requirements.txt ] || cat > requirements.txt <<'REQ'
-psycopg[binary]==3.2.3
-python-dotenv==1.0.1
-requests==2.32.3
-python-docx==1.1.2
-pypdf==5.1.0
-pdfplumber==0.11.4
-pytesseract==0.3.13
-pdf2image==1.17.0
-Pillow==11.0.0
-fastapi==0.115.6
-uvicorn[standard]==0.34.0
-python-multipart==0.0.20
-pydantic==2.10.4
-bcrypt==4.2.1
-PyJWT==2.10.1
-google-api-python-client==2.156.0
-google-auth==2.37.0
-REQ
+# requirements.txt đi kèm repo là nguồn DUY NHẤT. Trước 11/11/2026 ở đây có danh
+# sách dự phòng chép tay — thiếu anthropic, openpyxl, psycopg_pool, httpx và còn
+# gói Google Drive đã bỏ; thiếu tệp thì dừng hẳn còn hơn cài một bộ lệch.
+[ -f requirements.txt ] || { echo "   LỖI: thiếu requirements.txt — lấy lại mã nguồn đầy đủ (git)."; exit 1; }
 echo "   Cài thư viện Python (1-2 phút)..."
 pip install -q -r requirements.txt
 
@@ -50,8 +34,11 @@ done
 
 echo ">> 5/5 Kiểm tra Ollama"
 if curl -s --max-time 3 http://localhost:11434/api/tags >/dev/null 2>&1; then
-  for M in qwen3:8b bge-m3; do
-    ollama list 2>/dev/null | grep -q "${M%%:*}" && echo "   Model $M OK" || echo "   THIẾU $M — ollama pull $M"
+  # Tên model theo .env (vừa tạo từ .env.example nếu chưa có) — không viết cứng.
+  for K in LLM_MODEL EMBED_MODEL; do
+    M="$(grep -E "^$K=" .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"'")"
+    [ -n "$M" ] || { echo "   CẢNH BÁO: .env chưa có $K"; continue; }
+    ollama list 2>/dev/null | awk '{print $1}' | grep -qE "^${M}(:latest)?$" && echo "   Model $M OK" || echo "   THIẾU $M — ollama pull $M"
   done
 else
   echo "   CẢNH BÁO: Ollama chưa chạy"
@@ -61,5 +48,5 @@ echo ""
 echo "=== XONG. Bước tiếp: ==="
 echo "  1. nano .env                       # sửa mật khẩu"
 echo "  2. bash scripts/10_init_db.sh      # nạp schema"
-echo "  3. bash scripts/50_seed_demo.sh    # dữ liệu mẫu"
-echo "  4. bash scripts/99_healthcheck.sh  # kiểm tra"
+echo "  3. bash scripts/99_healthcheck.sh  # kiểm tra"
+echo "  (Máy chủ thật: dùng deploy/setup.sh — xem deploy/README.md)"

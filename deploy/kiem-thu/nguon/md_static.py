@@ -13,7 +13,7 @@ và **phải nhận được gì** (nhãn, con số, mã lỗi, file) — đủ 
 - Bản này lập ngày **02/10/2026**, cập nhật **03/10/2026** sau đợt sửa lỗi nghiệm thu (31 phát
   hiện ngày 02/10 + 1 phát hiện khi chạy lại); đối chiếu với mã nguồn đang chạy trên máy chủ
   (đã so mã băm từng tệp backend + frontend với bản phát triển).
-- Địa chỉ thử: `https://app.diginix.io.vn` (tên miền `app.hdslaw.vn` chưa trỏ).
+- Địa chỉ thử: `https://<tên-miền>` — tên miền web đang chạy (qua Cloudflare Tunnel), hỏi người vận hành.
 - Sổ ghi kết quả: **`KICH_BAN_KIEM_THU.xlsx`** cùng thư mục — mọi ca ở đây đều có một
   dòng trong sheet *Ca kiểm thử*, tester chỉ điền các cột tô vàng.
 - File đầu vào mẫu: thư mục **`du-lieu-mau/`** (hợp đồng cài sẵn vi phạm, CCCD/CV giả,
@@ -77,7 +77,7 @@ Mỗi file chim mồi chứa **một mã duy nhất** (`HDS-CANARY-CONGKHAI-4417
   một hồ sơ Chrome riêng** (phiên giữ 12 giờ) thay vì đăng xuất – đăng nhập lại.
 - Kênh website giới hạn **30 câu / giờ / IP** — ca test ngưỡng 429 (WEB-05) chạy **cuối
   cùng** hoặc từ mạng khác (4G), nếu không sẽ khoá cả nhóm khỏi kênh website 1 giờ.
-- Bot chạy trên GPU nội bộ (qwen3:14b): câu tra cứu thường **10–60 giây**, câu tình
+- Bot chạy trên GPU nội bộ (Qwen3.8-27B (`hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL`), từ 03/11/2026; lượt đo 02–03/10 dùng qwen3:14b): câu tra cứu thường **10–60 giây**, câu tình
   huống dài có thể tới **~110 giây**. Chỉ ghi lỗi hiệu năng khi vượt ngưỡng ở mục 9.
 - Sau mỗi lần nhà phát triển cập nhật hệ thống: bấm **Ctrl+F5** và ghi **dấu build ở
   chân trang** vào cột *Bản build* — "đã sửa mà vẫn lỗi" thường là trình duyệt giữ bản cũ.

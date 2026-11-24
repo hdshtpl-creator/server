@@ -37,9 +37,11 @@ print("== RAG ==")
 try:
     from app.rag import retrieve
     ch=retrieve("thành lập doanh nghiệp","internal")
-    ok(f"Tìm được {len(ch)} đoạn") if ch else print("  [LƯU Ý] Kho trống — chạy 50_seed_demo.sh")
+    ok(f"Tìm được {len(ch)} đoạn") if ch else print("  [LƯU Ý] Kho trống — thả tài liệu vào kho rồi chạy bash deploy/hoc-tu-thu-muc.sh")
 except Exception as e: bad(f"RAG: {e}"); fails+=1
 print()
 if fails: print(f"\033[31mCÓ {fails} LỖI\033[0m"); sys.exit(1)
-print("\033[32mHỆ THỐNG BÌNH THƯỜNG\033[0m — bước tiếp: python -m tests.test_security")
+# Không gợi ý chạy tests.test_security ở đây nữa (11/11/2026): bài đó chạy trên
+# CSDL thật và xoá tài liệu có tiêu đề bắt đầu bằng 'TEST'.
+print("\033[32mHỆ THỐNG BÌNH THƯỜNG\033[0m")
 PY

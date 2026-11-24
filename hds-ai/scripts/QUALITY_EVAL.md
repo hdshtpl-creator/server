@@ -9,7 +9,7 @@ dùng thư viện chuẩn Python; chế độ offline không gọi PostgreSQL, O
 Đứng tại thư mục dự án trên máy chủ (`~/hds-ai`):
 
 ```bash
-python -m unittest tests.quality_eval_test -v
+python -m unittest tests.test_quality_eval -v
 python scripts/quality_eval.py --mode offline
 ```
 

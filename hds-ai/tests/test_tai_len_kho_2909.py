@@ -203,16 +203,59 @@ class DuongHttp(KhoTam):
         self.assertTrue(kq["tot.pdf"]["ok"])
         self.assertFalse(r.json()["ok"])
 
-    def test_trung_ten_va_duoi_la_bao_rieng_tung_tep(self):
+    def test_trung_ten_la_phien_ban_moi_duoi_la_bao_rieng_tung_tep(self):
+        # 15/11/2026: trùng tên KHÔNG còn bị từ chối — bản cũ được lưu, tệp mới
+        # thay đúng chỗ, bot bỏ ngay đoạn đã học của bản cũ rồi học bản mới.
+        from app import phien_ban_kho
         (self.root / "3. HỢP ĐỒNG MẪU" / "co_san.pdf").write_bytes(b"cu")
-        with unittest.mock.patch.object(kho, "hoc_file", self._hoc_nhanh):
+        da_luu, da_bo = [], []
+
+        def luu_gia(p, ly_do, uid, md5=None):
+            da_luu.append((p.name, p.read_bytes(), ly_do))
+            return {"so": len(da_luu), "duong_dan_luu": "x"}
+
+        with unittest.mock.patch.object(kho, "hoc_file", self._hoc_nhanh),                 unittest.mock.patch.object(phien_ban_kho, "luu", luu_gia),                 unittest.mock.patch.object(phien_ban_kho, "ma_hds_work_dang_giu", lambda k: []),                 unittest.mock.patch.object(kho, "bo_doan_ban_cu",
+                                           lambda k, md5, uid=None, ly_do="": da_bo.append(k) or 3):
             r = self._gui("3. HỢP ĐỒNG MẪU", ("co_san.pdf", b"moi"), ("a.xyz", b"?"),
                           ("moi.pdf", b"ok"))
         kq = {k["filename"]: k for k in r.json()["ket_qua"]}
-        self.assertIn("đã có file", kq["co_san.pdf"]["loi"])
+        self.assertTrue(kq["co_san.pdf"]["ok"], kq["co_san.pdf"])
+        self.assertEqual((kq["co_san.pdf"]["ket_qua"], kq["co_san.pdf"]["phien_ban_luu"]),
+                         ("phien_ban_moi", 1))
+        self.assertEqual(da_luu, [("co_san.pdf", b"cu", "thay_ban")])
+        self.assertEqual(da_bo, [f"local:3. HỢP ĐỒNG MẪU/co_san.pdf"])
+        self.assertIn(("3. HỢP ĐỒNG MẪU/co_san.pdf", b"moi"), self.da_hoc)
         self.assertIn("chưa hỗ trợ", kq["a.xyz"]["loi"])
         self.assertTrue(kq["moi.pdf"]["ok"])
+        self.assertEqual(kq["moi.pdf"]["ket_qua"], "moi")
+        self.assertEqual((self.root / "3. HỢP ĐỒNG MẪU" / "co_san.pdf").read_bytes(), b"moi")
+        self.assertEqual(self._tep_tren_dia(), ["3. HỢP ĐỒNG MẪU/co_san.pdf",
+                                                "3. HỢP ĐỒNG MẪU/moi.pdf"], "không sót tệp tạm")
+
+    def test_trung_ten_noi_dung_y_het_khong_hoc_lai(self):
+        from app import phien_ban_kho
+        (self.root / "3. HỢP ĐỒNG MẪU" / "co_san.pdf").write_bytes(b"giong")
+        with unittest.mock.patch.object(kho, "hoc_file", self._hoc_nhanh),                 unittest.mock.patch.object(phien_ban_kho, "ma_hds_work_dang_giu", lambda k: []):
+            r = self._gui("3. HỢP ĐỒNG MẪU", ("co_san.pdf", b"giong"))
+        kq = r.json()["ket_qua"][0]
+        self.assertTrue(kq["ok"])
+        self.assertEqual(kq["ket_qua"], "khong_doi")
+        self.assertEqual(self.da_hoc, [])
+        self.assertEqual(self._tep_tren_dia(), ["3. HỢP ĐỒNG MẪU/co_san.pdf"])
+
+    def test_trung_ten_tep_hds_work_quan_ly_thi_tu_choi(self):
+        # Lịch sử phiên bản của tệp HDS Work nằm theo mã ngoài — web không ghi đè.
+        from app import phien_ban_kho
+        (self.root / "3. HỢP ĐỒNG MẪU" / "co_san.pdf").write_bytes(b"cu")
+        with unittest.mock.patch.object(kho, "hoc_file", self._hoc_nhanh),                 unittest.mock.patch.object(phien_ban_kho, "ma_hds_work_dang_giu",
+                                           lambda k: ["HD-1"]):
+            r = self._gui("3. HỢP ĐỒNG MẪU", ("co_san.pdf", b"moi"))
+        kq = r.json()["ket_qua"][0]
+        self.assertFalse(kq["ok"])
+        self.assertIn("HDS Work", kq["loi"])
         self.assertEqual((self.root / "3. HỢP ĐỒNG MẪU" / "co_san.pdf").read_bytes(), b"cu")
+        self.assertEqual(self._tep_tren_dia(), ["3. HỢP ĐỒNG MẪU/co_san.pdf"])
+        self.assertEqual(self.da_hoc, [])
 
     def test_hoc_ngay_kiem_truoc_roi_moi_xep_hang(self):
         with unittest.mock.patch.object(kho, "hoc_file", self._hoc_nhanh):

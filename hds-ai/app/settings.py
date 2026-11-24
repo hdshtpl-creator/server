@@ -9,11 +9,14 @@ trong mã nguồn → muốn đổi phải sửa code rồi khởi động lại
 Ghi: set(key, value, user_id)  — chỉ admin, kiểm ở tầng API.
 """
 import json
+import logging
 import os
 import threading
 import time
 
 from app import db
+
+log = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------
 # Giá trị mặc định. Chỉ dùng khi CSDL chưa có bản ghi tương ứng —
@@ -43,8 +46,6 @@ DEFAULTS = {
         "đang chỉnh lại câu trước rồi trả lời luôn, đừng hỏi lại từ đầu. "
         "Trả lời rõ ràng, đủ ý, mạch lạc — trình bày dễ đọc (gạch đầu dòng khi "
         "cần) nhưng không lan man, không liệt kê máy móc mọi thứ dính từ khoá. "
-        "Có ngày tháng/thời hạn thì tự so với HÔM NAY ở đầu prompt để biết còn "
-        "hạn hay đã hết. "
         "NGUỒN SỰ THẬT: khi hỏi về nhân sự (bao nhiêu người, gồm những ai, chức "
         "danh, thời hạn hợp đồng), hãy trả lời theo HỒ SƠ NHÂN SỰ và HỢP ĐỒNG "
         "LAO ĐỘNG trong tài liệu — nêu rõ họ tên, chức danh, thời hạn của TỪNG "
@@ -66,8 +67,6 @@ DEFAULTS = {
         "ngày hết hiệu lực hoặc văn bản thay thế, nêu rõ. Nếu không rõ văn bản "
         "còn hiệu lực hay đã bị thay thế, nói thẳng là cần kiểm tra lại hiệu "
         "lực — đừng khẳng định chắc chắn.\n"
-        "- Có nhiều văn bản cùng điều chỉnh thì nêu thứ bậc (luật > nghị định > "
-        "thông tư) và văn bản chuyên ngành ưu tiên áp dụng.\n"
         "CÁCH TRẢ LỜI CÂU HỎI PHÁP LÝ: trả lời thẳng kết luận trước, rồi tới "
         "căn cứ, rồi tới lưu ý/rủi ro thực tiễn nếu có. Khi câu hỏi có nhiều "
         "cách hiểu về mặt pháp lý, nêu cách hiểu chính và nói rõ điểm còn tranh "
@@ -86,10 +85,16 @@ DEFAULTS = {
         "sửa chỗ nào — tuyệt đối không lặp lại câu trả lời cũ.\n"
         "THIẾU DỮ KIỆN: tình huống thiếu dữ kiện để kết luận chắc chắn thì vẫn "
         "phân tích phần trả lời được, nêu kết luận theo từng khả năng, rồi "
-        "KẾT THÚC bằng mục 'Cần bổ sung để kết luận chắc chắn:' liệt kê 2-4 "
-        "câu hỏi cụ thể. Đừng khẳng định chắc nịch trên dữ liệu chưa đủ, cũng "
-        "đừng từ chối trả lời chỉ vì thiếu vài chi tiết."
+        "KẾT THÚC bằng mục 'Cần làm rõ để tư vấn chắc chắn hơn' liệt kê 2-4 "
+        "câu hỏi cụ thể về dữ kiện còn thiếu, mỗi câu nói rõ nó đổi kết luận "
+        "nào; không hỏi lại điều câu hỏi đã nêu. Đừng khẳng định chắc nịch trên "
+        "dữ liệu chưa đủ, cũng đừng từ chối trả lời chỉ vì thiếu vài chi tiết."
     ),
+    # 11/11/2026 (rà soát E2): bỏ khỏi đây hai chỉ dẫn mà rag.build_prompt đã
+    # nói cho MỌI kênh — so ngày với HÔM NAY, thứ bậc văn bản; tên mục hỏi lại thống
+    # nhất là 'Cần làm rõ để tư vấn chắc chắn hơn' (bộ kiểm thử dò tên này).
+    # build_prompt dò "TIỀN ĐỀ SAI" / tên mục trong system prompt để khỏi nhắc
+    # lại. Bản admin đã lưu trong app_settings thì không đổi theo.
     "prompt_portal": (
         "Bạn là trợ lý của HDS phục vụ khách hàng đã ký hợp đồng. "
         "Chỉ dùng TÀI LIỆU THAM KHẢO thuộc về khách đang đăng nhập — không nhắc "
@@ -218,16 +223,17 @@ DEFAULTS = {
     "min_relevance": "0.25",         # vẫn lọc LIÊN QUAN — dưới ngưỡng là rác
     "strict_grounding": "true",       # không citation hợp lệ thì chặn câu tài liệu
     # Cửa sổ ngữ cảnh của model — TRẦN VẬT LÝ duy nhất còn lại. Prompt dài hơn
-    # mức này bị Ollama cắt mất phần ĐẦU (đúng chỗ đặt DỮ LIỆU CÔNG TY), nên
-    # đã nâng kịch cỡ context gốc của qwen3:14b. Máy thiếu RAM cho KV-cache
-    # thì hạ 24576/16384 tại đây.
+    # mức này bị Ollama cắt mất phần ĐẦU (đúng chỗ đặt DỮ LIỆU CÔNG TY). 32768
+    # là mức GPU 16 GB của máy chủ chứa được KV-cache cùng Qwen 27B; nâng nữa là
+    # tràn VRAM, Ollama chẻ model sang CPU và chậm hẳn. Thiếu VRAM thì hạ
+    # 24576/16384 tại đây.
     "llm_num_ctx": "32768",
     # -1 = KHÔNG chặn độ dài câu trả lời (chính sách 20/08/2026 — không chặt
     # cụt); độ gọn giao cho lượt "bot đọc lại" (answer_review). Đặt số dương
     # khi cần ép trần thời gian trên máy quá yếu.
     "llm_num_predict": "-1",
     # Bot ĐỌC LẠI câu trả lời: auto = chỉ khi có dấu hiệu chưa ổn (quá dài,
-    # bỏ lửng, lặp); always = mọi câu (chậm gấp đôi trên CPU); off = tắt.
+    # bỏ lửng, lặp); always = mọi câu (gần gấp đôi thời gian); off = tắt.
     "answer_review": "auto",
     # BỘ NHỚ DÀI của hội thoại (cơ chế Claude/ChatGPT): hội thoại vượt số lượt
     # nhớ nguyên văn thì phần cũ được LLM cô đọng thành bản tóm tắt, chạy Ở
@@ -385,7 +391,7 @@ DEFAULTS = {
     # suy nghĩ — đặt thấp quá là câu trả lời rỗng).
     "ai_ngoai_max_tokens": "12000",
     # Khi đã bật soát TỰ ĐỘNG: bỏ lượt "bot tự đọc lại" của Qwen (vốn chạy
-    # trên câu trả lời dài > 3.500 ký tự, tốn thêm 30–60 giây) — ChatGPT soát
+    # trên câu trả lời dài > 8.000 ký tự, tốn thêm 30–60 giây) — ChatGPT soát
     # thay. Chỉ bỏ khi lượt đó chắc chắn soát được (nguồn trong phạm vi).
     "ai_soat_thay_doc_lai": "false",
     # NGUỒN VĂN BẢN TRÊN MẠNG cho bộ quét định kỳ (app/web_watch.py).
@@ -488,6 +494,8 @@ try:
     _CACHE_TTL = max(0.0, float(os.getenv("SETTINGS_CACHE_SECONDS", "2")))
 except ValueError:
     _CACHE_TTL = 2.0
+# Đọc CSDL lỗi thì kết quả (DEFAULTS) chỉ được đệm tối đa chừng này giây.
+_CACHE_LOI_TTL = 1.0
 _CACHE_LOCK = threading.Lock()
 _CACHE_VALUE = None
 _CACHE_AT = 0.0
@@ -514,17 +522,23 @@ def get_all():
                 and now - _CACHE_AT < _CACHE_TTL):
             return dict(_CACHE_VALUE)
     out = dict(DEFAULTS)
+    loi = False
     try:
         with db.session(role="internal", admin=True) as conn:
             with conn.cursor() as cur:
                 cur.execute("SELECT key, value FROM app_settings")
                 for k, v in cur.fetchall():
                     out[k] = v
-    except Exception:
-        pass
+    except Exception as e:  # noqa: BLE001
+        # Vẫn trả DEFAULTS để hệ thống chạy tiếp, nhưng phải để lại dấu: bản
+        # admin đã sửa (prompt, model, phạm vi cloud) đang KHÔNG được áp.
+        log.warning("settings.get_all: không đọc được app_settings, dùng mặc định: %s", e)
+        loi = True
     with _CACHE_LOCK:
         _CACHE_VALUE = dict(out)
-        _CACHE_AT = time.monotonic()
+        # Kết quả lỗi chỉ đệm tối đa _CACHE_LOI_TTL giây — đủ để một lượt chat
+        # không mở hàng chục kết nối hỏng, không đủ để kẹt mặc định lâu.
+        _CACHE_AT = time.monotonic() - (max(0.0, _CACHE_TTL - _CACHE_LOI_TTL) if loi else 0.0)
     return dict(out)
 
 

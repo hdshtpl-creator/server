@@ -4,6 +4,7 @@ import { ChangePasswordModal } from './auth/ChangePasswordModal';
 import { ROLE_META } from '../constants';
 import { dungMenu, maTrang, timTrang } from './nav/navData';
 import { BUILD_ID } from '../banMoi';
+import * as api from '../api';
 import {
   Settings,
   Server,
@@ -20,12 +21,15 @@ import {
   UserCircle2,
 } from 'lucide-react';
 
+const MOCK_MODE_ALLOWED = import.meta.env.DEV || import.meta.env.VITE_ENABLE_MOCK_MODE === 'true';
+
 export const Header: React.FC<{ menuMo: boolean; onMoMenu: () => void }> = ({ menuMo, onMoMenu }) => {
   const {
     currentUser,
     activeView,
     adminTab,
     apiBaseUrl,
+    apiBaseUrlEditable,
     setApiBaseUrl,
     isMockMode,
     setIsMockMode,
@@ -65,10 +69,14 @@ export const Header: React.FC<{ menuMo: boolean; onMoMenu: () => void }> = ({ me
     setTempUrl(apiBaseUrl);
   }, [apiBaseUrl]);
 
+  // Chỉ bản phát triển mới tới được đây (apiBaseUrlEditable). Nhận cả đường
+  // dẫn tương đối như /api — đó chính là giá trị production dùng, bản trước
+  // bắt buộc http(s):// nên không lưu lại được /api.
   const handleSaveConfig = () => {
+    if (!apiBaseUrlEditable) return;
     const url = tempUrl.trim();
-    if (!/^https?:\/\//i.test(url)) {
-      showToast('Địa chỉ backend phải bắt đầu bằng http:// hoặc https://', 'error');
+    if (!/^(https?:\/\/|\/)/i.test(url)) {
+      showToast('Địa chỉ backend phải bắt đầu bằng http://, https:// hoặc / (đường dẫn tương đối).', 'error');
       return;
     }
     setApiBaseUrl(url);
@@ -76,9 +84,18 @@ export const Header: React.FC<{ menuMo: boolean; onMoMenu: () => void }> = ({ me
     showToast(`Đã lưu địa chỉ backend: ${url}`, 'success');
   };
 
+  const handleResetConfig = () => {
+    setApiBaseUrl('');
+    setTempUrl(api.getDefaultApiBaseUrl());
+    showToast(`Đã về địa chỉ mặc định: ${api.getDefaultApiBaseUrl()}`, 'success');
+  };
+
   const role = ROLE_META[currentUser?.role as keyof typeof ROLE_META];
-  // Đổi địa chỉ máy chủ là việc của quản trị; nhân viên không cần thấy nút này.
-  const canConfig = currentUser?.role === 'admin' || isMockMode;
+  // Hộp này chỉ có ở bản phát triển / bản demo bật giả lập (A11, 11/11/2026):
+  // ở production nó từng lưu một địa chỉ đè VITE_API_BASE_URL vĩnh viễn. Bên
+  // trong, ô địa chỉ chỉ hiện ở bản phát triển; bản demo chỉ còn công tắc giả lập.
+  const canConfig =
+    (apiBaseUrlEditable || MOCK_MODE_ALLOWED) && (currentUser?.role === 'admin' || isMockMode);
 
   // Điều hướng đã chuyển sang menu trái (24/11/2026); thanh trên chỉ còn tên trang
   // đang xem — lấy từ cùng danh sách mục của menu (navData) để không lệch tên.
@@ -289,6 +306,7 @@ export const Header: React.FC<{ menuMo: boolean; onMoMenu: () => void }> = ({ me
             </div>
 
             <div className="mt-4 space-y-4 text-xs">
+              {apiBaseUrlEditable && (
               <div>
                 <label
                   htmlFor="api-base-url"
@@ -296,26 +314,36 @@ export const Header: React.FC<{ menuMo: boolean; onMoMenu: () => void }> = ({ me
                 >
                   Địa chỉ backend FastAPI
                 </label>
-                <input
-                  id="api-base-url"
-                  type="url"
-                  value={tempUrl}
-                  onChange={(e) => setTempUrl(e.target.value)}
-                  placeholder="http://localhost:8000"
-                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-lg focus:ring-2 focus:ring-hds-blue focus:outline-none font-mono text-xs"
-                />
+                <div className="flex gap-2">
+                  <input
+                    id="api-base-url"
+                    type="text"
+                    value={tempUrl}
+                    onChange={(e) => setTempUrl(e.target.value)}
+                    placeholder={api.getDefaultApiBaseUrl()}
+                    className="flex-1 min-w-0 px-3 py-2 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-lg focus:ring-2 focus:ring-hds-blue focus:outline-none font-mono text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleResetConfig}
+                    className="shrink-0 px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    Về mặc định
+                  </button>
+                </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   Mặc định{' '}
                   <code className="bg-slate-100 dark:bg-slate-800 px-1 rounded">
-                    http://localhost:8000
-                  </code>
-                  . Mọi request đều tự đính kèm{' '}
+                    {api.getDefaultApiBaseUrl()}
+                  </code>{' '}
+                  (VITE_API_BASE_URL). Chỉ có ở bản phát triển. Mọi request đều tự đính kèm{' '}
                   <code className="bg-slate-100 dark:bg-slate-800 px-1 rounded">
                     Authorization: Bearer
                   </code>
                   .
                 </p>
               </div>
+              )}
 
               {(import.meta.env.DEV || import.meta.env.VITE_ENABLE_MOCK_MODE === 'true') && (
               <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
@@ -374,6 +402,7 @@ export const Header: React.FC<{ menuMo: boolean; onMoMenu: () => void }> = ({ me
               >
                 Đóng
               </button>
+              {apiBaseUrlEditable && (
               <button
                 onClick={handleSaveConfig}
                 className="px-4 py-2 bg-hds-navy hover:bg-hds-navy-light text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1.5 transition-colors"
@@ -381,6 +410,7 @@ export const Header: React.FC<{ menuMo: boolean; onMoMenu: () => void }> = ({ me
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Lưu thay đổi</span>
               </button>
+              )}
             </div>
           </div>
         </div>

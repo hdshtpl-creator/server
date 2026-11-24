@@ -27,7 +27,7 @@ echo ">> Nạp 4 bộ phận + ma trận quyền..."
 source .venv/bin/activate 2>/dev/null
 python -m app.seed_departments || echo "   (chạy lại thủ công: python -m app.seed_departments)"
 
-echo ">> Tạo tài khoản demo để đăng nhập..."
+echo ">> Tạo tài khoản admin (mật khẩu tạm in ra bên dưới)..."
 python -m app.seed_accounts || echo "   (chạy lại thủ công: python -m app.seed_accounts)"
 
-echo "Xong. Bước tiếp: bash scripts/50_seed_demo.sh"
+echo "Xong. Bước tiếp: thả tài liệu vào kho rồi chạy bộ quét — bash ../deploy/hoc-tu-thu-muc.sh"

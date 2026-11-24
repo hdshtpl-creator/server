@@ -363,6 +363,11 @@ class GateTests(unittest.TestCase):
         for o in dk.ALLOWED_ORIGINS:
             self.assertIn(o, api._cors_origins)
 
+    def test_cors_mo_ten_tep_tai_ve(self):
+        # Giao diện khác origin (VPS) đọc tên tệp từ Content-Disposition; header
+        # không được mở thì trình duyệt trả rỗng và tệp mang tên mặc định.
+        self.assertIn("Content-Disposition", api._CORS_KWARGS["expose_headers"])
+
 
 if __name__ == "__main__":
     unittest.main()

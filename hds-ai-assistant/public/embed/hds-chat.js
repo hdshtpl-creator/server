@@ -5,7 +5,8 @@
  *   <script src="https://app.hdslaw.vn/embed/hds-chat.js" defer></script>
  *
  * Tuỳ chọn qua data-*:
- *   data-api="https://app.hdslaw.vn"   máy chủ AI (mặc định = nơi tải script)
+ *   data-api="https://app.hdslaw.vn"   máy chủ AI — chỉ dùng khi không đọc được
+ *                                      nơi tải script (mặc định = nơi tải script)
  *   data-label="Hỏi luật sư"           chữ trên nút nổi
  *   data-position="left"               nút ở góc trái (mặc định phải)
  *   data-open="1"                      mở sẵn khung khi tải trang
@@ -22,10 +23,13 @@
   })();
   var src = (me && me.src) || '';
   var base = src.replace(/\/embed\/[^/]*$/, '');
-  var api = (me && me.getAttribute('data-api')) || base || location.origin;
+  // Chỉ cần biết iframe tải từ đâu: chat.html luôn gọi API của chính origin
+  // nó được tải về, nên không truyền ?api= nữa (rà soát 11/11/2026 — tham số đó
+  // cho phép trỏ form liên hệ sang máy chủ lạ).
+  var host = (base || (me && me.getAttribute('data-api')) || location.origin).replace(/\/+$/, '');
   var label = (me && me.getAttribute('data-label')) || 'Hỏi luật sư HDS';
   var left = me && me.getAttribute('data-position') === 'left';
-  var url = (base || api) + '/embed/chat.html?api=' + encodeURIComponent(api);
+  var url = host + '/embed/chat.html';
 
   var css = document.createElement('style');
   css.textContent =

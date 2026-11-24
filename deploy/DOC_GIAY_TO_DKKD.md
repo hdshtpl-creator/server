@@ -13,7 +13,7 @@ Trình duyệt khách ──POST /api/dkkd/extract──▶ nginx ─▶ FastAPI
 
 Model thị giác **chỉ nạp khi dùng**: mỗi lượt đọc, Ollama nạp model vào VRAM,
 đọc xong dỡ ngay (`VISION_KEEP_ALIVE=0`). Card 16GB không chứa cùng lúc
-`qwen3:14b` và model thị giác, nên cách này giữ VRAM cho chat nội bộ; đổi lại
+model chat Qwen3.8-27B (`hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL`) và model thị giác, nên cách này giữ VRAM cho chat nội bộ; đổi lại
 mỗi lượt đọc mất thêm 3–6 giây nạp model.
 
 ---
@@ -36,7 +36,9 @@ sudo systemctl restart hds-ai-backend   # hoặc: sudo bash deploy/update.sh
 Kiểm tra:
 
 ```bash
-curl -s https://<domain-hds>/api/dkkd/status
+# chạy TRÊN MÁY CHỦ — gọi từ Internet (https://<tên-miền>/api/dkkd/status) chỉ trả 4 cờ đúng/sai,
+# không lộ tên model / cấu hình (11/11/2026)
+curl -s http://127.0.0.1:8000/dkkd/status
 # {"model":"qwen2.5vl:7b","keep_alive":"0","allowed_origins":2,"enabled":true,
 #  "ollama":true,"pulled":true,"loaded":false}
 ```
@@ -138,7 +140,7 @@ Trả về:
 | Console lỗi CORS `No 'Access-Control-Allow-Origin'` | Backend chưa restart sau khi sửa .env, hoặc origin sai | Như trên |
 | `503 Ollama chưa có model` | Chưa pull | `ollama pull qwen2.5vl:7b` |
 | `504` hoặc rất chậm (>60 s) | Model đang chạy CPU | `bash deploy/kiem-tra-gpu.sh`; `ollama ps` phải thấy `100% GPU` khi đang đọc |
-| Đọc xong, hỏi chat nội bộ câu đầu chậm 5–10 s | qwen3:14b bị dỡ để nhường VRAM, nạp lại | Bình thường. Card ≥ 24GB thì đặt `VISION_KEEP_ALIVE=5m` |
+| Đọc xong, hỏi chat nội bộ câu đầu chậm 5–10 s | Model chat (Qwen3.8-27B) bị dỡ để nhường VRAM, nạp lại | Bình thường. Card ≥ 24GB thì đặt `VISION_KEEP_ALIVE=5m` |
 | Số CCCD đọc thiếu/sai một chữ số | Ảnh mờ, chụp nghiêng | App đã lọc số bịa; khách sửa tay. Thử `qwen3-vl:8b` |
 
 Kiểm thử không cần GPU: `cd hds-ai && python -m unittest tests.test_dkkd_extract -v`.

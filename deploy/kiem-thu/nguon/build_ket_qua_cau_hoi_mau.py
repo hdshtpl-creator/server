@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Sinh KET_QUA_CAU_HOI_MAU_<ngày>.md + .xlsx từ lượt chạy THẬT bộ câu hỏi mẫu
-(tu_dong/kt_cau_hoi_mau.py → ket_qua_cau_hoi_mau_0510.json) + bảng chấm
+(tu_dong/kt_cau_hoi_mau.py → data/kiem-thu-ket-qua/ket_qua_cau_hoi_mau_0510.json, xem duong_dan.py) + bảng chấm
 cham_cau_hoi_mau_0510.json ({mã: {"kq": Đúng|Một phần|Sai|Bịa|Không chạy, "ghi": …},
 "_tong_ket": [...], "_luot": "…"}).
 
@@ -17,9 +17,14 @@ import cau_hoi_mau as Q  # noqa: E402
 import kb_cases  # noqa: E402
 from build_docs import bang, plain  # noqa: E402
 
+from che_du_lieu_khach import che_tep  # noqa: E402
+from duong_dan import KET_QUA_DIR, ket_qua  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(HERE)
-KQ = json.load(open(os.path.join(HERE, "ket_qua_cau_hoi_mau_0510.json"), encoding="utf-8"))
+# Che lại ngay lúc đọc: bản md giữ trong git không được phụ thuộc việc người chép JSON
+# về có nhớ chạy che_du_lieu_khach.py hay không.
+KQ = che_tep(json.load(open(ket_qua("ket_qua_cau_hoi_mau_0510.json"), encoding="utf-8")))
 CH = json.load(open(os.path.join(HERE, "cham_cau_hoi_mau_0510.json"), encoding="utf-8"))
 NGAY_FILE = "06-10-2026"   # ngày chạy (bộ câu lập 05/10)
 MUC = ["Đúng", "Một phần", "Sai", "Bịa", "Không chạy"]
@@ -105,7 +110,8 @@ def build_md():
               bang(["Mã", "Nhóm", "Kết quả", "Nhận xét", "Giây"],
                    [(ma, nhom[:50], ket(ma), ghi(ma), giay(ma) or "—") for b, ma, nhom, *_ in DONG if b == bo]), ""]
     L += ["## 4. Toàn văn câu trả lời", "", "Bản đầy đủ (kèm danh sách nguồn) ở sheet từng bộ trong "
-          f"`KET_QUA_CAU_HOI_MAU_{NGAY_FILE}.xlsx`.", ""]
+          f"`KET_QUA_CAU_HOI_MAU_{NGAY_FILE}.xlsx` — tệp này nằm ở `data/kiem-thu-ket-qua/` trên máy phát triển, "
+          "không đưa lên git. Tên hồ sơ khách trong danh sách nguồn đã thay bằng *[hồ sơ khách — đã che]*.", ""]
     for b, ma, nhom, cau, dat, _cc in DONG:
         L += [f"#### {ma} — {ket(ma)}", "", f"> {plain(cau)}", "", f"**Đạt khi:** {plain(dat)}", ""]
         if ghi(ma):
@@ -194,5 +200,7 @@ if __name__ == "__main__":
     md = os.path.join(OUT, f"KET_QUA_CAU_HOI_MAU_{NGAY_FILE}.md")
     with open(md, "w", encoding="utf-8", newline="\n") as f:
         f.write(build_md() + "\n")
-    build_xlsx(os.path.join(OUT, f"KET_QUA_CAU_HOI_MAU_{NGAY_FILE}.xlsx"))
+    # xlsx chứa toàn văn + 12 nguồn mỗi câu → ở cùng chỗ với JSON, ngoài git.
+    os.makedirs(KET_QUA_DIR, exist_ok=True)
+    build_xlsx(ket_qua(f"KET_QUA_CAU_HOI_MAU_{NGAY_FILE}.xlsx"))
     print("đã sinh", md)

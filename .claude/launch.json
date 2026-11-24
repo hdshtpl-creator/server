@@ -12,6 +12,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "hds-ai-assistant", "run", "preview", "--", "--port", "4173", "--strictPort"],
       "port": 4173
+    },
+    {
+      "name": "preview-vps",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "hds-ai-assistant", "run", "preview", "--", "--outDir", "dist-vps", "--port", "4174", "--strictPort"],
+      "port": 4174
     }
   ]
 }

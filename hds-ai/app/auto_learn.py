@@ -1,15 +1,20 @@
 """
-auto_learn.py — Bot TỰ HỌC tài liệu từ Google Drive theo CẤU TRÚC THƯ MỤC.
+auto_learn.py — Phần HỌC MỘT TỆP theo CẤU TRÚC THƯ MỤC, dùng chung cho bộ quét
+kho (app/local_learn.py), nút học ngay trên web (app/kho.py), CRM/HDS Work
+(app/tich_hop.py) và bộ quét web (app/web_watch.py).
 
-Khác với drive_sync + classify (gộp phẳng rồi nhờ AI đoán nhãn + người duyệt tay),
-module này lấy chính THƯ MỤC trên Drive làm nhãn — không cần AI đoán. File mới mặc
-định vẫn chờ người duyệt chất lượng trích xuất trước khi được dùng để trả lời.
-Mỗi lần chạy chỉ xử lý file MỚI hoặc file ĐÃ SỬA (checksum; Google-native dùng modifiedTime).
+Lấy chính THƯ MỤC làm nhãn — không cần AI đoán: resolve_labels (đường dẫn →
+nhãn), learn_one (đọc, cắt đoạn, nhúng, ghi), quyet_dinh_duyet (cổng tự duyệt),
+existing*/relabel, sổ tệp không học được.
+
+Google Drive bỏ từ 27/08/2026; 11/11/2026 gỡ hẳn phần đọc Drive (get_service,
+walk, download, run) — `python -m app.auto_learn` nay chỉ báo đã bỏ. Cột
+documents.drive_file_id GIỮ tên cũ, nay chứa danh tính 'local:<đường dẫn>'.
 
 ────────────────────────────────────────────────────────────────────────
-CÂY THƯ MỤC (xem đầy đủ ở deploy/CAU_TRUC_DRIVE.md):
+CÂY THƯ MỤC KHO (xem đầy đủ ở deploy/CAU_TRUC_KHO.md):
 
-  HDS. CƠ SỞ DỮ LIỆU/            ← DRIVE_FOLDER_ID trỏ vào đây
+  <thư mục kho, DATA_LIB>/
   ├── 1. VĂN BẢN PHÁP LUẬT/      → law      (công khai)
   ├── 2. BẢN ÁN - ÁN LỆ/         → ban_an / an_le
   ├── 3. HỢP ĐỒNG MẪU/           → mau_hd
@@ -33,37 +38,31 @@ và mã phải khớp cột `code` bảng clients. Không xác định được 
 BỎ QUA (thà thiếu còn hơn lộ dữ liệu chéo giữa các khách).
 ────────────────────────────────────────────────────────────────────────
 
-Chạy tay:      python -m app.auto_learn            # học file mới/sửa
-               python -m app.auto_learn --dry-run  # chỉ liệt kê, không ghi
-Chạy định kỳ:  xem deploy/auto-learn.sh + hướng dẫn cron trong deploy/README.md
+Quét kho:      python -m app.local_learn  (hoặc deploy/hoc-tu-thu-muc.sh)
 """
 import hashlib
-import io
 import json
 import os
 import re
 import sys
 import unicodedata
-from datetime import datetime, timezone
-from pathlib import Path
 
 from dotenv import load_dotenv
 
 from app import db, settings, van_ban
 from app.chat_luong import ty_le_rac
-from app.ingest import (ExtractionError, MAX_SOURCE_BYTES, SUPPORTED_EXTENSIONS,
+from app.ingest import (ExtractionError, MAX_SOURCE_BYTES,
                         apply_context_headers, client_display_name,
-                        extract_text_with_metadata, safe_path_component,
-                        split_document_with_metadata)
+                        extract_text_with_metadata, split_document_with_metadata)
 from app.models import embed, summarize
 
 load_dotenv()
 
 MAX_STATUS_ITEMS = 30  # giới hạn số dòng chi tiết lưu vào trạng thái để không phình CSDL
 
+# Chỉ còn để local_learn --chuyen-doi nhận ra .env sót dòng DRIVE_FOLDER_ID
+# (máy cài từ thời Drive) mà cảnh báo — không còn bộ đọc Drive.
 FOLDER_ID = os.getenv("DRIVE_FOLDER_ID", "")
-SA_FILE = os.getenv("DRIVE_SA_FILE", "credentials/service-account.json")
-DEST = Path(os.getenv("DATA_RAW", "./data/raw"))
 
 
 def _env_bool(value, default=False):
@@ -108,14 +107,6 @@ try:
         raise ValueError
 except (TypeError, ValueError):
     MAX_DOWNLOAD_BYTES = MAX_SOURCE_BYTES
-
-EXPORT_MAP = {
-    "application/vnd.google-apps.document":
-        ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".docx"),
-    "application/vnd.google-apps.spreadsheet":
-        ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".xlsx"),
-}
-ALLOWED = set(SUPPORTED_EXTENSIONS)
 
 
 # Bắt mã trong ngoặc vuông ở đầu tên thư mục: "[SUNGROUP] Tập đoàn SunGroup"
@@ -225,50 +216,6 @@ def _load_map():
     return cats, subs, roots
 
 
-def get_service():
-    from google.oauth2 import service_account
-    from googleapiclient.discovery import build
-    if not Path(SA_FILE).exists():
-        print(f"[LỖI] Không thấy khoá service account: {SA_FILE}")
-        print("      Tạo theo hướng dẫn ở deploy/README.md rồi chia sẻ thư mục Drive cho email của nó.")
-        sys.exit(1)
-    creds = service_account.Credentials.from_service_account_file(
-        SA_FILE, scopes=["https://www.googleapis.com/auth/drive.readonly"])
-    return build("drive", "v3", credentials=creds)
-
-
-def walk(service, root_id):
-    """Duyệt cây Drive, trả về (file_dict, [tên các thư mục cha từ gốc])."""
-    out, stack = [], [(root_id, [])]
-    while stack:
-        fid, parts = stack.pop()
-        page = None
-        while True:
-            resp = service.files().list(
-                q=f"'{fid}' in parents and trashed=false",
-                fields="nextPageToken, files(id,name,mimeType,md5Checksum,modifiedTime,size)",
-                pageSize=200, pageToken=page).execute()
-            for f in resp.get("files", []):
-                if f["mimeType"] == "application/vnd.google-apps.folder":
-                    stack.append((f["id"], parts + [f["name"]]))
-                else:
-                    out.append((f, parts))
-            page = resp.get("nextPageToken")
-            if not page:
-                break
-    return out
-
-
-def drive_fingerprint(file_info):
-    """Dấu vết ổn định cả cho file Google-native (vốn không có md5Checksum)."""
-    if file_info.get("md5Checksum"):
-        # Giữ đúng định dạng md5 cũ để file nhị phân đã học không bị nạp lại hàng loạt.
-        return file_info["md5Checksum"]
-    if file_info.get("modifiedTime"):
-        return f"gdrive-modified:{file_info['modifiedTime']}"
-    return None
-
-
 def resolve_labels(parts, create_missing_client=True):
     """Từ đường dẫn thư mục → nhãn. Trả về dict nhãn, hoặc (None, lý do bỏ qua)."""
     if not parts:
@@ -301,7 +248,7 @@ def resolve_labels(parts, create_missing_client=True):
                     # DO NOTHING để không ghi đè tên/phòng admin đã sửa tay.
                     cur.execute(
                         """INSERT INTO clients (name, code, note)
-                           VALUES (%s, %s, 'Tự tạo từ thư mục Drive — gán phòng phụ trách nếu cần')
+                           VALUES (%s, %s, 'Tự tạo từ thư mục kho — gán phòng phụ trách nếu cần')
                            ON CONFLICT (code) DO NOTHING""",
                         (cname or code, code))
                     cur.execute("SELECT id, department_id FROM clients WHERE upper(code)=upper(%s)",
@@ -347,11 +294,11 @@ def resolve_labels(parts, create_missing_client=True):
                 "matter_id": matter_id}, None
 
     # ---- Nhánh tài liệu chung: lấy khớp SÂU NHẤT trên đường dẫn ----
-    hit = None
-    for seg in parts:
+    hit, hit_idx = None, -1
+    for i, seg in enumerate(parts):
         key = _norm(seg)
         if key in cats:
-            hit = cats[key]
+            hit, hit_idx = cats[key], i
     if hit:
         labels = {"doc_type": hit.get("doc_type", "other"),
                   "access_level": hit.get("access_level", "internal"),
@@ -361,16 +308,21 @@ def resolve_labels(parts, create_missing_client=True):
             # Tên file lại chung chung ("Sơ yếu lý lịch.pdf") nên ba nhân sự là
             # ba tài liệu trùng tên — nguồn trích dẫn không biết của ai, và
             # dòng danh tính nhúng vào embedding cũng không mang tên người.
-            # Giữ lại thư mục con (đoạn sâu nhất KHÔNG phải nhãn) để learn_one
-            # ghép vào tiêu đề: "Ngân — Sơ yếu lý lịch".
-            for seg in parts[1:]:
+            # Giữ lại thư mục tên người để learn_one ghép vào tiêu đề:
+            # "Ngân — Sơ yếu lý lịch". Tên người là đoạn ĐẦU TIÊN (không phải
+            # nhãn) ngay dưới ngăn nhân sự — trước 11/11/2026 lấy đoạn SÂU
+            # NHẤT nên "HỒ SƠ NHÂN SỰ/Ngân/Bằng cấp/x.pdf" ra người = "Bằng
+            # cấp", và nhân viên hỏi qua HDS Work (so person_folder với thư mục
+            # tên của mình) không thấy hồ sơ của chính mình.
+            for seg in parts[hit_idx + 1:]:
                 key = _norm(seg)
                 if key not in cats and key not in subs:
                     labels["title_context"] = seg.strip()
+                    break
         return labels, None
 
     return None, (f"thư mục '{parts[0]}' chưa có trong bản đồ nhãn "
-                  f"(thêm ở web: Cài đặt AI → Bản đồ thư mục Drive)")
+                  f"(thêm ở web: Cài đặt AI → Bản đồ thư mục)")
 
 
 def existing(drive_id):
@@ -427,43 +379,6 @@ def relabel(doc_id, labels, title=None):
                          labels.get("title_context"), title, doc_id))
         db.audit(conn, None, "auto_relabel", "documents", doc_id,
                  {"labels": labels, **({"title": title} if title else {})})
-
-
-def download(service, f, parts):
-    from googleapiclient.http import MediaIoBaseDownload
-    name, mime = f["name"], f["mimeType"]
-    try:
-        remote_size = int(f.get("size") or 0)
-    except (TypeError, ValueError):
-        remote_size = 0
-    if remote_size > MAX_DOWNLOAD_BYTES:
-        raise ExtractionError(
-            "drive_file_too_large", f"File Drive lớn hơn giới hạn {MAX_DOWNLOAD_BYTES:,} byte.",
-            "Tách file hoặc tăng DRIVE_MAX_DOWNLOAD_BYTES có kiểm soát.")
-    if mime in EXPORT_MAP:
-        emime, ext = EXPORT_MAP[mime]
-        if not name.lower().endswith(ext):
-            name += ext
-        req = service.files().export_media(fileId=f["id"], mimeType=emime)
-    else:
-        if Path(name).suffix.lower() not in ALLOWED:
-            return None
-        req = service.files().get_media(fileId=f["id"])
-    safe_parts = [safe_path_component(part) for part in parts]
-    out_dir = DEST.joinpath(*safe_parts) if safe_parts else DEST
-    out_dir.mkdir(parents=True, exist_ok=True)
-    out = out_dir / safe_path_component(name)
-    buf = io.BytesIO()
-    dl = MediaIoBaseDownload(buf, req)
-    done = False
-    while not done:
-        _, done = dl.next_chunk()
-        if buf.tell() > MAX_DOWNLOAD_BYTES:
-            raise ExtractionError(
-                "drive_file_too_large", f"File tải về vượt giới hạn {MAX_DOWNLOAD_BYTES:,} byte.",
-                "Tách file hoặc tăng DRIVE_MAX_DOWNLOAD_BYTES có kiểm soát.")
-    out.write_bytes(buf.getvalue())
-    return out
 
 
 def decide_approval(suffix: str, extraction_ok: bool, prev_approved: bool,
@@ -764,217 +679,21 @@ def _clear_failure(drive_file_id):
         pass
 
 
-def _write_status(started_at, folder_id, counts, new_items, updated_items,
-                  skipped_items, error_items, warning_items=None, finished=True):
-    """Ghi tóm tắt lần quét gần nhất vào app_settings để dashboard đọc được.
-
-    Đây chính là 'cơ chế nhận biết file đã học và file mới chưa học': admin
-    không cần SSH vào máy chủ hay xem log, chỉ cần mở web là thấy lần quét gần
-    nhất chạy khi nào, học được bao nhiêu, và — quan trọng nhất — file nào bị
-    BỎ QUA kèm lý do cụ thể để sửa (đổi tên thư mục, tạo khách hàng, v.v.).
-    """
-    summary = {
-        "folder_id": folder_id,
-        "started_at": started_at.isoformat(),
-        "finished_at": datetime.now(timezone.utc).isoformat() if finished else None,
-        "finished": finished,
-        "counts": counts,
-        "new_items": new_items[-MAX_STATUS_ITEMS:],
-        "updated_items": updated_items[-MAX_STATUS_ITEMS:],
-        "skipped_items": skipped_items[-MAX_STATUS_ITEMS:],
-        "error_items": error_items[-MAX_STATUS_ITEMS:],
-        "warning_items": (warning_items or [])[-MAX_STATUS_ITEMS:],
-    }
-    try:
-        settings.set_system("drive_sync_status", json.dumps(summary, ensure_ascii=False))
-    except Exception as e:
-        print(f"[CẢNH BÁO] Không ghi được trạng thái đồng bộ vào CSDL: {e}")
+THONG_BAO_BO_DRIVE = (
+    "[ĐÃ BỎ] Bộ học từ Google Drive đã gỡ (Drive bỏ từ 27/08/2026, mã gỡ 11/11/2026).\n"
+    "        Kho tài liệu nằm trên máy chủ — quét kho:  python -m app.local_learn\n"
+    "        (hoặc: bash deploy/hoc-tu-thu-muc.sh)")
 
 
-def run(dry_run=False):
-    if not FOLDER_ID:
-        print("[LỖI] Chưa đặt DRIVE_FOLDER_ID trong .env")
-        sys.exit(1)
-    # Kho đã chuyển về máy chủ (27/08/2026) thì tài liệu mang danh tính
-    # 'local:…'. Chạy bộ quét Drive lúc này sẽ KHÔNG nhận ra chúng và học lại
-    # toàn bộ thành bản ghi trùng. Muốn quay lại Drive thật thì đảo danh tính
-    # trước: python -m app.local_learn --chuyen-doi --nguoc
-    try:
-        with db.session(role="internal", admin=True) as conn:
-            with conn.cursor() as cur:
-                cur.execute("SELECT count(*) FROM documents "
-                            "WHERE drive_file_id LIKE 'local:%'")
-                n_local = cur.fetchone()[0]
-    except Exception:  # noqa: BLE001 — không chặn được thì thôi, đừng chết ở đây
-        n_local = 0
-    if n_local and not dry_run:
-        print(f"[DỪNG] {n_local} tài liệu đang mang danh tính KHO TRÊN MÁY CHỦ.")
-        print("       Quét Drive bây giờ sẽ học lại toàn bộ thành bản ghi TRÙNG.")
-        print("       Muốn quay lại Drive:  python -m app.local_learn --chuyen-doi --nguoc")
-        print("       Muốn dùng kho local:  python -m app.local_learn")
-        sys.exit(1)
-    started_at = datetime.now(timezone.utc)
-    service = get_service()
-    review_mode = "TỰ DUYỆT" if AUTO_APPROVE else "CHỜ NGƯỜI DUYỆT (mặc định an toàn)"
-    if AUTO_APPROVE and APPROVE_PDF:
-        review_mode = "TỰ DUYỆT — KỂ CẢ PDF (lối mở một lượt, OCR không qua mắt người)"
-    print(f">> Chế độ nhập: {review_mode}")
-    print(f">> Duyệt cây thư mục Drive {FOLDER_ID}...")
-    items = walk(service, FOLDER_ID)
-    print(f"   {len(items)} file.\n")
-
-    n_new = n_upd = n_skip = n_unmapped = n_badext = 0
-    new_items, updated_items, skipped_items, error_items, warning_items = [], [], [], [], []
-
-    for f, parts in items:
-        ext = Path(f["name"]).suffix.lower()
-        loc = "/".join(parts) or "(gốc)"
-
-        if f["mimeType"] not in EXPORT_MAP and ext not in ALLOWED:
-            n_badext += 1
-            reason = (f"định dạng '{ext or '(không có đuôi)'}' chưa hỗ trợ; "
-                      "dùng PDF, DOCX, DOC, TXT, MD, XLSX hoặc CSV")
-            print(f"   [BỎ QUA] {f['name']}  ← {loc}: {reason}")
-            skipped_items.append({"name": f["name"], "location": loc,
-                                  "reason": reason, "code": "unsupported_format"})
-            continue
-
-        labels, reason = resolve_labels(parts, create_missing_client=not dry_run)
-        if labels is None:
-            print(f"   [BỎ QUA] {f['name']}  ← {loc}: {reason}")
-            n_unmapped += 1
-            # Chỉ dòng "không xác định được nhãn" mới đáng để admin xem trên
-            # dashboard — sai định dạng tệp thì không cần hành động gì.
-            skipped_items.append({"name": f["name"], "location": loc, "reason": reason})
-            continue
-
-        row = existing(f["id"])
-        remote_fingerprint = drive_fingerprint(f)
-        if row and remote_fingerprint and row[1] == remote_fingerprint:
-            # Nội dung không đổi. Nhưng nếu NHÃN đã khác (vd trước đây chưa gắn
-            # được khách, giờ gắn được), thì cập nhật nhãn — không nạp lại nội dung.
-            cur_labels = (row[2], row[3], row[4], row[5], row[6], row[10])
-            new_labels = (labels["doc_type"], labels["access_level"], labels["client_id"],
-                          labels["department_id"], labels.get("matter_id"),
-                          labels.get("title_context"))
-            # Tiêu đề kỳ vọng có thể đã đổi dù nội dung y nguyên — hồ sơ nhân
-            # sự học từ trước khi tiêu đề mang tên người ("Sơ yếu lý lịch" →
-            # "Ngân — Sơ yếu lý lịch"). Cập nhật để nguồn trích dẫn phân biệt
-            # được ba hồ sơ trùng tên file của ba người.
-            wanted_title = compose_title(Path(f["name"]).stem,
-                                         labels.get("title_context"))
-            new_title = wanted_title if row[9] != wanted_title else None
-            if cur_labels != new_labels or new_title:
-                if not dry_run:
-                    relabel(row[0], labels, title=new_title)
-                why = ("cập nhật nhãn (khách/loại)" if cur_labels != new_labels
-                       else f"đổi tiêu đề → '{new_title}'")
-                print(f"   [GẮN LẠI] {f['name']}  ← {loc}: {why}")
-                updated_items.append({"name": f["name"], "location": loc,
-                                      "doc_type": labels["doc_type"],
-                                      "access_level": labels["access_level"]})
-                n_upd += 1
-            else:
-                n_skip += 1
-            continue
-
-        tag = f"{labels['access_level']}/{labels['doc_type']}"
-        if labels["client_id"]:
-            tag += f"/client={labels['client_id']}"
-        action = "CẬP NHẬT" if row else "MỚI"
-        print(f"   [{action}] {f['name']}  ← {loc}  → {tag}")
-        item_info = {"name": f["name"], "location": loc, "doc_type": labels["doc_type"],
-                     "access_level": labels["access_level"]}
-        if dry_run:
-            (updated_items if row else new_items).append(item_info)
-            if row:
-                n_upd += 1
-            else:
-                n_new += 1
-            continue
-
-        try:
-            p = download(service, f, parts)
-            if not p:
-                n_badext += 1
-                skipped_items.append({"name": f["name"], "location": loc,
-                                      "reason": "định dạng chưa hỗ trợ",
-                                      "code": "unsupported_format"})
-                continue
-            extraction_info = {}
-            was_live = bool(row and row[7] and row[8])
-            if learn_one(p, labels, f["id"], remote_fingerprint,
-                         replace_id=row[0] if row else None, diagnostics=extraction_info,
-                         prev_approved=was_live):
-                (updated_items if row else new_items).append(item_info)
-                if extraction_info.get("warnings"):
-                    requires_review = not extraction_info.get("approved", False)
-                    if was_live and requires_review:
-                        # Bản đã duyệt vừa bị thay bằng bản chờ duyệt — bot MẤT
-                        # tài liệu này cho tới khi admin duyệt lại. Phải nói to,
-                        # đừng để "tự nhiên mất" thêm lần nào nữa.
-                        print(f"     [GỠ KHỎI KHO] {f['name']}: bản đã duyệt bị thay "
-                              "bằng bản chờ duyệt (trích xuất có cảnh báo). Bot sẽ "
-                              "không dùng tài liệu này cho tới khi duyệt lại — "
-                              "vào Quản trị → Duyệt nhãn tài liệu.")
-                    warning_items.append({
-                        "name": f["name"], "location": loc,
-                        "method": extraction_info.get("method"),
-                        "warnings": extraction_info["warnings"],
-                        "requires_review": requires_review,
-                        "was_live": was_live,
-                    })
-                # Học được rồi thì gỡ khỏi danh sách lỗi cũ (nếu có).
-                _clear_failure(f.get("id"))
-                if row:
-                    n_upd += 1
-                else:
-                    n_new += 1
-            else:
-                # learn_one bỏ qua vì không đọc được nội dung. Trước đây file này
-                # biến mất không dấu vết — admin tưởng đã học. Giờ đưa vào danh
-                # sách lỗi để thấy trên dashboard và biết đường xử lý.
-                error = extraction_info.get("error") or {
-                    "code": "extraction_failed", "message": "Không đọc được nội dung.",
-                    "hint": "Kiểm tra định dạng file rồi học lại.",
-                }
-                error_items.append({
-                    "name": f["name"], "location": loc,
-                    "code": error.get("code"), "error": error.get("message"),
-                    "hint": error.get("hint"), "preserved_existing": bool(row),
-                })
-                _record_failure(f.get("id"), f["name"], loc, error)
-        except Exception as e:
-            print(f"     [LỖI] {f['name']}: {e}")
-            if isinstance(e, ExtractionError):
-                detail = e.as_dict()
-                error_items.append({"name": f["name"], "location": loc,
-                                    "code": detail["code"], "error": detail["message"],
-                                    "hint": detail["hint"], "preserved_existing": bool(row)})
-            else:
-                error_items.append({"name": f["name"], "location": loc,
-                                    "code": "unexpected_error", "error": str(e)[:500],
-                                    "hint": "Xem journal của hds-ai-learn để biết chi tiết.",
-                                    "preserved_existing": bool(row)})
-
-    n_ig = n_unmapped + n_badext
-    print(f"\n{n_new} mới | {n_upd} cập nhật | {n_skip} không đổi | "
-          f"{n_ig} bỏ qua | {len(error_items)} lỗi | {len(warning_items)} cảnh báo")
-    if not dry_run and (n_new or n_upd):
-        if AUTO_APPROVE:
-            print("Đã học xong — file sạch dùng ngay; file có cảnh báo vẫn chờ duyệt. "
-                  "Kiểm tra: /admin → Kho tài liệu đã học.")
-        else:
-            print("Đang chờ duyệt — mở /admin → Duyệt nhãn tài liệu.")
-
-    if not dry_run:
-        counts = {"scanned": len(items), "new": n_new, "updated": n_upd,
-                  "unchanged": n_skip, "unmapped": n_unmapped, "bad_format": n_badext,
-                  "errors": len(error_items), "warnings": len(warning_items),
-                  "auto_approved": AUTO_APPROVE}
-        _write_status(started_at, FOLDER_ID, counts, new_items, updated_items,
-                     skipped_items, error_items, warning_items)
+def main() -> int:
+    """Lịch cũ (hds-ai-learn.timer, cron gọi deploy/auto-learn.sh) còn sót trên
+    máy nào thì gọi vào đây: in rõ đã bỏ và thoát mã khác 0 để systemd/cron báo
+    hỏng — thoát 0 là lịch cũ nằm im "thành công" mãi không ai gỡ."""
+    print(THONG_BAO_BO_DRIVE, file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":
-    run(dry_run="--dry-run" in sys.argv)
+    sys.exit(main())
+
+

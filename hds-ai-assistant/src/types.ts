@@ -96,6 +96,10 @@ export interface User {
   full_name: string;
   role: UserRole;
   can_review: boolean;
+  /** Quyền gỡ tài liệu khỏi kho (15/11/2026). GET /auth/me trả giá trị CÓ
+   *  HIỆU LỰC (admin luôn true); GET /users trả cờ đã cấp. Để tuỳ chọn vì máy
+   *  chủ chưa cập nhật thì không có trường — thiếu coi như không có quyền. */
+  can_delete_docs?: boolean;
   active?: boolean;
   client_id?: number | null;
   department_ids?: number[];
@@ -699,6 +703,21 @@ export interface ChatSearchHit {
   ai_khac?: AiKhacKetQua | null;
 }
 
+/** Một tin nhắn của GET /chat/history — khác ChatSearchHit (kết quả tìm kiếm,
+ *  có tên hội thoại) nên khai riêng, không ép kiểu qua `as any` nữa. */
+export interface ServerMessage {
+  id: number;
+  role: 'user' | 'assistant';
+  content: string;
+  created_at: string;
+  sources?: Source[];
+  evidence?: Source[];
+  grounding_status?: GroundingStatus;
+  answer_mode?: string;
+  ai_soat?: AiSoatKetQua | null;
+  ai_khac?: AiKhacKetQua | null;
+}
+
 /** Ghi chú cá nhân trong khung chat. */
 export interface Note {
   id: number;
@@ -995,6 +1014,9 @@ export interface UploadResult {
   filename?: string;
   bytes?: number;
   note?: string;
+  /** Tài liệu cũ cùng tên vừa bị bản này thay (15/11/2026) — `note` đã nói
+   *  rõ "thay bản cũ" nên giao diện chỉ cần hiện note. */
+  thay_the?: { document_id: number; title: string }[];
 }
 
 export interface DriveSyncItem {
@@ -1178,6 +1200,9 @@ export interface KhoTapTin {
   client_name: string | null;
   so_doan: number | null;
   loi: KhoLoiHoc | null;
+  /** Số bản cũ đã lưu khi tải đè tệp trùng tên (15/11/2026); 0 hoặc thiếu =
+   *  chưa có phiên bản nào. */
+  so_phien_ban?: number;
 }
 
 export interface KhoTang {
@@ -1267,6 +1292,11 @@ export interface KhoKetQuaTim {
   trang_thai: KhoTrangThai;
 }
 
+/** Tệp tải lên kho so với tệp đã có trong thư mục (15/11/2026): trùng tên
+ *  không còn bị từ chối mà thành phiên bản mới; nội dung giống hệt bản đang
+ *  dùng thì không học lại. */
+export type KhoKieuTaiLen = 'moi' | 'phien_ban_moi' | 'khong_doi';
+
 export interface KhoHocKetQua {
   ok: boolean;
   document_id?: number;
@@ -1281,11 +1311,58 @@ export interface KhoHocKetQua {
   loi?: string;
   /** File đã nằm trong kho dù học hỏng — bộ quét sẽ thử lại. */
   da_luu?: boolean;
+  /** Chỉ có ở /kho/tai-len. */
+  ket_qua?: KhoKieuTaiLen;
+  /** Số của bản cũ vừa được lưu khi ket_qua = 'phien_ban_moi'. */
+  phien_ban_luu?: number | null;
 }
 
 export interface KhoTaiLenKetQua {
   ok: boolean;
   ket_qua: KhoHocKetQua[];
+}
+
+/** POST /kho/go — admin hoặc người có can_delete_docs (15/11/2026). */
+export interface KhoGoKetQua {
+  ok: boolean;
+  document_id: number;
+  title?: string;
+  /** Đường dẫn trong thùng đã gỡ; null khi tài liệu không có tệp trong kho. */
+  da_chuyen_toi: string | null;
+  /** Số đoạn bot đã học bị xoá cùng lúc gỡ. */
+  so_doan_da_xoa?: number;
+}
+
+/** Một bản của tệp trong kho — GET /kho/phien-ban (15/11/2026). */
+export interface KhoPhienBan {
+  so: number;
+  ten_file: string;
+  kich_thuoc: number | null;
+  checksum: string | null;
+  /** 'thay_ban' = bị bản tải lên mới thay; 'khoi_phuc' = được lưu lại khi
+   *  khôi phục một bản cũ. Bản hiện tại có thể không có lý do. */
+  ly_do: 'thay_ban' | 'khoi_phuc' | string | null;
+  /** ISO. */
+  luu_luc: string | null;
+  nguoi_luu: string | null;
+  /** true = bản đang dùng (phần tử cuối danh sách). */
+  hien_tai: boolean;
+}
+
+export interface KhoDanhSachPhienBan {
+  path: string;
+  ten: string;
+  items: KhoPhienBan[];
+}
+
+/** POST /kho/phien-ban/khoi-phuc (15/11/2026). */
+export interface KhoKhoiPhucKetQua {
+  ok: boolean;
+  ket_qua: 'da_khoi_phuc' | 'khong_doi';
+  /** Số mà bản đang dùng (trước khi khôi phục) được lưu thành. */
+  phien_ban_luu?: number | null;
+  trang_thai?: KhoTrangThai;
+  note?: string;
 }
 
 // ===================== HOÀN THIỆN GIAI ĐOẠN 1 (15/09/2026) =====================

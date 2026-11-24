@@ -30,7 +30,28 @@ const tachOBang = (line: string): string[] =>
 const laDongNgan = (cells: string[]) => cells.length > 0 && cells.every((c) => /^:?-{2,}:?$/.test(c));
 // **đậm** trước, *nghiêng* sau — thứ tự regex quyết định đúng sai.
 const BOLD_RE = /\*\*(.+?)\*\*/g;
-const ITALIC_RE = /(?<!\*)\*(?!\*)([^*\n]+)\*(?!\*)/g;
+// KHÔNG dùng lookbehind (?<!\*): Safari/iOS trước 16.4 không hiểu, cả tệp
+// lỗi cú pháp và trang trắng (11/11/2026). Ký tự đứng trước dấu * mở được
+// "ăn" vào nhóm 1 rồi trả lại thành chữ thường trong tachNghieng — kết quả đã
+// so khớp với bản cũ trên 200.000 chuỗi ngẫu nhiên lẫn *nghiêng*, **đậm**,
+// "* gạch đầu dòng".
+const ITALIC_RE = /(^|[^*])\*(?!\*)([^*\n]+)\*(?!\*)/g;
+
+/** Tách đoạn chữ (đã bỏ phần **đậm**) thành các mẩu thường / nghiêng. */
+function tachNghieng(seg: string): Array<{ nghieng: boolean; chu: string }> {
+  const out: Array<{ nghieng: boolean; chu: string }> = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  ITALIC_RE.lastIndex = 0;
+  while ((m = ITALIC_RE.exec(seg)) !== null) {
+    const batDau = m.index + m[1].length;
+    if (batDau > last) out.push({ nghieng: false, chu: seg.slice(last, batDau) });
+    out.push({ nghieng: true, chu: m[2] });
+    last = ITALIC_RE.lastIndex;
+  }
+  if (last < seg.length) out.push({ nghieng: false, chu: seg.slice(last) });
+  return out;
+}
 
 /** Chip số kiểu NotebookLM: hình tròn nhỏ, bấm để soi nguồn. */
 const CitationChip: React.FC<{
@@ -43,7 +64,7 @@ const CitationChip: React.FC<{
     disabled={!valid}
     onClick={() => valid && onClick?.(n)}
     title={valid ? `Mở Nguồn ${n}` : `Nguồn ${n} không có trong danh sách`}
-    className={`relative after:absolute after:top-1/2 after:left-1/2 after:w-6 after:h-6 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] inline-flex items-center justify-center align-super text-[9px] font-bold rounded-full min-w-[16px] h-4 px-0.5 mx-0.5 border transition-colors ${
+    className={`relative after:absolute after:top-1/2 after:left-1/2 after:w-6 after:h-6 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] inline-flex items-center justify-center align-super text-xs leading-none font-bold rounded-full min-w-[18px] h-[18px] px-1 mx-0.5 border transition-colors ${
       valid
         ? 'bg-hds-soft dark:bg-blue-950 text-hds-navy dark:text-blue-300 border-blue-200 dark:border-blue-800 hover:bg-hds-navy hover:text-white dark:hover:bg-blue-600 cursor-pointer'
         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 cursor-default'
@@ -85,10 +106,9 @@ function renderInline(
         out.push(<strong key={key}>{seg}</strong>);
         return;
       }
-      const italicParts = seg.split(ITALIC_RE);
-      italicParts.forEach((it, k) => {
-        if (k % 2 === 1) out.push(<em key={`${key}-i${k}`}>{it}</em>);
-        else if (it) out.push(<React.Fragment key={`${key}-t${k}`}>{it}</React.Fragment>);
+      tachNghieng(seg).forEach((it, k) => {
+        if (it.nghieng) out.push(<em key={`${key}-i${k}`}>{it.chu}</em>);
+        else out.push(<React.Fragment key={`${key}-t${k}`}>{it.chu}</React.Fragment>);
       });
     });
   });
@@ -96,8 +116,21 @@ function renderInline(
 }
 
 export const MessageMarkdown: React.FC<Props> = ({ text, onCitationClick, validSources }) => {
-  const blocks = useMemo(() => (text || '').split(/\n/), [text]);
+  // Phân tích lại cả tin nhắn chỉ khi chữ / bộ nguồn / hàm bấm chip đổi (G4,
+  // 11/11/2026) — trước đây mọi tin nhắn dựng lại cây node ở mỗi mẩu chữ stream.
+  const rendered = useMemo(
+    () => dungCay(text, onCitationClick, validSources),
+    [text, onCitationClick, validSources],
+  );
+  return <div className="text-sm leading-relaxed break-words">{rendered}</div>;
+};
 
+function dungCay(
+  text: string,
+  onCitationClick?: (n: number) => void,
+  validSources?: Set<number>,
+): React.ReactNode[] {
+  const blocks = (text || '').split(/\n/);
   const rendered: React.ReactNode[] = [];
   let listItems: React.ReactNode[] = [];
   let listOrdered = false;
@@ -215,6 +248,5 @@ export const MessageMarkdown: React.FC<Props> = ({ text, onCitationClick, validS
   });
   flushList('tail');
   flushTable('tail-t');
-
-  return <div className="text-sm leading-relaxed break-words">{rendered}</div>;
-};
+  return rendered;
+}

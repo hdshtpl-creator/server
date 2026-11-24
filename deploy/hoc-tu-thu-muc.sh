@@ -11,7 +11,10 @@
 #   sudo bash deploy/hoc-tu-thu-muc.sh --remove-timer
 #   bash deploy/hoc-tu-thu-muc.sh --install-cron  # quét mỗi 3 phút, KHÔNG cần root
 #   bash deploy/hoc-tu-thu-muc.sh --remove-cron   #   (crontab của user chạy backend)
-#   bash deploy/hoc-tu-thu-muc.sh --cron          # một lượt như cron gọi (có khoá)
+#   bash deploy/hoc-tu-thu-muc.sh --cron          # một lượt như cron gọi
+# Mọi nhánh chạy app.local_learn (kể cả ExecStart của timer và nhánh chạy tay)
+# đều được khoá: chính run() giữ /tmp/hds-ai-quet-kho.lock, không lấy được thì
+# in "[NHƯỜNG]" và thoát mã 0.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -108,20 +111,26 @@ EOF
     echo "✓ Đã gỡ lịch cron quét kho của $me."
     ;;
   --cron)
-    # Một lượt quét do cron gọi. Không có systemd lo hộ nên phải tự lo hai
-    # việc: KHÔNG chạy chồng lượt trước (flock) và KHÔNG chen vào lượt quét
-    # người dùng bấm từ web / chạy từ SSH (pgrep — cùng scanner, cùng bảng,
-    # bài học 07/09/2026). Nhật ký mỗi lượt ghi đè data/quet_kho.log (thẻ
-    # trạng thái trên web đọc đuôi tệp này); một dòng tổng kết nối vào
-    # data/quet_kho_lich_su.log để còn xem lại các lượt trước.
+    # Một lượt quét do cron gọi. Từ 11/11/2026 chính app.local_learn tự giữ
+    # khoá /tmp/hds-ai-quet-kho.lock (app/khoa_quet.py), nên KHÔNG flock giữ
+    # khoá ở đây nữa: flock gắn với tệp đang mở, script cha giữ thì tiến trình
+    # con mở lại tệp thấy "người khác giữ" và không bao giờ quét. Ở đây chỉ
+    # THỬ khoá rồi nhả ngay (flock -n tệp true), và hỏi pgrep — để khi lượt
+    # khác đang chạy thì thoát TRƯỚC khi ghi đè data/quet_kho.log (thẻ trạng
+    # thái trên web đọc đuôi tệp này) bằng một dòng "nhường". Một dòng tổng
+    # kết nối vào data/quet_kho_lich_su.log để còn xem lại các lượt trước.
     export LANG=C.UTF-8 LC_ALL=C.UTF-8 PYTHONUNBUFFERED=1
     export PATH="/usr/local/bin:/usr/bin:/bin:$PATH"
     cd "$BACKEND_DIR"
-    exec 9>"/tmp/hds-ai-quet-kho.lock"
-    flock -n 9 || exit 0
-    # Bộ quét thật đang chạy chỗ khác (cmdline kết thúc đúng ở app.local_learn;
-    # --dry-run không tính) → nhường, 3 phút nữa cron gọi lại.
-    pgrep -f 'python -m app\.local_learn$' >/dev/null 2>&1 && exit 0
+    flock -n "/tmp/hds-ai-quet-kho.lock" true 2>/dev/null || exit 0
+    # Bộ quét thật đang chạy chỗ khác (python -m app.local_learn có hoặc không
+    # có cờ, kể cả --thu-lai-loi; --dry-run không tính) → nhường, 3 phút nữa
+    # cron gọi lại.
+    # (vòng while thay cho ống pgrep | grep -q: dưới pipefail, grep -q thoát
+    # sớm làm pgrep nhận SIGPIPE và cả ống báo hỏng đúng lúc có bộ quét chạy)
+    while read -r dong; do
+      case "$dong" in *--dry-run*) ;; *) exit 0 ;; esac
+    done < <(pgrep -af 'python -m app\.local_learn( |$)' 2>/dev/null || true)
     LOG="$BACKEND_DIR/data/quet_kho.log"
     HIST="$BACKEND_DIR/data/quet_kho_lich_su.log"
     mkdir -p "$BACKEND_DIR/data"

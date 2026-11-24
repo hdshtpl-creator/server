@@ -27,21 +27,9 @@ import {
   Lock,
   Unlock,
   Clock,
+  Trash2,
 } from 'lucide-react';
-
-const ROLE_OPTIONS: UserRole[] = [
-  'admin',
-  'ban_qt',
-  'truong_bph',
-  'chuyen_vien',
-  'tro_ly',
-  'client_free',
-  'client_plus',
-  'client_pro',
-];
-
-const inputClass =
-  'w-full px-3 py-2 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl focus:ring-2 focus:ring-hds-blue focus:outline-none transition-colors';
+import { inputClass, ROLE_OPTIONS } from '../../utils/chung';
 
 /**
  * Bí mật vừa cấp (khoá API hoặc mật khẩu tạm) — chỉ tồn tại trong phiên này.
@@ -228,6 +216,24 @@ export const UserManagementTab: React.FC = () => {
     }
   };
 
+  /** Cấp/thu quyền gỡ tài liệu khỏi kho (15/11/2026): chủ dự án muốn nhân
+   *  viên được admin cấp cũng gỡ được tài liệu sai/lỗi thời. Cùng kiểu quyền
+   *  duyệt: đổi lạc quan, máy chủ từ chối thì trả lại như cũ. */
+  const handleToggleDeletePermission = async (uid: number, current: boolean) => {
+    const grant = !current;
+    setUserList((prev) => prev.map((u) => (u.id === uid ? { ...u, can_delete_docs: grant } : u)));
+    try {
+      await api.setDeletePermission(uid, grant);
+      showToast(`Đã ${grant ? 'cấp' : 'thu'} quyền xoá tài liệu cho tài khoản #${uid}.`, 'success');
+      reloadUsers().catch(() => {});
+    } catch (err: any) {
+      setUserList((prev) =>
+        prev.map((u) => (u.id === uid ? { ...u, can_delete_docs: current } : u))
+      );
+      showToast(err?.message || 'Lỗi khi thay đổi quyền xoá tài liệu', 'error');
+    }
+  };
+
   const handleIssueApiKey = async (u: User) => {
     setKeyBusyId(u.id);
     try {
@@ -349,8 +355,11 @@ export const UserManagementTab: React.FC = () => {
             Tài khoản, phòng ban và phân quyền
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Tạo tài khoản cho nhân viên và khách, gán vai và phòng ban, cấp quyền duyệt / xem
-            công nợ, bật tắt chức năng, khoá tài khoản và đặt lại mật khẩu
+            Tạo tài khoản cho nhân viên và khách, gán vai và phòng ban, cấp quyền duyệt / xoá
+            tài liệu / xem công nợ, bật tắt chức năng, khoá tài khoản và đặt lại mật khẩu
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Người có quyền xoá tài liệu cần kèm quyền duyệt mới thấy cây Kho tài liệu để gỡ.
           </p>
         </div>
         <button
@@ -855,6 +864,40 @@ export const UserManagementTab: React.FC = () => {
                         </>
                       )}
                     </button>
+
+                    {/* Quyền xoá (gỡ) tài liệu khỏi kho — 15/11/2026. Khách
+                        không được cấp (máy chủ trả 400); admin luôn có nên chỉ
+                        hiện trạng thái, không bấm được. */}
+                    {u.role === 'admin' ? (
+                      <span
+                        className="px-3 py-1.5 rounded-xl font-bold text-xs border flex items-center gap-1.5 bg-rose-50 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-900"
+                        title="Vai quản trị luôn được gỡ tài liệu khỏi kho"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        <span>Quyền xoá tài liệu: luôn có</span>
+                      </span>
+                    ) : !u.role.startsWith('client_') ? (
+                      <button
+                        onClick={() =>
+                          handleToggleDeletePermission(u.id, Boolean(u.can_delete_docs))
+                        }
+                        className={`px-3 py-1.5 rounded-xl font-bold text-xs border flex items-center gap-1.5 justify-between transition-colors ${
+                          u.can_delete_docs
+                            ? 'bg-rose-50 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900'
+                            : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
+                        }`}
+                        title="Bấm để cấp hoặc thu quyền gỡ tài liệu khỏi kho (bot xoá luôn phần đã học). Cần kèm quyền duyệt mới thấy cây Kho tài liệu."
+                        aria-pressed={Boolean(u.can_delete_docs)}
+                      >
+                        <Trash2 className={`w-4 h-4 ${u.can_delete_docs ? '' : 'text-slate-400'}`} />
+                        <span>{u.can_delete_docs ? 'Có quyền xoá tài liệu' : 'Không có quyền xoá tài liệu'}</span>
+                      </button>
+                    ) : null}
+                    {u.role !== 'admin' && !u.role.startsWith('client_') && u.can_delete_docs && !u.can_review && (
+                      <span className="text-xs text-amber-700 dark:text-amber-300 max-w-[16rem] leading-snug">
+                        Chưa có quyền duyệt nên chưa thấy cây Kho tài liệu để gỡ.
+                      </span>
+                    )}
 
                     {/* Khoá API — chỉ tài khoản khách dùng để gọi API trực tiếp */}
                     {u.role.startsWith('client_') && (

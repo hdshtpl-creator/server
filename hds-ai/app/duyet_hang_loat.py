@@ -24,44 +24,22 @@ Mặc định là xem trước: in bảng phân bố tỉ lệ rác và vài ví
 chủ dự án nhìn trước khi cho ghi.
 """
 import argparse
-import os
 import sys
 
-from app import db
+from app import db, khoa_quet
 from app.chat_luong import ty_le_rac
 
 # Đủ để biết file đọc được hay không mà không phải kéo cả tài liệu dài về.
 TOI_DA_DOAN = 10
 TOI_DA_KY_TU = 20_000
 NGUONG_MAC_DINH = 0.20
-# Bộ quét kho dùng khoá này; hai tiến trình cùng ghi vào documents là chuốc
-# lấy tranh chấp hàng không cần thiết.
-KHOA_QUET_KHO = "/tmp/hds-ai-quet-kho.lock"
 
 
 def dang_quet_kho() -> bool:
-    """Bộ quét kho có ĐANG chạy không.
-
-    deploy/hoc-tu-thu-muc.sh giữ chỗ bằng `flock -n 9` trên file này. flock
-    nằm ở FILE ĐANG MỞ, không phải ở sự tồn tại của file — nên file vẫn nằm
-    lại trong /tmp sau khi lượt quét kết thúc. Hỏi "file có tồn tại không" là
-    từ chối chạy vĩnh viễn kể từ lượt quét đầu tiên; phải thử giành khoá.
-    """
-    if not os.path.exists(KHOA_QUET_KHO):
-        return False
-    try:
-        import fcntl
-    except ImportError:
-        # Không phải Linux → không có khoá nào để tranh. Script chỉ chạy thật
-        # trên máy chủ; ở máy lập trình đừng chặn oan.
-        return False
-    with open(KHOA_QUET_KHO, "a") as f:
-        try:
-            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            return True          # người khác đang giữ → đang quét
-        fcntl.flock(f.fileno(), fcntl.LOCK_UN)
-    return False
+    """Bộ quét kho có ĐANG chạy không — hai tiến trình cùng ghi vào documents
+    là chuốc lấy tranh chấp hàng không cần thiết. Thử giành khoá chung
+    (app/khoa_quet.py) chứ không hỏi tệp khoá có tồn tại không."""
+    return khoa_quet.dang_bi_giu()
 
 
 def _lay_van_ban(cur, doc_id: int) -> str:
@@ -161,7 +139,7 @@ def main(argv=None):
         print("Ngưỡng phải nằm giữa 0 và 1.", file=sys.stderr)
         return 2
     if args.thuc_hien and not args.bo_qua_khoa and dang_quet_kho():
-        print(f"Bộ quét kho đang chạy ({KHOA_QUET_KHO}). Chờ nó xong rồi hãy "
+        print(f"Bộ quét kho đang chạy ({khoa_quet.TEP_KHOA}). Chờ nó xong rồi hãy "
               f"ghi, hoặc thêm --bo-qua-khoa nếu bạn chắc.", file=sys.stderr)
         return 3
 

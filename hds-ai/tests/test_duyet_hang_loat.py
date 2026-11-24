@@ -16,6 +16,7 @@ import os
 import tempfile
 import unittest
 import unittest.mock
+from pathlib import Path
 
 try:
     import fcntl
@@ -160,12 +161,12 @@ class KhoaQuetKho(unittest.TestCase):
         self.tmp = tempfile.NamedTemporaryFile(delete=False)
         self.tmp.close()
         self.addCleanup(os.unlink, self.tmp.name)
-        va_khoa = unittest.mock.patch.object(dhl, "KHOA_QUET_KHO", self.tmp.name)
+        va_khoa = unittest.mock.patch.object(dhl.khoa_quet, "TEP_KHOA", Path(self.tmp.name))
         va_khoa.start()
         self.addCleanup(va_khoa.stop)
 
     def test_khong_co_file_thi_khong_phai_dang_quet(self):
-        with unittest.mock.patch.object(dhl, "KHOA_QUET_KHO", self.tmp.name + "_khong_ton_tai"):
+        with unittest.mock.patch.object(dhl.khoa_quet, "TEP_KHOA", Path(self.tmp.name + "_khong_ton_tai")):
             self.assertFalse(dhl.dang_quet_kho())
 
     @unittest.skipUnless(fcntl, "cần fcntl (Linux) — máy chủ chạy test này")

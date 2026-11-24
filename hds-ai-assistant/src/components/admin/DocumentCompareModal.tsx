@@ -19,6 +19,7 @@ import { ACCESS_LEVELS, DOC_TYPES } from '../../constants';
 import {
   AlertCircle, CheckCircle2, Download, ExternalLink, FileText, Loader2, Save, Sparkles, X,
 } from 'lucide-react';
+import { inputClass as inputClassChung } from '../../utils/chung';
 
 const EDIT_REASONS: Array<{ value: string; label: string }> = [
   { value: 'sua_loi_trich_xuat', label: 'Sửa lỗi trích xuất / OCR' },
@@ -28,8 +29,7 @@ const EDIT_REASONS: Array<{ value: string; label: string }> = [
   { value: 'khac', label: 'Khác' },
 ];
 
-const inputClass =
-  'w-full px-3 py-2 border rounded-xl bg-white dark:bg-slate-800 dark:text-slate-100 border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-hds-blue focus:outline-none text-xs font-medium transition-colors';
+const inputClass = `${inputClassChung} bg-white text-xs font-medium`;
 
 export interface CompareLabels {
   doc_type: string;

@@ -99,7 +99,7 @@ class LexicalFallbackTests(unittest.TestCase):
 
 class FolderScopeTests(unittest.TestCase):
     """30 mẫu: câu hỏi phải được hiểu là đang nhắm vào NGĂN NÀO của cây thư mục
-    Drive (CAU_TRUC_DRIVE.md), để tìm kiếm chạy trong đúng ngăn — tên thư mục
+    kho (CAU_TRUC_KHO.md), để tìm kiếm chạy trong đúng ngăn — tên thư mục
     kết hợp nội dung văn bản — thay vì so vector toàn kho.
 
     set() nghĩa là "không đoán" — các câu đó đã có đường riêng (hồ sơ khách,
@@ -233,7 +233,15 @@ class InventoryAnswerTests(unittest.TestCase):
             unlearned=1)
         text = "\n".join(lines)
         self.assertIn("4 tài liệu bản án", text)
-        self.assertIn("1 file trên cây Drive CHƯA học được", text)
+        self.assertIn("1 file trong kho CHƯA học được", text)
+        # Drive bỏ từ 27/08/2026: chỉ đường phải là kho trên máy chủ.
+        self.assertNotIn("Drive", text)
+        self.assertIn("Kho tài liệu trên máy chủ", text)
+
+    def test_kho_trong_chi_duong_tai_len_kho_may_chu(self):
+        text = "\n".join(company_context._inventory_lines(["ban_an"], [], {}))
+        self.assertNotIn("Drive", text)
+        self.assertIn("Tải lên vào đây", text)
 
     def test_warehouse_map_shows_staff_sets_and_clients(self):
         rows = [("ho_so_ns", False, 29), ("law", False, 15)]
@@ -581,7 +589,10 @@ class AnswerPolicyTests(unittest.TestCase):
         from app import rag
         loop = ("Người lao động phải báo trước 45 ngày theo quy định hiện hành.\n" * 4)
         self.assertTrue(rag._answer_needs_review(loop))
-        self.assertTrue(rag._answer_needs_review("Dài. " * 1000))
+        # Ngưỡng dài nâng 3.500 → 8.000 ký tự (11/11/2026): 5.000 ký tự gọn
+        # gàng không còn bật lượt đọc lại, 10.000 thì vẫn bật.
+        self.assertFalse(rag._answer_needs_review("Dài. " * 1000))
+        self.assertTrue(rag._answer_needs_review("Dài. " * 2000))
 
     def test_clean_answer_skips_review(self):
         from app import rag

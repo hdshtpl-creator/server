@@ -7,17 +7,17 @@ vụ việc (matter), tự học, 2 chế độ file, hạn mức khách, sẵn 
 
 ## Chạy nhanh — theo thứ tự
 
-> **Triển khai lên máy chủ (frontend + tên miền)?** Xem [`../deploy/README.md`](../deploy/README.md)
-> — một lệnh `sudo bash deploy/setup.sh` dựng trọn gói. Phần dưới đây chỉ là cách
-> chạy backend thủ công để phát triển.
+> **Cài đặt / vận hành máy chủ: xem [`../deploy/README.md`](../deploy/README.md) và sổ tay IT
+> [`../deploy/HUONG_DAN_IT.md`](../deploy/HUONG_DAN_IT.md)** — một lệnh `sudo bash deploy/setup.sh`
+> dựng trọn gói, cập nhật bằng `sudo bash deploy/update.sh`. Phần dưới đây chỉ là cách chạy backend
+> thủ công trên máy phát triển.
 
 ```bash
 cd hds-ai
 bash scripts/00_preflight.sh      # kiểm tra máy (chỉ đọc)
 bash scripts/01_setup.sh          # cài môi trường + PostgreSQL
 nano .env                         # BẮT BUỘC đổi JWT_SECRET + mật khẩu CSDL (xem lưu ý dưới)
-bash scripts/10_init_db.sh        # nạp schema + RLS + 4 bộ phận + ma trận quyền
-bash scripts/50_seed_demo.sh      # dữ liệu mẫu
+bash scripts/10_init_db.sh        # nạp schema + RLS + bộ phận + ma trận quyền + một tài khoản admin
 bash scripts/99_healthcheck.sh    # kiểm tra
 
 python -m tests.test_security     # ⚠️ BẮT BUỘC — test cô lập khách + phòng
@@ -40,8 +40,8 @@ Chạy máy chủ:
 ```bash
 source .venv/bin/activate
 uvicorn app.api:app --host 0.0.0.0 --port 8000
-# http://localhost:8000/admin   (bảng quản trị)
-# http://localhost:8000/docs    (thử API)
+# Giao diện quản trị là frontend React (../hds-ai-assistant), không còn trang HTML /admin.
+# http://localhost:8000/docs    (thử API — chỉ khi đặt API_DOCS=1)
 ```
 
 ---
@@ -97,13 +97,15 @@ hồ sơ 360° và cho Lớp 3 sau này (thời hiệu, timeline, án lệ).
 
 ## Hai chế độ file & tự học
 
-- **temp (dùng xong bỏ):** `POST /upload {mode:"temp"}` → tự xóa sau 6h, không vào kho.
-- **save:** `POST /upload {mode:"save"}` → vào hàng chờ duyệt.
+- **Đính kèm trong chat (dùng xong bỏ):** kẹp giấy ở khung chat → bảng `temp_files`, tự xoá sau 6 giờ, không vào kho.
+- **Vào kho:** Quản trị → Tổng quan → Kho tài liệu → *Tải lên vào đây* (`POST /kho/tai-len`, học ngay theo nhãn
+  thư mục), hoặc thả tệp vào thư mục kho trên máy chủ — bộ quét `app.local_learn` học mỗi 3 phút.
 - **Học câu trả lời hay:** dashboard → Duyệt hội thoại → "Đạt".
 - **Học cách phân tích:** dashboard → Mẫu phương pháp. Hỏi kèm `use_method:true`.
 
-Đồng bộ Drive nhận PDF, DOCX, DOC, TXT, MD, XLSX, CSV và Google Docs/Sheets. File
-mới **tự duyệt khi máy đọc sạch** (tỉ lệ chữ rác ≤ 20% — chính sách 28/09/2026, chỉnh ở
+Kho tài liệu nằm trên đĩa máy chủ (`data/raw/` hoặc `DATA_LIB`; Google Drive bỏ từ 27/08/2026 — cây
+thư mục ở [`../deploy/CAU_TRUC_KHO.md`](../deploy/CAU_TRUC_KHO.md)). Bộ quét nhận PDF, DOCX, DOC, TXT, MD,
+XLSX, CSV và ảnh (OCR). File mới **tự duyệt khi máy đọc sạch** (tỉ lệ chữ rác ≤ 20% — chính sách 28/09/2026, chỉnh ở
 Cài đặt AI); đọc lỗi quá ngưỡng thì chờ duyệt để không đưa dữ liệu thiếu/sai vào câu trả
 lời. `AUTO_LEARN_AUTO_APPROVE` chỉ còn tác dụng khi ngưỡng đặt *Tắt*.
 
@@ -126,33 +128,31 @@ hds-ai/
 │   ├── models.py             Qwen + bge-m3 + tóm tắt
 │   ├── rag.py                RAG chung 3 kênh + mask + client_360
 │   ├── ingest.py             Đọc → OCR → đoạn → vector (có department)
-│   ├── classify.py           AI tự gán nhãn (chờ duyệt)
-│   ├── backfill_summaries.py Tóm tắt cho tài liệu nạp trước
-│   ├── seed_departments.py   4 phòng + ma trận quyền (bảng khách)
-│   ├── drive_sync.py         Đồng bộ Google Drive
-│   ├── api.py                FastAPI: chat, upload, duyệt, học, 360°, phòng, người dùng
-│   ├── admin_ui.py           Web quản trị (7 tab)
-│   └── cli.py                Hỏi đáp thử
+│   ├── local_learn.py        Bộ quét kho trên máy chủ (cron 3 phút qua deploy/hoc-tu-thu-muc.sh)
+│   ├── kho.py                Thẻ Kho tài liệu trên web: cây, tìm, tải lên, gỡ
+│   ├── seed_departments.py   Phòng ban + ma trận quyền (bảng khách)
+│   ├── seed_accounts.py      Chỉ tạo một tài khoản admin (mật khẩu tạm ngẫu nhiên)
+│   ├── tich_hop*.py          API tích hợp v1 (CRM, khoá hdsi_) + v2 HDS Work theo vụ việc
+│   └── api.py                FastAPI: chat, kho, duyệt, học, 360°, phòng, người dùng
 ├── scripts/                  00 → 99
-└── tests/test_security.py    8 nhóm test (khách + phòng)
+└── tests/                    unittest — update.sh chạy trên máy chủ trước khi khởi động bản mới
 ```
 
 ---
 
-## Model AI — mặc định và cách hạ cấp
+## Model AI
 
-Mặc định chạy `qwen3:14b` (~10GB): trả lời chuẩn hơn hẳn ở câu hỏi pháp lý
-nhiều điều khoản, và bám trích dẫn tốt hơn model nhỏ. Card 16GB chạy thoải mái.
-
-Máy yếu (RAM/VRAM dưới 12GB) thì hạ xuống bản nhẹ:
+Mặc định `hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL` (Qwen3.8-27B, bản lượng tử Q3_K_XL vừa GPU 16 GB
+của máy chủ) + `bge-m3` tạo vector 1024 chiều. Model 14b/8b đời trước đã xoá khỏi máy chủ (02/11/2026).
 
 ```bash
-ollama pull qwen3:8b
-# rồi chọn model ở Quản trị → Cài đặt AI → Model sinh câu trả lời
+ollama pull hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL
+ollama pull bge-m3
+# đổi model ở Quản trị → Cài đặt AI → Model sinh câu trả lời
 # (biến LLM_MODEL trong .env chỉ là giá trị khởi đầu — cài đặt trên web thắng)
 ```
 
-Không đổi code. GPU chỉ nạp model khi có câu hỏi rồi nhả sau ~5 phút — thấy VRAM "rảnh" là bình thường.
+Không đổi code. **Không đổi `bge-m3`** trên kho đã có dữ liệu — mọi vector cũ thành vô nghĩa.
 
 ---
 
@@ -174,11 +174,11 @@ Cài đặt chỉ tạo **một tài khoản admin** (mật khẩu ngẫu nhiên
 ## ⚠️ Trước khi công khai ra internet
 
 - **HTTPS + Nginx + giao diện React**: đã có sẵn bộ triển khai một lệnh ở
-  [`../deploy/`](../deploy/README.md) (nginx phục vụ frontend + proxy `/api`, tự cấp
-  Let's Encrypt cho tên miền). Không phải dựng tay nữa.
+  [`../deploy/`](../deploy/README.md) (nginx phục vụ frontend + proxy `/api`). Máy chủ HDS ra
+  Internet qua Cloudflare Tunnel (HTTPS do Cloudflare cấp); certbot chỉ cho máy không dùng Tunnel.
 - **Rate limit theo gói**: khách đã có `monthly_quota` (429 khi hết lượt).
 - Tài khoản: `seed_accounts` chỉ tạo admin với mật khẩu tạm ngẫu nhiên; tài khoản
-  mẫu (`--demo`, mật khẩu `demo123`) không được tạo trên máy thật. Chạy
+  mẫu không còn trong seed mặc định (chỉ tạo khi gọi rõ `--demo` — không dùng trên máy thật). Chạy
   `python -m app.ra_soat_tai_khoan --thuc-hien` để khoá tài khoản mẫu còn sót và
   bắt đổi mật khẩu mặc định trước khi mở ra ngoài.
 

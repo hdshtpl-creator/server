@@ -26,6 +26,7 @@ import {
   Globe,
   History,
 } from 'lucide-react';
+import { fmtSec } from '../../utils/chung';
 
 /**
  * ChatGPT làm việc SONG SONG với Qwen (hds-ai/app/ai_ngoai.py):
@@ -41,8 +42,6 @@ import {
  * khi rê chuột = người dùng báo "không có nút").
  */
 
-const fmtSec = (ms?: number) =>
-  typeof ms !== 'number' ? '' : ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`;
 const fmtUsd = (v?: number | null) =>
   typeof v !== 'number' ? '' : `~$${v < 0.01 ? v.toFixed(4) : v.toFixed(3)}`;
 

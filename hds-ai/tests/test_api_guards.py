@@ -109,16 +109,35 @@ class PublicRateLimitTests(unittest.TestCase):
         api._public_rate_check(_request(ip="198.51.100.8"))
 
     def test_lay_ip_tu_x_forwarded_for(self):
-        # Sau nginx, IP thật nằm đầu danh sách X-Forwarded-For.
-        for _ in range(3):
+        # nginx NỐI THÊM IP thật vào cuối X-Forwarded-For; phần đầu là chữ người
+        # gọi tự điền. Đổi phần đầu mỗi lượt không được thoát van (11/11/2026).
+        # (IP công cộng thật: dải tài liệu 198.51.100.0/24 bị Python coi là
+        # "private" nên bị bỏ qua khi dò X-Forwarded-For.)
+        for i in range(3):
             api._public_rate_check(
-                _request(ip="127.0.0.1", forwarded="198.51.100.9, 10.0.0.1"))
+                _request(ip="127.0.0.1", forwarded=f"1.1.1.{i}, 8.8.4.4"))
         with self.assertRaises(HTTPException):
             api._public_rate_check(
-                _request(ip="127.0.0.1", forwarded="198.51.100.9, 10.0.0.1"))
+                _request(ip="127.0.0.1", forwarded="9.9.9.9, 8.8.4.4"))
         # Cùng địa chỉ proxy nhưng IP thật khác → không bị chặn lây.
         api._public_rate_check(
-            _request(ip="127.0.0.1", forwarded="198.51.100.10, 10.0.0.1"))
+            _request(ip="127.0.0.1", forwarded="8.8.4.4, 8.8.8.8"))
+
+    def test_x_forwarded_for_tu_dien_khong_vuot_van_dang_nhap(self):
+        old = api.LOGIN_RATE_MAX
+        api.LOGIN_RATE_MAX = 2
+        api._login_hits.clear()
+        try:
+            for i in range(2):
+                api._login_that_bai(
+                    _request(ip="127.0.0.1", forwarded=f"5.5.5.{i}, 1.0.0.1"))
+            with self.assertRaises(HTTPException) as ctx:
+                api._login_rate_check(
+                    _request(ip="127.0.0.1", forwarded="6.6.6.6, 1.0.0.1"))
+            self.assertEqual(ctx.exception.status_code, 429)
+        finally:
+            api.LOGIN_RATE_MAX = old
+            api._login_hits.clear()
 
     def test_dat_0_la_tat_van(self):
         api.PUBLIC_RATE_MAX = 0

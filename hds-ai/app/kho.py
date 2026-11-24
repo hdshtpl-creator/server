@@ -6,7 +6,8 @@ documents chỉ cho biết file nào đã học, đang chờ duyệt hay lỗi. 
 người dùng gửi lên là đường dẫn TƯƠNG ĐỐI trong kho và bị nhốt trong đó
 (`duong_dan_kho`) — không có cách nào trỏ ra ngoài.
 
-Gỡ tài liệu = active=false + CHUYỂN file gốc sang data/_da_go/<đường dẫn cũ>.
+Gỡ tài liệu = active=false + XOÁ đoạn bot đã học + CHUYỂN file gốc sang
+data/_da_go/<đường dẫn cũ>. Tải trùng tên = phiên bản mới (app/phien_ban_kho.py).
 Bộ quét bỏ qua tài liệu đã gỡ (known_local_keys), nhưng file còn nằm trong kho
 thì lần quét sau nó học lại thành tài liệu mới (bài học 07/09/2026).
 
@@ -15,7 +16,6 @@ thư mục + learn_one) nên tài liệu nhận nhãn y như khi thả file vào
 đợi quét; chỉ khác là thấy kết quả ngay.
 """
 import concurrent.futures
-import contextlib
 import os
 import re
 import shutil
@@ -27,7 +27,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from app import auto_learn, db, settings
+from app import auto_learn, db, khoa_quet, settings
 from app.local_learn import (ALLOWED, LOCAL_PREFIX, SKIP_DIRS, SKIP_NAMES,
                              SKIP_PREFIXES, allowed_roots, file_md5,
                              is_skippable, library_root, local_key)
@@ -211,19 +211,41 @@ def _loi_theo_khoa(keys: list) -> dict:
         return {}
 
 
-def _dem_theo_tien_to(rel_thu_muc: str) -> dict:
-    """Số tài liệu đã học / chờ duyệt nằm dưới một thư mục (đệ quy)."""
-    tien_to = LOCAL_PREFIX + rel_thu_muc.rstrip("/") + "/"
+DEM_RONG = {"da_hoc": 0, "cho_duyet": 0, "tong_ban_ghi": 0}
+
+
+def tien_to_khoa(rel_thu_muc: str) -> str:
+    """'local:<thư mục>/' — tiền tố danh tính của mọi tệp dưới một thư mục
+    (rỗng = gốc kho)."""
+    rel = (rel_thu_muc or "").strip("/")
+    return LOCAL_PREFIX + (rel + "/" if rel else "")
+
+
+def _dem_theo_thu_muc_con(rel_cha: str) -> dict:
+    """{tên thư mục con: số tài liệu đã học / chờ duyệt bên dưới (đệ quy)} cho
+    MỌI thư mục con của một thư mục, trong MỘT truy vấn.
+
+    11/11/2026: trước đây mỗi thư mục con một phiên + một LIKE — mở ngăn khách
+    (~1.571 thư mục) là ~1.571 lượt, mỗi lượt có thể quét tuần tự hơn 90 nghìn
+    dòng documents. Nay một LIKE trên tiền tố thư mục cha rồi gom theo đoạn
+    đường dẫn kế tiếp; tệp nằm ngay trong thư mục cha (không có '/' sau tiền
+    tố) không thuộc thư mục con nào nên bị loại."""
+    tien_to = tien_to_khoa(rel_cha)
+    mau = tien_to.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_") + "%"
+    bat_dau = len(tien_to) + 1          # substr đếm từ 1, theo ký tự như len()
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
-            cur.execute("""SELECT count(*),
+            cur.execute("""SELECT split_part(substr(drive_file_id, %s), '/', 1) AS con,
+                                  count(*),
                                   count(*) FILTER (WHERE approved AND label_verified),
                                   count(*) FILTER (WHERE NOT (approved AND label_verified))
                              FROM documents
-                            WHERE drive_file_id LIKE %s AND coalesce(active,true)""",
-                        (tien_to.replace("%", r"\%").replace("_", r"\_") + "%",))
-            tong, da_hoc, cho_duyet = cur.fetchone()
-    return {"da_hoc": da_hoc, "cho_duyet": cho_duyet, "tong_ban_ghi": tong}
+                            WHERE drive_file_id LIKE %s AND coalesce(active,true)
+                              AND strpos(substr(drive_file_id, %s), '/') > 0
+                            GROUP BY 1""",
+                        (bat_dau, mau, bat_dau))
+            return {r[0]: {"da_hoc": r[2], "cho_duyet": r[3], "tong_ban_ghi": r[1]}
+                    for r in cur.fetchall()}
 
 
 # Đếm file trên đĩa của một thư mục (đệ quy) — ngăn bản án 33.000 file mất
@@ -301,13 +323,17 @@ def liet_ke(rel: str = "", q: str = "", offset: int = 0, limit: int = 200) -> di
     keys = [local_key(root, p) for p in trang]
     rows = _tai_lieu_theo_khoa(keys)
     loi = _loi_theo_khoa(keys)
+    from app import phien_ban_kho  # nạp muộn: phien_ban_kho nạp kho ở đầu mô-đun
+    so_pb = phien_ban_kho.so_phien_ban_theo_khoa(keys)
+    dem = _dem_theo_thu_muc_con(rel) if thu_muc else {}
     return {
         "path": rel,
         "ten": folder.name if rel else "Kho tài liệu",
         "root": str(root),
         "thu_muc": [{"ten": d.name, "path": rel_cua(d, root), "so_file": _dem_file(d),
-                     **_dem_theo_tien_to(rel_cua(d, root))} for d in thu_muc],
-        "tap_tin": [_dong_file(p, k, rows.get(k), loi.get(k)) for p, k in zip(trang, keys)],
+                     **dem.get(d.name, DEM_RONG)} for d in thu_muc],
+        "tap_tin": [_dong_file(p, k, rows.get(k), loi.get(k)) | {"so_phien_ban": so_pb.get(k, 0)}
+                    for p, k in zip(trang, keys)],
         "tong_tap_tin": tong,
         "offset": offset,
         "limit": limit,
@@ -368,9 +394,49 @@ def tim(q: str, limit: int = 100) -> list:
 # ---------------------------------------------------------------------------
 # Gỡ · học ngay · tải lên · tạo thư mục
 # ---------------------------------------------------------------------------
+def bo_doan_da_hoc(cur, doc_id: int) -> int:
+    """Xoá MỌI đoạn bot đã học (nội dung + vector) của một tài liệu và tóm tắt
+    của nó; trả số đoạn đã xoá. Bản ghi documents giữ lại (kiểm toán, kế thừa
+    duyệt khi học bản thay thế).
+
+    Vì sao xoá hẳn chứ không chỉ dựa vào cờ active (15/11/2026): chủ dự án yêu
+    cầu "khi xoá thì bot cũng xoá phần đó" và "bot chỉ dùng bản mới nhất". Cờ
+    active chỉ là một bộ lọc mà mỗi đường truy vấn phải tự nhớ thêm — một đường
+    quên là bot trả lời theo tài liệu đã gỡ / bản đã bị thay. Không còn đoạn
+    nào thì không đường nào đọc được."""
+    cur.execute("DELETE FROM chunks WHERE document_id=%s", (doc_id,))
+    so = cur.rowcount or 0
+    cur.execute("UPDATE documents SET summary=NULL, updated_at=now() WHERE id=%s", (doc_id,))
+    return so
+
+
+def bo_doan_ban_cu(key: str, md5_moi: str | None, user_id=None, ly_do: str = "") -> int:
+    """Tệp ở khoá `key` vừa được thay bằng nội dung khác (md5_moi): xoá ngay phần
+    bot đã học từ bản cũ, KHÔNG chờ tới lượt học bản mới.
+
+    Học bản mới có khi mất vài phút (OCR) hoặc hỏng hẳn; trong lúc đó mà còn
+    đoạn của bản cũ thì bot trả lời theo bản đã bị thay — trái yêu cầu "bot chỉ
+    dùng bản mới nhất" (15/11/2026). Bản ghi documents giữ nguyên active để
+    learn_one(replace_id) kế thừa trạng thái duyệt như mọi lượt học lại."""
+    if not key:
+        return 0
+    with db.session(role="internal", admin=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""SELECT id FROM documents
+                            WHERE drive_file_id=%s AND coalesce(active,true)
+                              AND checksum IS DISTINCT FROM %s""", (key, md5_moi))
+            ids = [r[0] for r in cur.fetchall()]
+            so = sum(bo_doan_da_hoc(cur, i) for i in ids)
+        for i in ids:
+            db.audit(conn, user_id, "bo_doan_ban_cu", "documents", i,
+                     {"key": key, "ly_do": ly_do, "so_doan": so})
+    return so
+
+
 def go_tai_lieu(doc_id: int, user_id) -> dict:
-    """active=false + chuyển file gốc ra thùng đã gỡ. Bot ngừng dùng ngay
-    (retrieve lọc active); bộ quét không học lại vì file không còn trong kho."""
+    """active=false + XOÁ phần bot đã học + chuyển file gốc ra thùng đã gỡ.
+    Bot ngừng dùng ngay; bộ quét không học lại vì file không còn trong kho.
+    Khôi phục = đưa tệp từ thùng đã gỡ về kho, bộ quét học lại từ đầu."""
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
             cur.execute("""SELECT id, title, source_path, drive_file_id, coalesce(active,true)
@@ -406,10 +472,13 @@ def go_tai_lieu(doc_id: int, user_id) -> dict:
         with conn.cursor() as cur:
             cur.execute("UPDATE documents SET active=false, updated_at=now() WHERE id=%s",
                         (doc_id,))
+            so_doan = bo_doan_da_hoc(cur, doc_id)
         db.audit(conn, user_id, "kho_go", "documents", doc_id,
-                 {"title": row[1], "key": row[3], "da_chuyen_toi": da_chuyen})
+                 {"title": row[1], "key": row[3], "da_chuyen_toi": da_chuyen,
+                  "so_doan_da_xoa": so_doan})
     quen_dem()
-    return {"ok": True, "document_id": doc_id, "title": row[1], "da_chuyen_toi": da_chuyen}
+    return {"ok": True, "document_id": doc_id, "title": row[1], "da_chuyen_toi": da_chuyen,
+            "so_doan_da_xoa": so_doan}
 
 
 def hoc_file(rel: str, user_id, auto_approve: bool = False,
@@ -440,6 +509,10 @@ def hoc_file(rel: str, user_id, auto_approve: bool = False,
                 "note": "Nội dung không đổi so với bản đã học — không học lại."}
 
     loc = " / ".join(parts)
+    if cu and cu.get("checksum") != fp:
+        # Tệp đã là bản khác bản bot đang dùng: bỏ đoạn bản cũ TRƯỚC khi học, để
+        # học lâu hay học hỏng thì bot cũng không trả lời theo bản cũ (15/11/2026).
+        bo_doan_ban_cu(key, fp, user_id, "hoc_ban_moi")
     diag: dict = {}
     ok = auto_learn.learn_one(
         path, labels, key, fp, replace_id=cu["id"] if cu else None,
@@ -489,42 +562,16 @@ def hoc_file(rel: str, user_id, auto_approve: bool = False,
 # chiếm event loop hàng phút, cả trang web đứng theo; lượt tải nhiều tệp vượt
 # 100 giây của Cloudflare thì trình duyệt nhận trang lỗi HTML thay vì kết quả.
 # Nay mọi lượt "học ngay" xếp vào MỘT luồng nền; API chỉ chờ tới một mốc rồi
-# trả "đang học", việc học vẫn chạy tiếp. Khoá tệp chung với
-# deploy/hoc-tu-thu-muc.sh (flock -n): cron thấy web đang học thì nhường lượt,
-# web thấy cron đang quét thì chờ — hai bộ học không đọc chồng một tệp.
-KHOA_QUET = Path(os.getenv("HDS_KHOA_QUET_KHO", "/tmp/hds-ai-quet-kho.lock"))
+# trả "đang học", việc học vẫn chạy tiếp. Khoá chung với bộ quét
+# (app/khoa_quet.py — local_learn.run() tự giữ): bộ quét thấy web đang học thì
+# nhường lượt, web thấy bộ quét đang chạy thì chờ — hai bộ học không đọc chồng
+# một tệp.
 _LUONG_HOC = concurrent.futures.ThreadPoolExecutor(max_workers=1,
                                                    thread_name_prefix="kho-hoc")
 
 
-@contextlib.contextmanager
-def giu_khoa_quet():
-    """Chờ rồi giữ khoá tệp của bộ quét cron trong lúc học. Máy không có
-    fcntl (Windows) hay không mở được tệp khoá thì học không khoá."""
-    fh = None
-    fcntl = None
-    try:
-        import fcntl as _fcntl
-        fcntl = _fcntl
-        fh = open(KHOA_QUET, "a")
-        fcntl.flock(fh, fcntl.LOCK_EX)
-    except (ImportError, OSError):
-        if fh:
-            fh.close()
-        fh = None
-    try:
-        yield
-    finally:
-        if fh is not None:
-            try:
-                fcntl.flock(fh, fcntl.LOCK_UN)
-            except OSError:
-                pass
-            fh.close()
-
-
 def _hoc_co_khoa(rel: str, user_id, auto_approve: bool) -> dict:
-    with giu_khoa_quet():
+    with khoa_quet.giu():
         return hoc_file(rel, user_id, auto_approve=auto_approve)
 
 
@@ -592,7 +639,8 @@ def dat_vao_cho(tam: Path, dest: Path):
     """Đổi tệp tạm thành tên thật trong một bước; không đè tệp có sẵn."""
     if dest.exists():
         tam.unlink(missing_ok=True)
-        raise LoiKho(f"Trong thư mục đã có file tên '{dest.name}' — gỡ bản cũ trước nếu muốn thay")
+        raise LoiKho(f"Vừa có tệp '{dest.name}' khác được tải vào cùng lúc — tải lại tệp này "
+                     "để nó thành phiên bản mới")
     os.replace(tam, dest)
     quen_dem()
 
@@ -638,7 +686,9 @@ def _chan_ghi_ngan_khach(path: Path, root: Path):
 
 def cho_tai_len(rel_thu_muc: str, ten_file: str) -> Path:
     """Đích để ghi file tải lên: thư mục phải có thật, đuôi file bộ quét đọc
-    được, và KHÔNG ghi đè file đang có (gỡ bản cũ trước nếu muốn thay)."""
+    được. Đích ĐÃ CÓ tệp cùng tên thì nơi gọi đi đường phiên bản
+    (phien_ban_kho.thay_ban) — từ 15/11/2026 trùng tên là bản mới, không còn
+    bị từ chối."""
     root = library_root()
     folder = duong_dan_kho(rel_thu_muc, root)
     if not folder.is_dir():
@@ -653,8 +703,8 @@ def cho_tai_len(rel_thu_muc: str, ten_file: str) -> Path:
         raise LoiKho(f"Định dạng {Path(ten).suffix or '(không có đuôi)'} chưa hỗ trợ; dùng "
                      + ", ".join(sorted(e.lstrip('.').upper() for e in ALLOWED)))
     dest = folder / ten
-    if dest.exists():
-        raise LoiKho(f"Trong thư mục đã có file tên '{ten}' — gỡ bản cũ trước nếu muốn thay")
+    if dest.exists() and not dest.is_file():
+        raise LoiKho(f"Trong thư mục đã có thư mục con tên '{ten}'")
     return dest
 
 

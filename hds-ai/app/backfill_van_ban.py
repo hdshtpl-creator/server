@@ -44,17 +44,15 @@ Chạy:  python -m app.backfill_van_ban            # metadata + quan hệ
                                           # một tài liệu: bóc lại danh tính + cắt lại
                                           # đoạn dù đã có khuôn mới (sửa nhãn sai)
 """
-import contextlib
 import json
 import sys
 from pathlib import Path
 
-from app import db, van_ban
+from app import db, khoa_quet, van_ban
 
-# Khoá CHUNG với bộ quét kho (deploy/hoc-tu-thu-muc.sh --cron dùng flock trên
-# đúng tệp này). Hai bộ cùng ghi bảng chunks là hỏng dữ liệu — bài học lô 26k
-# bản án: "hai learner không chạy song song".
-KHOA_QUET = "/tmp/hds-ai-quet-kho.lock"
+# Bước sửa nhãn giữ khoá CHUNG với bộ quét kho (app/khoa_quet.py). Hai bộ cùng
+# ghi bảng chunks là hỏng dữ liệu — bài học lô 26k bản án: "hai learner không
+# chạy song song".
 
 
 def _doc_text(doc_id, source_path, da_sua_tay=False):
@@ -254,29 +252,6 @@ def doi_chieu_nhan(pieces, rows):
     return sua, ""
 
 
-@contextlib.contextmanager
-def _giu_khoa_quet():
-    """Giữ khoá của bộ quét kho trong suốt lượt backfill (Linux).
-
-    Máy dev Windows không có cron quét — không có fcntl thì chạy thẳng.
-    """
-    try:
-        import fcntl
-    except ImportError:
-        yield True
-        return
-    fh = open(KHOA_QUET, "w")
-    try:
-        try:
-            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            yield False
-            return
-        yield True
-    finally:
-        fh.close()
-
-
 def buoc_sua_nhan(dry_run=False, doc_id=None):
     """Bước 4: sửa nhãn Chương/Mục/Điều, KHÔNG embed lại."""
     from app.ingest import clean, extract_text_with_metadata
@@ -371,7 +346,7 @@ if __name__ == "__main__":
             print("Bộ quét kho ĐANG CHẠY — dừng lại để hai bộ không cùng ghi "
                   "bảng chunks. Đợi quét xong rồi chạy lại.")
             sys.exit(1)
-        with _giu_khoa_quet() as co_khoa:
+        with khoa_quet.giu(cho=False) as co_khoa:
             if not co_khoa:
                 print("Không lấy được khoá quét kho (lượt quét khác đang giữ). "
                       "Đợi rồi chạy lại.")

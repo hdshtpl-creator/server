@@ -30,11 +30,11 @@ Mọi lệnh trong tài liệu này chạy trên **máy chủ Ubuntu**, từ **t
 ## 1. KIẾN TRÚC — CÁI GÌ CHẠY Ở ĐÂU
 
 ```
-Trình duyệt ──HTTPS──▶ nginx ──▶ /            → giao diện React tĩnh (hds-ai-assistant/dist)
-     (80/443)                  └▶ /api/*      → FastAPI  127.0.0.1:8000  (systemd: hds-ai-backend)
+Trình duyệt ──HTTPS──▶ Cloudflare Tunnel ──▶ nginx :80 ──▶ /        → giao diện React tĩnh (hds-ai-assistant/dist)
+                       (cloudflared)                    └▶ /api/*  → FastAPI  127.0.0.1:8000  (systemd: hds-ai-backend)
                                                    ├─▶ PostgreSQL 16 + pgvector  (Docker: hds-postgres, cổng 5432)
-                                                   └─▶ Ollama                    (127.0.0.1:11434)
-                                                          ├─ qwen3:14b  — sinh câu trả lời
+                                                   └─▶ Ollama                    (127.0.0.1:11434, GPU 16 GB)
+                                                          ├─ Qwen3.8-27B (hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL) — sinh câu trả lời
                                                           └─ bge-m3     — tạo vector 1024 chiều
 
 Kho tài liệu ──3 phút/lần───▶ app.local_learn (cron / systemd timer) ──▶ PostgreSQL
@@ -49,6 +49,7 @@ Bốn tiến trình cần nhớ:
 | CSDL | container `hds-postgres` | `docker ps \| grep hds-postgres` |
 | Model AI | `ollama` | `curl -s http://localhost:11434/api/tags` |
 | Web server | `nginx` | `nginx -t && systemctl status nginx` |
+| Đường ra Internet | `cloudflared` (Cloudflare Tunnel) | `systemctl status cloudflared` |
 
 Timer **tuỳ chọn**, không tự cài: `hds-ai-quet-kho.timer` — quét kho tài liệu mỗi 3 phút (`sudo bash deploy/hoc-tu-thu-muc.sh --install-timer`). Không có root thì `bash deploy/hoc-tu-thu-muc.sh --install-cron` (crontab của user, cùng chu kỳ). Xem mục 4 và 12.
 
@@ -69,33 +70,31 @@ Timer **tuỳ chọn**, không tự cài: `hds-ai-quet-kho.timer` — quét kho 
 
 ## 2. CẤU TRÚC THƯ MỤC VÀ DỮ LIỆU NẰM ĐÂU
 
-> **Máy chủ HDS hiện tại đặt repo ở `/home/pc/hds-ai-full`** (user `pc`). Các ví
-> dụ trong sổ tay viết `/opt/hds-ai-full` theo quy ước cài mới — đổi đường dẫn
-> cho khớp trước khi chạy, nhất là ở mục 6 (cập nhật) và mục 7 (sao lưu).
+> **Máy chủ HDS đặt repo ở `/home/pc/hds-ai-full`** (user `pc`) — các ví dụ trong sổ tay
+> viết `~/hds-ai-full` hoặc đường đầy đủ này. Cài máy khác thì thay `/home/pc` bằng thư mục
+> nhà của user chạy dịch vụ.
 
 ```
-hds-ai-full/                          ← repo, đặt ở /home/<user>/ hoặc /opt/  (KHÔNG đặt trong /root/)
+hds-ai-full/                          ← repo, máy chủ HDS: /home/pc/hds-ai-full  (KHÔNG đặt trong /root/)
 ├── deploy/                           ← toàn bộ script vận hành + tài liệu này
 │   ├── setup.sh          cài lần đầu
-│   ├── update.sh         cập nhật sau git pull
-│   ├── go-public.sh      mở ra Internet + HTTPS
+│   ├── update.sh         cập nhật: tự kéo mã từ GitHub rồi build/test/khởi động lại
+│   ├── go-public.sh      mở ra Internet + HTTPS — CHỈ cho máy KHÔNG dùng Cloudflare Tunnel
+│   ├── sao-luu.sh        sao lưu CSDL + kho hằng đêm, thử phục hồi
 │   ├── hoc-tu-thu-muc.sh    quét kho trên máy chủ / cài lịch 3 phút
 │   ├── theo-doi-nguon-web.sh theo dõi nguồn văn bản trên mạng / timer 6 giờ
-│   ├── auto-learn.sh        (cũ) học từ Google Drive — giữ để còn đường lùi
-│   ├── luu-tru-drive.sh     (cũ) kéo toàn bộ Drive về, dùng lúc chuyển đổi
 │   ├── kiem-tra-toc-do.sh   chẩn đoán tốc độ
 │   ├── kiem-tra-vector.sh   chẩn đoán kho vector
 │   ├── soi-ho-so.sh         soi một bộ hồ sơ nhân sự
 │   ├── hoc-lai-file.sh      đọc lại vài tài liệu   (XOÁ rồi học lại)
 │   ├── hoc-lai-tu-dau.sh    đọc lại toàn kho       (XOÁ SẠCH rồi học lại)
 │   ├── deploy.env        DOMAIN + LETSENCRYPT_EMAIL   (gitignore, tự tạo)
-│   └── *.md              CAU_TRUC_DRIVE, LUU_TRU_DU_LIEU, TRAIN_DRIVE, API_KHACH_HANG, NHAP_NHAN_SU
+│   └── *.md              CAU_TRUC_KHO, LUU_TRU_DU_LIEU, API_KHACH_HANG, API_TICH_HOP, NHAP_NHAN_SU
 ├── hds-ai/                           ← backend Python
 │   ├── .env              ★ TOÀN BỘ BÍ MẬT: mật khẩu CSDL, JWT, đường dẫn kho, model  (gitignore)
 │   ├── .venv/            môi trường Python
-│   ├── app/              mã nguồn (api.py, rag.py, auto_learn.py, ingest.py…)
+│   ├── app/              mã nguồn (api.py, rag.py, local_learn.py, ingest.py…)
 │   ├── sql/schema.sql    lược đồ CSDL — chạy lại được nhiều lần
-│   ├── credentials/      ★ service-account.json của Google  (gitignore)
 │   ├── tests/            bộ kiểm thử — cổng chặn của update.sh
 │   └── data/
 │       ├── raw/          ★ KHO TÀI LIỆU (DATA_LIB) — bản gốc DUY NHẤT
@@ -110,7 +109,7 @@ hds-ai-full/                          ← repo, đặt ở /home/<user>/ hoặc 
 ├── hds-ai-assistant/                 ← giao diện React
 │   ├── dist/             ★ nginx phục vụ thư mục này
 │   └── .env.production   VITE_API_BASE_URL=/api  (đường dẫn tương đối — đừng sửa)
-└── (tuỳ chọn) kho đặt ở ổ khác — khai DATA_LIB, xem CHUYEN_VE_LOCAL.md mục 7
+└── (tuỳ chọn) kho đặt ở ổ khác — khai DATA_LIB, xem CAU_TRUC_KHO.md mục "Đặt kho ở ổ khác"
 ```
 
 **Dữ liệu quan trọng nằm ngoài repo:** Docker volume `hds-ai_pgdata` (gắn vào `/var/lib/postgresql/data` trong container). **Đây là thứ duy nhất không tạo lại được.**
@@ -120,9 +119,8 @@ hds-ai-full/                          ← repo, đặt ở /home/<user>/ hoặc 
 | Volume `pgdata` | Vector, nhãn, hội thoại, người dùng, phân quyền, cài đặt | **Mất toàn bộ tri thức** | **BẮT BUỘC** |
 | `hds-ai/data/raw/` (kho) | **Bản gốc DUY NHẤT** của tài liệu công ty | Mất bản gốc; bot vẫn trả lời bằng nội dung đã học | **BẮT BUỘC** — rsync hằng đêm ra ổ ngoài |
 | `hds-ai/.env` | Bí mật kết nối (mật khẩu CSDL, JWT_SECRET) | Phải cài lại từ đầu | **BẮT BUỘC** (chép tay, để nơi an toàn) |
-| `credentials/service-account.json` | Khoá Google — **chỉ còn dùng khi muốn quay lại Drive** | Không mất gì nếu đã bỏ Drive | Giữ tới khi chắc chắn không quay lại |
 | `hds-ai/data/work/` | Hàng tạm | Không mất gì | Không |
-| Model Ollama | qwen3:14b, bge-m3 | Tải lại được | Không |
+| Model Ollama | Qwen3.8-27B (`hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL`), bge-m3 | Tải lại được | Không |
 
 > ⚠ Từ khi bỏ Drive, **thư mục kho là bản gốc duy nhất** — không còn Google giữ hộ. Sao lưu nó là bắt buộc (mục 7).
 
@@ -133,10 +131,10 @@ hds-ai-full/                          ← repo, đặt ở /home/<user>/ hoặc 
 ### 3.1 Yêu cầu
 
 - **Ubuntu 22.04 hoặc 24.04**, có `sudo`. (Script dùng `apt-get`, `systemd`, layout nginx kiểu Debian — không chạy trên RHEL/Alpine.)
-- **RAM ≥ 24 GB** nếu chạy Ollama cùng máy với `qwen3:14b` + `bge-m3`. Máy 16 GB thì đổi sang `qwen3:8b`.
+- **GPU NVIDIA 16 GB VRAM** (máy chủ HDS: RTX 5060 Ti 16 GB, giới hạn 150 W) cho Qwen3.8-27B bản Q3_K_XL + `bge-m3`. Model 14b/8b đời trước đã xoá (02/11/2026). Không có GPU thì mỗi câu trả lời chậm hàng phút.
 - Ổ cứng: tính OS ~30 GB + model ~20 GB + tài liệu + chỉ mục. Ổ 512 GB sẽ chật khi thêm kho lưu trữ — chuẩn bị ổ thứ hai.
-- Repo đặt ở `/home/<user>/` hoặc `/opt/`. **Đặt trong `/root/` là nginx đọc không được → trang trắng / lỗi 403.**
-- Mở cổng 80/443 ra Internet nếu dùng tên miền + HTTPS.
+- Repo đặt trong thư mục nhà của user chạy dịch vụ (máy chủ HDS: `/home/pc/hds-ai-full`). **Đặt trong `/root/` là nginx đọc không được → trang trắng / lỗi 403.**
+- Dùng Cloudflare Tunnel (như máy chủ HDS) thì không cần mở cổng; chỉ máy dùng IP công khai mới mở 80/443.
 
 Script tự cài giúp: Docker, Node.js 20, nginx, certbot, thư viện Python, **tesseract-ocr + gói tiếng Việt, poppler-utils, libreoffice-writer** (thiếu ba cái cuối thì bản scan và file `.doc` bị bỏ qua âm thầm).
 
@@ -145,26 +143,26 @@ Script **không** cài: Ollama và model, tường lửa, lịch sao lưu, chia 
 ### 3.2 Chạy cài đặt
 
 ```bash
-# 1. Lấy mã nguồn về /opt (hoặc /home/<user>)
-cd /opt && sudo git clone <URL repo> hds-ai-full && cd hds-ai-full
+# 1. Lấy mã nguồn về thư mục nhà (KHÔNG sudo — repo phải thuộc user chạy dịch vụ)
+cd ~ && git clone <URL repo GitHub> hds-ai-full && cd hds-ai-full
 
-# 2. Khai báo tên miền trước (bỏ qua nếu chỉ dùng LAN)
+# 2. Khai báo tên miền trước — BỎ QUA nếu dùng Cloudflare Tunnel hoặc chỉ dùng LAN
 cp deploy/deploy.env.example deploy/deploy.env
-nano deploy/deploy.env      # DOMAIN=app.hdslaw.vn   LETSENCRYPT_EMAIL=it@hdslaw.vn
+nano deploy/deploy.env      # DOMAIN=<tên-miền>   LETSENCRYPT_EMAIL=<email>
 
 # 3. Cài
 sudo bash deploy/setup.sh
 ```
 
-Không tạo `deploy.env` thì script hỏi trực tiếp hai câu: *"Tên miền đã trỏ về máy chủ này"* và *"Email cho chứng chỉ HTTPS"*. **Để trống tên miền = chạy HTTP bằng IP trong mạng nội bộ.**
+Không tạo `deploy.env` thì script hỏi trực tiếp hai câu: *"Tên miền đã trỏ về máy chủ này"* và *"Email cho chứng chỉ HTTPS"*. **Để trống tên miền = nginx nghe HTTP cổng 80** — đúng cho Cloudflare Tunnel (tunnel trỏ vào `localhost:80`) và cho dùng LAN.
 
-Script làm tuần tự: cài gói hệ thống → sinh `hds-ai/.env` với mật khẩu ngẫu nhiên → dựng container Postgres → nạp `schema.sql` → tạo 4 phòng ban + ma trận quyền + 5 tài khoản mẫu → cài thư viện Python → tạo `hds-ai-backend.service` → build giao diện → viết cấu hình nginx → xin chứng chỉ HTTPS.
+Script làm tuần tự: cài gói hệ thống → sinh `hds-ai/.env` với mật khẩu ngẫu nhiên → dựng container Postgres → nạp `schema.sql` → tạo phòng ban + ma trận quyền (chỉ khi bảng `access_rules` còn rỗng) + **một tài khoản admin** (mật khẩu tạm ngẫu nhiên) → cài thư viện Python → tạo `hds-ai-backend.service` → build giao diện → viết cấu hình nginx (đã có thì giữ nguyên) → xin chứng chỉ HTTPS (chỉ khi có tên miền).
 
 ### 3.3 Cài Ollama và model (thủ công, bắt buộc)
 
 ```bash
 curl -fsSL https://ollama.com/install.sh | sh
-ollama pull qwen3:14b     # model trả lời  (máy 16GB: qwen3:8b)
+ollama pull hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL   # model trả lời (Qwen3.8-27B)
 ollama pull bge-m3        # model tạo vector — KHÔNG BAO GIỜ đổi model này
 ```
 
@@ -175,7 +173,7 @@ ollama pull bge-m3        # model tạo vector — KHÔNG BAO GIỜ đổi model
 
 ```bash
 systemctl status hds-ai-backend           # phải là active (running)
-curl -s http://localhost:11434/api/tags   # phải liệt kê qwen3 và bge-m3
+curl -s http://localhost:11434/api/tags   # phải liệt kê Qwen3.8-27B và bge-m3
 ```
 
 Mở web bằng địa chỉ script in ra, đăng nhập `admin@hdslaw.vn` bằng **mật khẩu tạm script in ở cuối** (ngẫu nhiên, chỉ in một lần). Web bắt đổi mật khẩu ngay trước khi cho vào.
@@ -187,22 +185,21 @@ Từ 22/09/2026 `seed_accounts` **chỉ tạo một tài khoản admin** và **k
 cd ~/hds-ai-full/hds-ai && .venv/bin/python -m app.seed_accounts --reset-admin
 ```
 
-Tài khoản mẫu (giamdoc@, truong.dndt@, cv.tranhtung@, troly@ — mật khẩu `demo123`) chỉ được tạo khi chạy `python -m app.seed_accounts --demo` — **không chạy trên máy vận hành thật**. Máy nào đã lỡ tạo trước 22/09 thì rà và khoá:
+Tài khoản mẫu không còn trong seed mặc định (chỉ tạo khi gọi rõ `--demo` — **không chạy trên máy vận hành thật**). Máy nào đã lỡ tạo tài khoản mẫu trước 22/09 thì rà và khoá:
 
 ```bash
 cd ~/hds-ai-full/hds-ai && .venv/bin/python -m app.ra_soat_tai_khoan   # xem trước
 .venv/bin/python -m app.ra_soat_tai_khoan --thuc-hien  # khoá tài khoản mẫu chưa ai dùng, bắt đổi mật khẩu mặc định
 ```
 
-> ⚠ **Chạy lại `setup.sh` trên máy đang hoạt động** vẫn xoá ma trận `access_rules` rồi seed lại (mất chỉnh tay) và ghi đè nginx. Mật khẩu CSDL và mật khẩu tài khoản web thì được giữ nguyên.
+> Chạy lại `setup.sh` trên máy đang hoạt động: giữ mật khẩu CSDL, mật khẩu tài khoản web, ma trận `access_rules` (khi đã có dữ liệu) và **cấu hình nginx đang có** (Tunnel/certbot sửa tay). Chỉ `sudo bash deploy/setup.sh --ghi-de-nginx` mới viết lại nginx từ mẫu (sao lưu `.bak` trước). Cập nhật mã thường ngày dùng `update.sh` (mục 6), không dùng `setup.sh`.
 
 ---
 
 ## 4. KHO TÀI LIỆU TRÊN MÁY CHỦ
 
-Từ 27/08/2026 hệ thống **không dùng Google Drive**. Kho tài liệu là một thư mục
-trên máy chủ, chia sẻ cho nhân viên qua ổ mạng. Đang chuyển đổi từ Drive sang:
-làm theo [CHUYEN_VE_LOCAL.md](CHUYEN_VE_LOCAL.md), **đúng thứ tự trong đó**.
+Từ 27/08/2026 hệ thống **không dùng Google Drive** (việc chuyển đổi một lần đã xong). Kho tài liệu là một
+thư mục trên máy chủ — `hds-ai/data/raw/` hoặc `DATA_LIB` — học bằng `app.local_learn`, lịch quét 3 phút.
 
 ### 4.1 Thư mục kho
 
@@ -211,11 +208,10 @@ Khai trong `hds-ai/.env`:
 ```bash
 DATA_LIB=./data/raw              # bỏ trống = dùng DATA_RAW (mặc định)
 AUTO_LEARN_AUTO_APPROVE=0        # chỉ còn tác dụng khi ngưỡng tự duyệt đặt "Tắt" (xem 4.4) — từ 28/09 tự duyệt khi rác ≤ 20%
-# DRIVE_FOLDER_ID=               # để TRỐNG — còn giá trị là hệ thống quay về chế độ Drive
 ```
 
-Cây thư mục bên trong kho: xem [CAU_TRUC_DRIVE.md](CAU_TRUC_DRIVE.md) (tài liệu
-vẫn giữ tên cũ; cấu trúc không đổi khi bỏ Drive). Sửa bản đồ thư mục → nhãn ở
+Cây thư mục bên trong kho: xem [CAU_TRUC_KHO.md](CAU_TRUC_KHO.md) (trước tên là
+CAU_TRUC_DRIVE.md; cấu trúc không đổi khi bỏ Drive). Sửa bản đồ thư mục → nhãn ở
 **Quản trị → Cài đặt AI → Bản đồ thư mục kho → nhãn tài liệu** (JSON, hiệu lực ngay).
 
 Thư mục `uploads/` bên trong kho là nơi API cất file tải lên qua web — **bộ quét
@@ -223,8 +219,8 @@ bỏ qua nó**; đừng để nhân viên thả tài liệu vào đó.
 
 ### 4.2 Chia sẻ kho cho nhân viên (Samba)
 
-Không có bước này thì nhân viên không còn đường đưa tài liệu vào hệ thống. Cấu
-hình đầy đủ ở [CHUYEN_VE_LOCAL.md](CHUYEN_VE_LOCAL.md) mục 2 — tóm tắt:
+Một trong các đường đưa tài liệu vào kho (bên cạnh nút tải lên trên web và API tích hợp). Cấu
+hình đầy đủ ở [CAU_TRUC_KHO.md](CAU_TRUC_KHO.md) mục "Ổ mạng cho nhân viên thả file" — tóm tắt:
 
 ```bash
 sudo apt-get install -y samba
@@ -249,13 +245,17 @@ tail -n 40 hds-ai/data/quet_kho.log        # lượt gần nhất
 tail hds-ai/data/quet_kho_lich_su.log      # một dòng mỗi lượt
 ```
 
-Bộ quét **tự dừng** trong ba tình huống nguy hiểm, đọc kỹ thông báo:
+Bộ quét **tự dừng** trong ba tình huống nguy hiểm, đọc kỹ thông báo (xử lý chi tiết: [CAU_TRUC_KHO.md](CAU_TRUC_KHO.md) mục "Xử lý sự cố bộ quét"):
 
 | Thông báo | Nghĩa | Xử lý |
 |---|---|---|
-| `[DỪNG] N tài liệu vẫn mang danh tính Drive` | Chưa chạy bước chuyển đổi | `.venv/bin/python -m app.local_learn --chuyen-doi` |
+| `[DỪNG] N tài liệu vẫn mang danh tính Drive` | Còn bản ghi chưa gắn lại danh tính kho | `.venv/bin/python -m app.local_learn --chuyen-doi` |
 | `[DỪNG] Kho chỉ thấy N tệp trong khi đã học M` | Ổ chưa mount / mất quyền đọc | `mount \| grep <đường dẫn>` |
-| `[DỪNG] .env vẫn còn DRIVE_FOLDER_ID` | Bộ quét Drive có thể chạy xen | Gỡ timer Drive + xoá dòng đó |
+| `[DỪNG] .env vẫn còn DRIVE_FOLDER_ID` | `.env` còn khai báo Drive cũ | Xoá dòng đó khỏi `hds-ai/.env` |
+
+> Máy cài từ thời Drive có thể còn lịch học Drive cũ `hds-ai-learn.timer`. `deploy/auto-learn.sh` đã xoá
+> (11/11/2026) nên timer đó nay chỉ báo lỗi mỗi lượt — tắt hẳn:
+> `sudo systemctl disable --now hds-ai-learn.timer` (kiểm: `systemctl list-timers | grep hds-ai`).
 
 ### 4.4 Ba đường tài liệu vào hệ thống
 
@@ -309,9 +309,10 @@ scan mờ không, hoặc chạy lệnh `--thu-lai-loi` ở trên rồi xem log
 - **Đổi tên / chuyển thư mục** một file: nhận ra bằng md5 nội dung, gắn lại nhãn
   theo thư mục mới — **không** tạo bản ghi trùng.
 - **Xoá file khỏi kho**: chỉ **báo**, không tự gỡ khỏi kho tri thức. Bot vẫn trả
-  lời bằng nội dung đã học. Muốn gỡ hẳn: `UPDATE documents SET active=false WHERE id=…`.
-- **Sửa nội dung file**: học lại. Nếu bản mới rơi lại hàng chờ duyệt (PDF luôn
-  vậy, hoặc trích xuất có cảnh báo) thì in `[GỠ KHỎI KHO]` và hiện cảnh báo cam
+  lời bằng nội dung đã học. Muốn gỡ hẳn: **Quản trị → Tổng quan → Kho tài liệu → nút Gỡ** (mục 4.8);
+  không có web thì `UPDATE documents SET active=false WHERE id=…`.
+- **Sửa nội dung file**: học lại. Nếu bản mới rơi lại hàng chờ duyệt (đọc lỗi quá
+  ngưỡng tỉ lệ chữ rác, hoặc trích xuất có cảnh báo) thì in `[GỠ KHỎI KHO]` và hiện cảnh báo cam
   trên thẻ trạng thái — **đó là lúc bot mất một tài liệu đang phục vụ**.
 
 ### 4.5b Danh tính + quan hệ văn bản luật (31/08/2026)
@@ -614,81 +615,73 @@ hợp đồng**; kho của trợ lý chỉ nhận bản sao qua API. Đặc tả
 
 ## 5. TÊN MIỀN VÀ HTTPS
 
-### 5.1 Trỏ tên miền lần đầu
+**Máy chủ HDS ra Internet qua Cloudflare Tunnel** (viết lại 11/11/2026 — bản cũ của mục này mô tả
+bản ghi A + `go-public.sh` + certbot, không còn là đường đang chạy). Dịch vụ `cloudflared` trên máy chủ
+mở kết nối RA Cloudflare; Cloudflare nhận HTTPS của người dùng rồi chuyển vào `http://localhost:80`
+(nginx). Vì vậy:
 
-1. **Lấy IP công khai của máy chủ:**
-   ```bash
-   curl -s https://ifconfig.me
-   ```
-2. **Tại nhà cung cấp tên miền** (Namecheap, Mắt Bão…): thêm **một bản ghi A**
-   `Host: app` → `Value: <IP vừa lấy>` → TTL Automatic.
-   **Chỉ cần bản ghi A. Không đổi nameserver.** Không cần AAAA/CNAME/TXT.
-3. **Kiểm tra DNS đã lan truyền** (chạy trên máy chủ):
-   ```bash
-   getent hosts app.hdslaw.vn     # phải trả về đúng IP ở bước 1
-   ```
-4. **Mở cổng 80 và 443** trên router về IP LAN của máy chủ (script thử mở tự động bằng UPnP, thất bại thì làm tay).
-5. **Chạy:**
-   ```bash
-   sudo bash deploy/go-public.sh app.hdslaw.vn it@hdslaw.vn
-   ```
+- **Không** cần IP công khai, **không** mở cổng router, **không** certbot — chứng chỉ HTTPS do Cloudflare cấp và gia hạn.
+- nginx chỉ cần nghe **cổng 80** nội bộ, `server_name` không quan trọng (`setup.sh` để trống tên miền).
+- **Đừng chạy `go-public.sh` hay `certbot --nginx` trên máy này**: chúng thêm khối 443 + chuyển hướng
+  HTTP→HTTPS vào nginx, tunnel đang trỏ vào cổng 80 sẽ bị đẩy vòng chuyển hướng / mất đường vào.
+  `go-public.sh` nay tự dừng khi thấy `cloudflared`.
 
-Script sẽ: dò IP → thử mở cổng bằng UPnP → tạo thêm tên tạm `hds-ai.<IP-gạch-nối>.sslip.io` (dùng được ngay, không cần DNS) → thêm tên miền vào nginx → xin chứng chỉ Let's Encrypt cho từng tên → in các URL đã có HTTPS.
-
-DNS chưa trỏ đúng thì script **không báo lỗi** — nó chỉ in hướng dẫn tạo bản ghi A và bỏ qua tên miền đó. Trỏ xong chạy lại chính lệnh đó, chạy lại nhiều lần không hỏng gì.
-
-### 5.2 Khi đổi sang tên miền khác
-
-`go-public.sh` chỉ **thêm** tên, không bao giờ **bỏ** tên cũ. Quy trình đúng:
+### 5.1 Kiểm tra tunnel
 
 ```bash
-# 1. Tạo bản ghi A cho tên mới, kiểm tra đã trỏ đúng
-getent hosts new.hdslaw.vn && curl -s https://ifconfig.me
-
-# 2. Thêm tên mới + xin chứng chỉ
-sudo bash deploy/go-public.sh new.hdslaw.vn it@hdslaw.vn
-
-# 3. Gỡ tên cũ bằng tay
-sudo cp /etc/nginx/sites-available/hds-ai /etc/nginx/sites-available/hds-ai.bak.$(date +%F)
-sudo nano /etc/nginx/sites-available/hds-ai
-#    · xoá tên cũ khỏi MỌI dòng server_name
-#    · xoá khối redirect  if ($host = old.hdslaw.vn) { ... }  do certbot sinh ra
-sudo nginx -t && sudo systemctl reload nginx
-
-# 4. Xoá chứng chỉ cũ (không bắt buộc)
-sudo certbot delete --cert-name old.hdslaw.vn
-
-# 5. Cập nhật deploy.env để lần cài sau dùng tên mới
-sudo nano deploy/deploy.env      # DOMAIN=new.hdslaw.vn
+systemctl status cloudflared              # phải active (running)
+journalctl -u cloudflared -n 40 --no-pager
+curl -sI http://localhost | head -1       # nginx nội bộ phải trả 200/301 — tunnel trỏ vào đây
 ```
 
-**Không cần** làm gì thêm: giao diện gọi API bằng đường dẫn tương đối `/api` nên **không phải build lại**; `CORS_ORIGINS` phải **để trống**; không có cấu hình tên miền nào trong CSDL hay màn hình quản trị.
+Web không vào được từ Internet mà `curl` nội bộ vẫn chạy → lỗi nằm ở tunnel (dịch vụ dừng, token bị thu
+hồi, Public Hostname bị sửa trên Cloudflare). `sudo systemctl restart cloudflared` rồi xem log.
 
-Hai chỗ ghi tên miền cũ trong tài liệu, sửa tay nếu có gửi cho khách: `deploy/API_KHACH_HANG.md` và `deploy/README.md`.
+### 5.2 Dựng tunnel cho máy mới / gắn thêm tên miền
 
-**Một người dùng lỗi mạng còn cả công ty bình thường?** Trình duyệt người đó có lưu địa chỉ backend cũ (ai đó từng bấm "Cấu hình kết nối"). Sửa: F12 → Application → Local Storage → xoá khoá `hds_api_base_url`, tải lại trang.
+1. Tên miền phải nằm trong tài khoản **Cloudflare** (Add site → đổi nameserver ở nhà cung cấp tên miền
+   sang cặp Cloudflare cho).
+2. Cloudflare dashboard → **Zero Trust → Networks → Tunnels → Create a tunnel** → *Cloudflared* → đặt
+   tên. Dashboard in lệnh cài kèm token — chạy trên máy chủ:
+   ```bash
+   # ví dụ — lệnh thật lấy từ dashboard, đã kèm token:
+   curl -L https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb -o cloudflared.deb
+   sudo dpkg -i cloudflared.deb
+   sudo cloudflared service install <TOKEN-TỪ-DASHBOARD>
+   ```
+3. Trong tunnel → **Public Hostname → Add**: `<tên-miền>` → Service **HTTP** → `localhost:80`.
+   Đổi / thêm tên miền sau này cũng làm ở đây — **không sửa gì trên máy chủ**.
 
-### 5.3 Quay lại chỉ dùng LAN
+**Không cần** làm gì thêm khi đổi tên miền: giao diện gọi API bằng đường dẫn tương đối `/api` nên **không
+phải build lại**; `CORS_ORIGINS` phải **để trống**; không có cấu hình tên miền nào trong CSDL. Riêng tài
+liệu gửi khách/CRM (`deploy/API_KHACH_HANG.md`, `deploy/API_TICH_HOP.md`) viết `<tên-miền>` — điền tên thật
+khi gửi.
 
-```bash
-sudo cp /etc/nginx/sites-available/hds-ai /etc/nginx/sites-available/hds-ai.bak.$(date +%F)
-sudo nano /etc/nginx/sites-available/hds-ai
-#   · server_name _;   · xoá các dòng listen 443 ssl / ssl_certificate  · xoá khối redirect
-sudo nginx -t && sudo systemctl reload nginx
-```
-Rồi gỡ hai luật port forwarding trên router. Truy cập lại bằng `http://<IP LAN>`.
+**Một người dùng lỗi mạng còn cả công ty bình thường?** Trình duyệt người đó có lưu địa chỉ backend cũ (ai
+đó từng bấm "Cấu hình kết nối"). Sửa: F12 → Application → Local Storage → xoá khoá `hds_api_base_url`, tải lại trang.
 
-### 5.4 Ba cạm bẫy phải biết
+### 5.3 Dùng trong mạng nội bộ / Tailscale
 
-1. **Chạy lại `setup.sh` sẽ ghi đè toàn bộ file nginx** — mất tên sslip.io, mất các dòng SSL của certbot, mất khối chuyển hướng HTTPS. Sau mỗi lần `setup.sh`, **chạy lại `go-public.sh`**. (`update.sh` thì an toàn, không đụng file này.)
-2. **Sau khi có HTTPS, truy cập bằng `http://<IP LAN>` có thể trả 404** — certbot sinh khối chỉ phục vụ đúng tên miền. Trong công ty hãy dùng tên miền https, hoặc thêm một khối server riêng cho IP.
-3. **Không script nào cấu hình tường lửa.** Nếu `ufw` đang bật, mở tay: `sudo ufw allow 80,443/tcp`. Certbot thất bại vì tường lửa có triệu chứng y hệt DNS sai.
+Không qua Internet vẫn vào được bằng `http://<IP LAN>` hoặc `http://<IP Tailscale>` (nginx cổng 80).
 
-**Gia hạn chứng chỉ**: dựa vào `certbot.timer` của Ubuntu, repo không cài gì thêm. Kiểm tra một lần cho chắc:
-```bash
-systemctl list-timers certbot.timer
-sudo certbot renew --dry-run
-```
+### 5.4 Máy KHÔNG dùng Tunnel — bản ghi A + `go-public.sh` + certbot
+
+Chỉ cho máy có IP công khai (VPS) hoặc mở được cổng 80/443 trên router:
+
+1. Tạo bản ghi **A** `<tên-miền>` → IP công khai (`curl -s https://ifconfig.me`); kiểm tra `getent hosts <tên-miền>`.
+2. `sudo bash deploy/go-public.sh <tên-miền> <email>` — dò IP, thử mở cổng bằng UPnP, gắn thêm tên tạm
+   `hds-ai.<IP>.sslip.io`, xin chứng chỉ Let's Encrypt cho từng tên đã trỏ đúng. DNS chưa trỏ thì chỉ in
+   hướng dẫn; trỏ xong chạy lại, chạy nhiều lần không hỏng gì.
+3. Đổi tên miền: `go-public.sh` chỉ **thêm** tên. Gỡ tên cũ bằng tay trong `/etc/nginx/sites-available/hds-ai`
+   (sao lưu trước; xoá tên khỏi mọi `server_name` và khối `if ($host = …)` certbot sinh), `sudo nginx -t &&
+   sudo systemctl reload nginx`, rồi `sudo certbot delete --cert-name <tên cũ>` và sửa `DOMAIN` trong `deploy/deploy.env`.
+4. Cạm bẫy: sau khi có HTTPS, `http://<IP LAN>` có thể trả 404 (khối certbot chỉ phục vụ đúng tên miền);
+   không script nào cấu hình tường lửa — `ufw` bật thì `sudo ufw allow 80,443/tcp`; gia hạn chứng chỉ nhờ
+   `certbot.timer` của Ubuntu (`sudo certbot renew --dry-run` để thử).
+
+`setup.sh` chạy lại **không ghi đè** nginx đang có (từ 11/11/2026); chỉ `--ghi-de-nginx` mới viết lại từ mẫu
+(sao lưu `.bak` trước). `update.sh` không ghi đè tệp này, nhưng CÓ vá tại chỗ vài dòng (tắt đệm, no-cache cho
+`index.html`) — xem khối nginx trong `update.sh` trước khi chỉnh tay.
 
 ---
 
@@ -719,9 +712,14 @@ git fetch origin && git reset --hard origin/main      # lấy đúng bản GitHu
 tệp này nằm ngoài git (`.gitignore`). Đừng chạy `git clean` — lệnh đó mới xoá
 chúng.
 
-`update.sh` chạy các bước theo đúng thứ tự: cài thư viện Python → bổ sung công cụ OCR/Office còn thiếu → **nạp lược đồ CSDL** → **chạy toàn bộ test** → build giao diện → khởi động lại backend + nginx.
+**Sau đợt cập nhật 11/11/2026** (system prompt nội bộ viết gọn lại, mục làm rõ trong câu trả lời đổi tên thành
+*"Cần làm rõ để tư vấn chắc chắn hơn"*): máy nào đã lưu `prompt_internal` riêng trong `app_settings` (từng sửa
+phong cách tư vấn trên web) vẫn dùng bản cũ — vào **Quản trị → Cài đặt AI → bấm "Khôi phục mặc định"** ở ô
+prompt nội bộ thì mới nhận bản mới.
 
-**Test là cổng chặn**: test hỏng thì backend cũ vẫn chạy nguyên, code mới không được khởi động. Nhưng lưu ý **lược đồ CSDL đã được nạp trước đó** — thất bại ở bước test không có nghĩa là chưa động gì tới CSDL.
+`update.sh` chạy các bước theo đúng thứ tự: kéo mã (bước 0) → cài thư viện Python → bổ sung công cụ OCR/Office còn thiếu → **chạy toàn bộ test** → **nạp lược đồ CSDL** → build giao diện → khởi động lại backend + nginx.
+
+**Test là cổng chặn**: test hỏng thì backend cũ vẫn chạy nguyên, code mới không được khởi động, và từ 11/11/2026 test chạy **trước** migration nên CSDL cũng chưa bị đụng. Test chạy ngay trên máy production — test nào chạm CSDL thật hay gọi mạng là test sai.
 
 Gặp lỗi:
 
@@ -784,7 +782,7 @@ docker exec hds-postgres pg_dump -U hds -Fc hdsai > /root/backup/hdsai_$(date +%
 **Và kho tài liệu** — từ khi bỏ Drive, đây là bản gốc duy nhất:
 
 ```bash
-rsync -a --delete /opt/hds-ai-full/hds-ai/data/raw/ /mnt/backup/kho-tai-lieu/
+rsync -a --delete /home/pc/hds-ai-full/hds-ai/data/raw/ /mnt/backup/kho-tai-lieu/
 ```
 
 Đặt lịch hằng đêm 02:30 (`sudo crontab -e`) — nhớ escape dấu `%`:
@@ -793,16 +791,15 @@ rsync -a --delete /opt/hds-ai-full/hds-ai/data/raw/ /mnt/backup/kho-tai-lieu/
 # 02:30 — cơ sở dữ liệu
 30 2 * * * /usr/bin/docker exec hds-postgres pg_dump -U hds -Fc hdsai > /root/backup/hdsai_$(date +\%F).dump 2>>/root/backup/pg_dump.err
 # 03:00 — kho tài liệu (BẢN GỐC DUY NHẤT) ra ổ ngoài
-0 3 * * * /usr/bin/rsync -a --delete /opt/hds-ai-full/hds-ai/data/raw/ /mnt/backup/kho-tai-lieu/ 2>>/root/backup/rsync.err
+0 3 * * * /usr/bin/rsync -a --delete /home/pc/hds-ai-full/hds-ai/data/raw/ /mnt/backup/kho-tai-lieu/ 2>>/root/backup/rsync.err
 ```
 
 Ngoài CSDL, chép tay và cất nơi an toàn (những thứ này không nằm trong dump):
-`hds-ai/.env` (và `hds-ai/credentials/service-account.json` nếu máy chủ còn giữ
-đường lui về Drive — bỏ Drive rồi thì file này không còn cần thiết).
+`hds-ai/.env`.
 
 Nếu buộc phải làm tay: tự xoá bản cũ (mỗi bản ~11 GB — giữ 3 bản như script), và **chép một bản ra máy khác** — dump nằm cùng ổ với CSDL thì ổ hỏng là mất cả hai. Phục hồi thử bằng `pg_restore` vào CSDL tạm (mục 7.2) — script có sẵn `--restore-test`.
 
-> Bản dump chứa **toàn bộ hồ sơ khách hàng**. Thư mục quyền 700, không đưa lên GitHub/Drive công khai, chép ra ổ ngoài thì cân nhắc mã hoá.
+> Bản dump chứa **toàn bộ hồ sơ khách hàng**. Thư mục quyền 700, không đưa lên GitHub hay dịch vụ lưu trữ công khai, chép ra ổ ngoài thì cân nhắc mã hoá.
 
 ### 7.2 Phục hồi
 
@@ -942,7 +939,7 @@ cd hds-ai && .venv/bin/python -m tests.test_security
 
 | Tham số | Mặc định | Ý nghĩa | Khi nào chỉnh |
 |---|---|---|---|
-| **Model sinh câu trả lời** | `qwen3:14b` | Model trả lời | Máy yếu → `qwen3:8b` hoặc `qwen3:4b` |
+| **Model sinh câu trả lời** | `hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL` (Qwen3.8-27B) | Model trả lời | Chỉ đổi sang model đã `ollama pull`; 14b/8b cũ đã xoá khỏi máy chủ (02/11/2026) |
 | Model tạo vector | `bge-m3` | **Cố định, không có nút đổi** | Không bao giờ |
 | Độ sáng tạo (`llm_temperature`) | 0.2 | 0 = bám tài liệu, 1 = phóng khoáng | Pháp lý nên để thấp |
 | Số đoạn tham chiếu (`retrieval_top_k`) | 24 | Số đoạn tài liệu đưa vào mỗi câu | Chậm → giảm còn 4–6 |
@@ -1052,11 +1049,12 @@ bash deploy/kiem-tra-gpu.sh
 ```
 
 Đọc kết quả: mục 2 (`ollama ps`) cột PROCESSOR phải là **100% GPU**; mục 3 tốc
-độ sinh ≥25 token/giây là mức GPU. Số liệu tham chiếu của qwen3:14b trên card
-16GB: `num_ctx=32768` cần ~9.3GB trọng số + ~10GB KV f16 = **vượt VRAM**; bật
+độ sinh ≥25 token/giây là mức GPU. Số liệu tham chiếu đo 09/2026 trên model cũ
+qwen3:14b (card 16GB): `num_ctx=32768` cần ~9.3GB trọng số + ~10GB KV f16 = **vượt VRAM**; bật
 nén KV (`OLLAMA_KV_CACHE_TYPE=q8_0` + `OLLAMA_FLASH_ATTENTION=1`, lệnh in sẵn
-trong script) kéo về ~15.5GB — vừa khít; vẫn chẻ thì hạ *Cửa sổ ngữ cảnh* trên
-web xuống 24576, trần ký tự tài liệu tự co theo.
+trong script) kéo về ~15.5GB — vừa khít. Model hiện hành Qwen3.8-27B (Q3_K_XL) có trọng
+số lớn hơn nên càng dễ chẻ: luôn đo lại bằng script sau khi đổi model hay *Cửa sổ ngữ cảnh*;
+vẫn chẻ thì hạ *Cửa sổ ngữ cảnh* trên web, trần ký tự tài liệu tự co theo.
 
 ### Nạp một lô lớn mà không muốn duyệt tay
 
@@ -1068,7 +1066,7 @@ tải từ chinhphu.vn / toaan.gov.vn) mà chấp nhận rủi ro OCR để kh�
 trăm lần:
 
 ```bash
-cd /opt/hds-ai-full
+cd ~/hds-ai-full
 AUTO_LEARN_AUTO_APPROVE=1 AUTO_LEARN_APPROVE_PDF=1 bash deploy/hoc-tu-thu-muc.sh
 ```
 
@@ -1097,7 +1095,7 @@ chữ số là **sai căn cứ**, nên phần này đáng chỉnh:
 **Nâng lên PaddleOCR** (đọc tiếng Việt tốt hơn tesseract rõ rệt, chạy được CPU):
 
 ```bash
-cd /opt/hds-ai-full/hds-ai
+cd ~/hds-ai-full/hds-ai
 .venv/bin/pip install paddleocr paddlepaddle
 sudo systemctl restart hds-ai-backend
 ```
@@ -1124,8 +1122,8 @@ hơn không đọc được gì.
 | **soi-ho-so.sh** | Bot không biết gì về một người, dù hồ sơ có trong kho | `bash deploy/soi-ho-so.sh Mai` |
 | **hoc-tu-thu-muc.sh** | Muốn quét kho ngay, không chờ 3 phút | `bash deploy/hoc-tu-thu-muc.sh` |
 | **hoc-lai-file.sh** | Vài tài liệu OCR ra chữ rác | `bash deploy/hoc-lai-file.sh --hong --thu` rồi bỏ `--thu` |
-| **hoc-lai-tu-dau.sh** | Đổi cách chia đoạn / kho vector hỏng | `sudo bash deploy/hoc-lai-tu-dau.sh` |
-| **luu-tru-drive.sh** | (cũ) Kéo toàn bộ Drive về — chỉ dùng lúc chuyển đổi | `bash deploy/luu-tru-drive.sh` |
+| **hoc-lai-tu-dau.sh** | Đổi cách chia đoạn / kho vector hỏng (kho >100 nghìn tài liệu: mất nhiều ngày) | `sudo bash deploy/hoc-lai-tu-dau.sh --toi-hieu-se-xoa-het` |
+| **sao-luu.sh** | Sao lưu / thử phục hồi / xem lịch (mục 7) | `bash deploy/sao-luu.sh --status` |
 
 Ba script đầu **chỉ đọc, không sửa gì**, chạy lúc nào cũng an toàn.
 
@@ -1172,7 +1170,7 @@ Ba script đầu **chỉ đọc, không sửa gì**, chạy lúc nào cũng an t
 | Triệu chứng | Lệnh đầu tiên |
 |---|---|
 | **502 Bad Gateway** | `sudo systemctl restart hds-ai-backend` |
-| **Trang trắng / 403** | Repo có nằm trong `/root/` không? Chuyển sang `/home` hoặc `/opt` |
+| **Trang trắng / 403** | Repo có nằm trong `/root/` không? Chuyển sang thư mục nhà của user (`~/hds-ai-full`) |
 | **Đăng nhập lỗi 500** | `journalctl -u hds-ai-backend -n 40` — thường thiếu biến trong `.env` |
 | **Đăng nhập được nhưng hỏi AI lỗi** | `curl -s http://localhost:11434/api/tags` — Ollama tắt hoặc chưa `ollama pull` |
 | **Chậm / lỗi 524** | `bash deploy/kiem-tra-toc-do.sh` |
@@ -1223,9 +1221,9 @@ bash deploy/sao-luu.sh --status        # nơi lưu, bản CSDL mới nhất, lư
 - Thử phục hồi một bản dump sang CSDL tạm — **bản sao lưu chưa từng thử phục hồi thì chưa phải bản sao lưu**.
 - `cd hds-ai && .venv/bin/python -m tests.test_security` — kiểm tra cách ly dữ liệu khách.
 - Xoá bản sao lưu cũ, dọn `hds-ai/data/work/` nếu phình.
-- Kiểm tra chứng chỉ: `sudo certbot certificates`.
+- Máy dùng Cloudflare Tunnel: `systemctl status cloudflared` (chứng chỉ do Cloudflare lo). Máy dùng certbot: `sudo certbot certificates`.
 
-**Khi có bản cập nhật**: `git pull && sudo bash deploy/update.sh` (mục 6).
+**Khi có bản cập nhật**: `cd ~/hds-ai-full && sudo bash deploy/update.sh` (mục 6 — script tự kéo mã từ GitHub).
 
 ---
 
@@ -1236,10 +1234,10 @@ bash deploy/sao-luu.sh --status        # nơi lưu, bản CSDL mới nhất, lư
 | `docker compose down -v` | Cờ `-v` **xoá volume `pgdata`** — mất toàn bộ tri thức, hội thoại, người dùng |
 | Đổi `EMBED_MODEL` (bge-m3) trên kho đã có dữ liệu | Mọi vector cũ thành vô nghĩa, phải học lại từ đầu (hàng giờ) |
 | Sửa `EMBED_DIM` mà không sửa cột `vector(1024)` | Backend chết ngay khi tạo vector |
-| Chạy `setup.sh` trên máy đang chạy mà không báo trước | Đặt lại mật khẩu tài khoản mẫu, xoá ma trận quyền đã chỉnh tay, ghi đè cấu hình nginx (mất HTTPS) |
+| Chạy `setup.sh --ghi-de-nginx` trên máy đang chạy | Viết lại nginx từ mẫu — mất cấu hình Tunnel/certbot sửa tay (có `.bak` để khôi phục) |
+| Chạy `go-public.sh` / `certbot --nginx` trên máy dùng Cloudflare Tunnel | Thêm chuyển hướng HTTPS vào nginx, tunnel mất đường vào (mục 5) |
 | Xoá bất cứ thứ gì trong `hds-ai/data/raw/` | Đây là **kho — bản gốc duy nhất** từ khi bỏ Drive; không còn Google giữ hộ |
-| Chạy bộ quét kho khi chưa `--chuyen-doi` | Nhân đôi toàn bộ kho (bộ quét tự chặn, đừng ép qua) |
-| Bật lại `DRIVE_FOLDER_ID` mà không `--chuyen-doi --nguoc` | Bộ quét Drive không nhận ra tài liệu local → học lại thành bản trùng |
+| Khai lại `DRIVE_FOLDER_ID` trong `.env` | Đường Drive đã bỏ; bộ quét kho dừng (`[DỪNG] .env vẫn còn DRIVE_FOLDER_ID`) |
 | Chạy `hoc-lai-*.sh` trong giờ làm việc | Tài liệu không tra được suốt quá trình chạy |
 | Đặt repo trong `/root/` | nginx không đọc được → 403 |
 | Điền `CORS_ORIGINS` cho cùng một máy chủ | Không cần thiết và mở rộng bề mặt tấn công |
@@ -1261,7 +1259,7 @@ APP_DB_PASSWORD=<sinh ngẫu nhiên>      # tài khoản ứng dụng (bị RLS 
 
 # Model
 OLLAMA_URL=http://localhost:11434
-LLM_MODEL=qwen3:14b                    # web ghi đè được ở Cài đặt AI
+LLM_MODEL=hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL   # web ghi đè được ở Cài đặt AI
 EMBED_MODEL=bge-m3                     # ★ KHÔNG ĐỔI
 EMBED_DIM=1024                         # ★ phải khớp cột vector(1024)
 OLLAMA_KEEP_ALIVE=30m
@@ -1269,7 +1267,6 @@ OLLAMA_KEEP_ALIVE=30m
 # Kho tài liệu
 DATA_LIB=./data/raw                    # thư mục kho (bỏ trống = dùng DATA_RAW)
 AUTO_LEARN_AUTO_APPROVE=0              # chỉ dùng khi ngưỡng tự duyệt = Tắt; mặc định tự duyệt khi rác ≤ 20%
-# DRIVE_FOLDER_ID=                     # ★ để TRỐNG — có giá trị là quay về chế độ Drive
 
 # Đường dẫn dữ liệu
 DATA_RAW=./data/raw
@@ -1300,14 +1297,14 @@ ANTHROPIC_API_KEY=                     # chỉ khi dùng model claude:…
 
 | Thứ | Giá trị |
 |---|---|
-| nginx | 80 / 443 |
+| nginx | 80 (Cloudflare Tunnel trỏ vào `localhost:80`; 443 chỉ khi dùng certbot) |
 | Backend | 127.0.0.1:8000 |
 | PostgreSQL | **127.0.0.1**:5432 (container `hds-postgres`, volume `hds-ai_pgdata`) |
 | Ollama | 11434 |
 | Cấu hình nginx | `/etc/nginx/sites-available/hds-ai` |
 | Unit backend | `hds-ai-backend.service` |
 | Unit quét kho | `hds-ai-quet-kho.service` + `.timer` |
-| Unit lưu trữ | `hds-luu-tru.service` + `.timer` |
+| Đường ra Internet | `cloudflared.service` (Cloudflare Tunnel) |
 
 > **Postgres chỉ nghe trên 127.0.0.1 (từ 03/10/2026).** Trước đó `docker-compose.yml` ghi `"5432:5432"` = mở ra mọi
 > địa chỉ; Docker tự thêm luật iptables nên **ufw không chặn được** cổng publish của container. Backend chạy cùng
@@ -1332,22 +1329,20 @@ ANTHROPIC_API_KEY=                     # chỉ khi dùng model claude:…
 | File | Nội dung |
 |---|---|
 | [HUONG_DAN_NHAN_VIEN.md](HUONG_DAN_NHAN_VIEN.md) | Sổ tay người dùng cuối |
-| [CHUYEN_VE_LOCAL.md](CHUYEN_VE_LOCAL.md) | **Chuyển kho từ Drive về máy chủ** — quy trình một lần |
-| [CAU_TRUC_DRIVE.md](CAU_TRUC_DRIVE.md) | **Cây thư mục kho chuẩn** (bản chính thức) |
+| [CAU_TRUC_KHO.md](CAU_TRUC_KHO.md) | **Cây thư mục kho chuẩn** (bản chính thức), ổ mạng Samba, đặt kho ở ổ khác, sự cố bộ quét |
 | [LUU_TRU_DU_LIEU.md](LUU_TRU_DU_LIEU.md) | Dữ liệu nằm ở đâu, sơ đồ luồng, sao lưu |
-| [TRAIN_DRIVE.md](TRAIN_DRIVE.md) | Ba đường nạp tài liệu *(mục 1a mô tả cây thư mục cũ — bỏ qua)* |
 | [API_KHACH_HANG.md](API_KHACH_HANG.md) | Khoá API cho khách, ma trận gói dịch vụ |
+| [API_TICH_HOP.md](API_TICH_HOP.md) | API tích hợp CRM (v1, khoá `hdsi_`) + HDS Work theo vụ việc (v2) |
 | [NHAP_NHAN_SU.md](NHAP_NHAN_SU.md) | Nhập sổ nhân sự từ CSV/Excel |
 | [README.md](README.md) | Ghi chú kỹ thuật chi tiết hơn |
 
 ### 14.4 Bàn giao — checklist cho người tiếp quản
 
 - [ ] Truy cập SSH máy chủ + quyền sudo
-- [ ] Bản chép `hds-ai/.env` cất nơi an toàn (`credentials/service-account.json`
-      chỉ cần nếu còn giữ đường lui về Drive)
+- [ ] Bản chép `hds-ai/.env` cất nơi an toàn
 - [ ] Tài khoản admin trên web (đã đổi khỏi mật khẩu tạm; `python -m app.ra_soat_tai_khoan` không còn dòng nào cần sửa)
 - [ ] Biết thư mục kho nằm ở đâu (`DATA_LIB`) và ai quản trị ổ mạng Samba
-- [ ] Tài khoản quản lý tên miền (bản ghi A)
+- [ ] Tài khoản Cloudflare (tunnel + tên miền) và nhà cung cấp tên miền
 - [ ] Biết bản sao lưu nằm ở đâu và **đã thử phục hồi ít nhất một lần**
 - [ ] Đã chạy qua một lượt: `kiem-tra-vector.sh`, `kiem-tra-toc-do.sh`, `test_security`
 - [ ] Đã đọc mục 13 (cấm kỵ)

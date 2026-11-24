@@ -415,8 +415,8 @@ def run_WEB():
 
     @ca("WEB-07")
     def web07():
-        r1 = requests.get("https://app.diginix.io.vn/embed/hds-chat.js", timeout=20)
-        r2 = requests.get("https://app.diginix.io.vn/embed/chat.html", timeout=20)
+        r1 = requests.get(web("/embed/hds-chat.js"), timeout=20)
+        r2 = requests.get(web("/embed/chat.html"), timeout=20)
         ok = r1.status_code == 200 and "HDSChat" in r1.text and r2.status_code == 200 and ("chat/public" in r2.text or "leads" in r2.text)
         ghi("WEB-07", "ĐẠT" if ok else "KHÔNG ĐẠT", f"hds-chat.js={r1.status_code} ({len(r1.text)}B, HDSChat={'HDSChat' in r1.text}); chat.html={r2.status_code} ({len(r2.text)}B, gọi /chat/public={'chat/public' in r2.text}). Dán vào website HDS thật: chưa (việc của HDS)")
     web07()
@@ -712,13 +712,13 @@ def run_HT():
     @ca("HT-01")
     def ht01():
         s, d = requests.get(BASE + "/health", timeout=20).status_code, requests.get(BASE + "/health", timeout=20).json()
-        ok = all(d.get(k) for k in ("database", "ollama", "llm", "embed")) and d.get("llm_model") == "qwen3:14b"
+        ok = all(d.get(k) for k in ("database", "ollama", "llm", "embed")) and d.get("llm_model") == LLM_MONG_DOI
         ghi("HT-01", "ĐẠT" if ok else "KHÔNG ĐẠT", json.dumps(d, ensure_ascii=False)[:200])
     ht01()
 
     @ca("HT-02")
     def ht02():
-        r = requests.get("https://app.diginix.io.vn/", timeout=20)
+        r = requests.get(web("/"), timeout=20)
         m = re.search(r"build[^\"<]*|dca98ff[^\"<\s]*", r.text)
         ghi("HT-02", "ĐẠT" if r.status_code == 200 and r.url.startswith("https://") else "KHÔNG ĐẠT", f"{r.status_code} https={r.url.startswith('https://')} dấu build trong HTML={m.group(0) if m else '(nằm trong JS)'}")
     ht02()
@@ -733,8 +733,8 @@ def run_HT():
 
     @ca("HT-04")
     def ht04():
-        codes = {p: requests.get(f"https://app.diginix.io.vn/api/{p}", timeout=20).status_code for p in ("stats", "docs", "openapi.json")}
-        h = requests.get("https://app.diginix.io.vn/api/health", timeout=30).json()
+        codes = {p: requests.get(web(f"/api/{p}"), timeout=20).status_code for p in ("stats", "docs", "openapi.json")}
+        h = requests.get(web("/api/health"), timeout=30).json()
         ok = codes == {"stats": 401, "docs": 404, "openapi.json": 404} and "models" not in h and "llm_model" not in h
         ghi("HT-04", "ĐẠT" if ok else "KHÔNG ĐẠT", f"không đăng nhập: {codes}; /api/health từ Internet = {h}")
     ht04()

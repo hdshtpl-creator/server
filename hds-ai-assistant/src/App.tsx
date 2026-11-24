@@ -5,12 +5,19 @@ import { BanMoiBanner } from './components/BanMoiBanner';
 import { ToastContainer } from './components/ToastContainer';
 import { XacNhanHost } from './components/common/XacNhan';
 import { ChatLayout } from './components/chat/ChatLayout';
-import { AdminLayout } from './components/admin/AdminLayout';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { ChangePasswordModal } from './components/auth/ChangePasswordModal';
 import { AppSidebar } from './components/nav/AppSidebar';
 import { canAccessAdmin, coTinhNang } from './constants';
 import { Loader2 } from 'lucide-react';
+
+// Khu Quản trị (13 tab) tách gói riêng (G5, 11/11/2026): khách và nhân viên
+// thường không bao giờ mở nó mà trước đây vẫn tải về cùng gói chính.
+const AdminLayout = React.lazy(() =>
+  import('./components/admin/AdminLayout').then((module) => ({
+    default: module.AdminLayout,
+  }))
+);
 
 const DraftsWorkspace = React.lazy(() =>
   import('./components/drafts/DraftsWorkspace').then((module) => ({
@@ -82,7 +89,15 @@ const MainContent: React.FC = () => {
         <Header menuMo={menuMo} onMoMenu={() => setMenuMo(true)} />
         <div className="flex-1 flex flex-col min-h-0">
           {showAdmin ? (
-            <AdminLayout />
+            <React.Suspense
+              fallback={
+                <div className="flex-1 flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                  <Loader2 className="w-5 h-5 animate-spin" /> Đang mở khu quản trị…
+                </div>
+              }
+            >
+              <AdminLayout />
+            </React.Suspense>
           ) : showLegal ? (
             <React.Suspense
               fallback={

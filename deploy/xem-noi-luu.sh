@@ -2,7 +2,7 @@
 # =====================================================================
 # xem-noi-luu.sh — CHỈ ĐỌC. Mở ra cho xem tận mắt ba thứ hay bị hỏi:
 #
-#   1. Model AI (qwen3) cài ở đâu, nặng bao nhiêu, đang chạy bằng gì
+#   1. Model AI (Qwen qua Ollama) cài ở đâu, nặng bao nhiêu, đang chạy bằng gì
 #   2. Bộ nhớ hội thoại nằm ở đâu, gồm những gì, giữ bao lâu
 #   3. Kho vector nằm ở đâu, bao nhiêu đoạn, chiếm bao nhiêu dung lượng
 #
@@ -76,7 +76,7 @@ if [ -n "$MODEL_DIR" ]; then
   du -sh "$MODEL_DIR" 2>/dev/null | indent
   c_cmd "ls -la $MODEL_DIR/blobs | head"
   ls -la "$MODEL_DIR/blobs" 2>/dev/null | head -8 | indent
-  echo "   → mỗi 'blob' là một lát trọng số model. Đây là file THẬT của qwen3."
+  echo "   → mỗi 'blob' là một lát trọng số model. Đây là file THẬT của model AI."
 else
   c_warn "Chưa tìm thấy thư mục model của Ollama ở các vị trí thường gặp."
 fi
@@ -191,7 +191,7 @@ if [ -n "$VOL" ]; then
   c_ok "Thư mục thật : $MP"
   [ -n "$MP" ] && [ -d "$MP" ] && du -sh "$MP" 2>/dev/null | indent
   echo "   → ĐÂY là thứ bắt buộc phải sao lưu. Mất nó là mất vector, hội thoại,"
-  echo "     nhãn phân quyền và cài đặt. Model qwen3 thì tải lại được."
+  echo "     nhãn phân quyền và cài đặt. Model AI thì tải lại được (ollama pull)."
 else
   c_warn "Không thấy volume pgdata — kiểm tra: docker volume ls"
 fi

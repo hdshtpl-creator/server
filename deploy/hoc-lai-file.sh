@@ -11,8 +11,9 @@
 #   bash deploy/hoc-lai-file.sh --bo Mai          # một bộ hồ sơ nhân sự
 #   bash deploy/hoc-lai-file.sh 567 573           # theo mã tài liệu
 #   bash deploy/hoc-lai-file.sh --pdf --thu       # chỉ xem danh sách, không xoá
+#   bash deploy/hoc-lai-file.sh --chi-tra-dau     # chỉ trả con dấu duyệt còn treo
 #
-# Tệp gốc trên Drive KHÔNG bị đụng tới. Trạng thái duyệt được ghi nhớ và
+# Tệp gốc trong kho trên máy chủ KHÔNG bị đụng tới. Trạng thái duyệt được ghi nhớ và
 # trả lại cho những file lần này đọc SẠCH; file scan có cảnh báo vẫn phải
 # qua người duyệt — nội dung đã khác thì con dấu cũ không còn nói lên gì.
 # =====================================================================
@@ -42,9 +43,10 @@ fi
 SCAN_EXT="\\.(pdf|jpe?g|png|webp|tiff?|bmp)$"
 
 # --- Đọc tham số ------------------------------------------------------
-MODE=""; PERSON=""; DRY=0; IDS=""
+MODE=""; PERSON=""; DRY=0; IDS=""; CHI_TRA_DAU=0
 while [ $# -gt 0 ]; do
   case "$1" in
+    --chi-tra-dau) CHI_TRA_DAU=1 ;;
     --hong)  MODE="hong" ;;
     --pdf)   MODE="pdf" ;;
     --bo)    MODE="bo"; PERSON="${2:-}"; shift ;;
@@ -55,12 +57,70 @@ while [ $# -gt 0 ]; do
   shift
 done
 
+# --- Trả con dấu duyệt -----------------------------------------------
+# Chỉ xoá khỏi relearn_approvals những dòng ĐÃ ghép được với một tài liệu (kể
+# cả tài liệu đọc lỗi: quyết định "để người xem lại" đã có). Dòng còn lại là
+# tài liệu chưa được học lại — bộ quét nhường khoá cho lượt cron, ổ chưa gắn…
+# — giữ để lần --chi-tra-dau sau trả nốt. Bảng chỉ DROP khi đã trống.
+tra_dau() {
+  psql_in <<'SQL' || return 1
+BEGIN;
+-- Ghép theo danh tính nguồn, hoặc theo đường dẫn tệp nếu danh tính đã đổi.
+UPDATE documents d
+   SET approved       = d.approved OR r.approved,
+       label_verified = d.label_verified OR r.label_verified,
+       updated_at     = now()
+  FROM relearn_approvals r
+ WHERE (d.drive_file_id = r.drive_file_id
+        OR (r.source_path IS NOT NULL AND d.source_path = r.source_path))
+   AND coalesce(d.extraction_status,'ready') = 'ready';
+DELETE FROM relearn_approvals r
+ USING documents d
+ WHERE d.drive_file_id = r.drive_file_id
+    OR (r.source_path IS NOT NULL AND d.source_path = r.source_path);
+COMMIT;
+SQL
+  CON_LAI="$(q 'SELECT count(*) FROM relearn_approvals')"
+  if [ "${CON_LAI:-x}" = "0" ]; then
+    q 'DROP TABLE IF EXISTS relearn_approvals' >/dev/null
+    c_ok "Đã trả hết con dấu duyệt cho các tài liệu đọc sạch."
+  else
+    c_warn "${CON_LAI:-?} con dấu duyệt CHƯA trả được: tài liệu tương ứng chưa được học lại."
+    echo "     Bảng relearn_approvals vẫn giữ chúng. Khi bộ quét kho học xong, chạy:"
+    echo "       bash deploy/hoc-lai-file.sh --chi-tra-dau"
+  fi
+}
+
+bang_dau_ton_tai() { [ "$(q "SELECT to_regclass('public.relearn_approvals') IS NOT NULL")" = "t" ]; }
+
+if [ "$CHI_TRA_DAU" -eq 1 ]; then
+  bang_dau_ton_tai || { c_bad "Không có bảng relearn_approvals — không có con dấu nào chờ trả."; exit 1; }
+  c_head "Trả con dấu duyệt ($(q 'SELECT count(*) FROM relearn_approvals') dòng đang chờ)..."
+  tra_dau || { c_bad "Trả dấu thất bại — bảng relearn_approvals giữ nguyên."; exit 1; }
+  exit 0
+fi
+
+# Lần chạy trước chết giữa chừng thì bảng con dấu còn đó và CÓ DÒNG. Trước
+# 11/11/2026 script DROP nó ngay ở bước ghi nhớ — đúng thứ thông báo lỗi của
+# chính nó bảo "chạy lại script này để trả con dấu" — mất trắng. Bảng này dùng
+# chung với hoc-lai-tu-dau.sh.
+if bang_dau_ton_tai; then
+  CON_DAU="$(q 'SELECT count(*) FROM relearn_approvals')"
+  if [ "${CON_DAU:-x}" != "0" ]; then
+    c_bad "Bảng relearn_approvals còn ${CON_DAU:-?} con dấu duyệt của lần học lại trước (chưa trả)."
+    echo "     Đọc lại tiếp sẽ xoá chúng. Trả dấu trước:"
+    echo "       bash deploy/hoc-lai-file.sh --chi-tra-dau"
+    exit 1
+  fi
+fi
+
 if [ -z "$MODE" ]; then
   echo "Dùng:"
   echo "  bash deploy/hoc-lai-file.sh --hong        # chỉ file đọc hỏng (nên dùng)"
   echo "  bash deploy/hoc-lai-file.sh --pdf         # tất cả PDF"
   echo "  bash deploy/hoc-lai-file.sh --bo <tên>    # một bộ hồ sơ nhân sự"
   echo "  bash deploy/hoc-lai-file.sh <mã…>         # theo mã tài liệu"
+  echo "  bash deploy/hoc-lai-file.sh --chi-tra-dau  # trả con dấu duyệt còn treo"
   echo "  thêm --thu để chỉ xem danh sách, không xoá gì"
   exit 1
 fi
@@ -76,7 +136,8 @@ case "$MODE" in
                                    AND c.content ~ '[ÅØƒÐ¬]'))" ;;
   pdf)  WHERE="d.source_path ~* '\\.pdf$'" ;;
   bo)   [ -n "$PERSON" ] || { c_bad "Thiếu tên bộ hồ sơ sau --bo."; exit 1; }
-        WHERE="d.doc_type='ho_so_ns' AND lower(d.person_folder)=lower('$PERSON')" ;;
+        # Tên có dấu nháy đơn (O'Brien) phải nhân đôi dấu nháy, không thì vỡ câu SQL.
+        WHERE="d.doc_type='ho_so_ns' AND lower(d.person_folder)=lower('${PERSON//\'/\'\'}')" ;;
   ids)  # Vòng đọc tham số ghép kiểu IDS="$IDS $1" nên LUÔN dư một khoảng
         # trắng ở đầu; đổi thẳng sang dấu phẩy ra ARRAY[,738,...] — SQL sai cú
         # pháp, mà q() nuốt stderr nên hiện ra y như "không có tài liệu nào
@@ -86,15 +147,12 @@ case "$MODE" in
         WHERE="d.id = ANY(ARRAY[${IDS// /,}]::int[])" ;;
 esac
 
-# --- Chọn bộ học TRƯỚC khi lọc ----------------------------------------
-# Phải biết bộ học nào sẽ chạy mới quyết được tài liệu nào "học lại được":
-# Drive thì cần drive_file_id, kho local thì cần khoá local: VÀ tệp còn trên
-# đĩa. Đoán sai ở đây là xoá tài liệu không có gì phục hồi (rà soát 27/08/2026).
-if grep -qE '^DRIVE_FOLDER_ID=.+' hds-ai/.env 2>/dev/null; then
-  LEARNER="app.auto_learn"; SRC="Drive"
-else
-  LEARNER="app.local_learn"; SRC="kho trên máy chủ"
-fi
+# --- Bộ học ------------------------------------------------------------
+# Luôn là bộ quét kho trên máy chủ. Trước 11/11/2026 script chọn app.auto_learn
+# (bộ học Drive) khi .env còn sót dòng DRIVE_FOLDER_ID — Drive đã bỏ từ 27/08,
+# tài liệu bị xoá rồi không có gì học lại. "Học lại được" = khoá local: VÀ tệp
+# còn trên đĩa; đoán sai là xoá tài liệu không có gì phục hồi.
+LEARNER="app.local_learn"; SRC="kho trên máy chủ"
 LIB="$(grep -E '^DATA_LIB=' hds-ai/.env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"'"'"'' || true)"
 [ -n "$LIB" ] || LIB="$(grep -E '^DATA_RAW=' hds-ai/.env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"'"'"'' || true)"
 [ -n "$LIB" ] || LIB="./data/raw"
@@ -103,14 +161,12 @@ case "$LIB" in /*) ;; *) LIB="hds-ai/${LIB#./}" ;; esac
 # Con dấu duyệt được nhớ theo drive_file_id. Học lại bằng bộ quét local trong
 # khi bảng còn tài liệu mang danh tính Drive thì khoá không khớp và TOÀN BỘ
 # con dấu mất — cả kho rơi về hàng chờ duyệt.
-if [ "$LEARNER" = "app.local_learn" ]; then
-  DRIVE_KEYS="$(q "SELECT count(*) FROM documents WHERE drive_file_id IS NOT NULL AND drive_file_id NOT LIKE 'local:%'")"
-  if [ "${DRIVE_KEYS:-0}" != "0" ]; then
-    c_bad "$DRIVE_KEYS tài liệu vẫn mang danh tính Drive, nhưng sắp học lại bằng bộ quét thư mục."
-    echo "     Con dấu duyệt sẽ KHÔNG trả lại được. Chạy trước:"
-    echo "       cd hds-ai && .venv/bin/python -m app.local_learn --chuyen-doi"
-    exit 1
-  fi
+DRIVE_KEYS="$(q "SELECT count(*) FROM documents WHERE drive_file_id IS NOT NULL AND drive_file_id NOT LIKE 'local:%'")"
+if [ "${DRIVE_KEYS:-0}" != "0" ]; then
+  c_bad "$DRIVE_KEYS tài liệu vẫn mang danh tính Drive, nhưng sắp học lại bằng bộ quét thư mục."
+  echo "     Con dấu duyệt sẽ KHÔNG trả lại được. Chạy trước:"
+  echo "       cd hds-ai && .venv/bin/python -m app.local_learn --chuyen-doi"
+  exit 1
 fi
 
 # --- Xem trước ---------------------------------------------------------
@@ -136,17 +192,13 @@ while IFS='|' read -r id title status key; do
   RELEARNABLE=1; WHY=""
   if [ -z "$key" ]; then
     RELEARNABLE=0; WHY="không có nguồn gốc (tải lên qua web) — xoá là mất hẳn"
-  elif [ "$LEARNER" = "app.local_learn" ]; then
+  else
     case "$key" in
       local:*)
         REL="${key#local:}"
         [ -f "$LIB/$REL" ] || { RELEARNABLE=0; WHY="không còn tệp trong kho ($REL) — xoá là mất hẳn"; }
         ;;
       *) RELEARNABLE=0; WHY="danh tính cũ từ Drive, Drive đã ngắt — xoá là mất hẳn" ;;
-    esac
-  else
-    case "$key" in
-      local:*) RELEARNABLE=0; WHY="danh tính kho local, không tải lại từ Drive được" ;;
     esac
   fi
   if [ "$RELEARNABLE" = "0" ]; then
@@ -206,9 +258,19 @@ fi
 
 # --- Ghi nhớ trạng thái duyệt rồi xoá ---------------------------------
 c_head "Ghi nhớ trạng thái duyệt rồi xoá bản đã học..."
+# Không DROP relearn_approvals vô điều kiện: đã kiểm ở đầu script là bảng không
+# có hoặc trống; khối DO chặn lần nữa ngay trong giao dịch.
 psql_in <<SQL
 BEGIN;
-DROP TABLE IF EXISTS relearn_approvals;
+DO \$\$
+BEGIN
+  IF to_regclass('public.relearn_approvals') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM relearn_approvals) THEN
+      RAISE EXCEPTION 'relearn_approvals con dong — chay --chi-tra-dau truoc';
+    END IF;
+    DROP TABLE relearn_approvals;
+  END IF;
+END \$\$;
 CREATE TABLE relearn_approvals AS
   SELECT d.drive_file_id, d.source_path, d.approved, d.label_verified
     FROM documents d
@@ -225,35 +287,23 @@ c_ok "Đã xoá $TOTAL bản ghi (ghi nhớ $(q 'SELECT count(*) FROM relearn_ap
 # --- Học lại ----------------------------------------------------------
 # ($LEARNER và $SRC đã chọn ở đầu script, trước bước lọc tài liệu.)
 c_head "Đọc lại từ $SRC — bắt đầu $(date '+%H:%M:%S')"
-# Bộ học chết giữa chừng mà script chạy tiếp là mất trắng con dấu duyệt: bảng
-# relearn_approvals bị DROP ở cuối, trong khi tài liệu đã xoá và chưa học lại.
+# Bộ học chết giữa chừng thì KHÔNG trả dấu: bảng relearn_approvals giữ nguyên.
 if ! ( cd hds-ai && .venv/bin/python -m "$LEARNER" ); then
   c_bad "Bộ học DỪNG GIỮA CHỪNG — tài liệu vừa bị xoá và CHƯA học lại."
   echo "  Con dấu duyệt VẪN GIỮ trong bảng relearn_approvals (script không xoá bảng này)."
   echo "  Sửa nguyên nhân (thường là thư mục kho chưa mount / sai DATA_LIB), rồi chạy:"
   echo "    cd hds-ai && .venv/bin/python -m $LEARNER"
-  echo "  sau đó chạy lại script này để trả con dấu duyệt, hoặc phục hồi từ: $BACKUP"
+  echo "  sau đó trả con dấu duyệt:  bash deploy/hoc-lai-file.sh --chi-tra-dau"
+  echo "  hoặc phục hồi từ: $BACKUP"
   exit 1
 fi
 c_head "Đã học xong lúc $(date '+%H:%M:%S')"
 
 # --- Trả lại con dấu duyệt cho file đọc SẠCH --------------------------
-psql_in <<'SQL'
--- Ghép theo danh tính nguồn, hoặc theo đường dẫn tệp nếu danh tính đã đổi.
-UPDATE documents d
-   SET approved       = d.approved OR r.approved,
-       label_verified = d.label_verified OR r.label_verified,
-       updated_at     = now()
-  FROM relearn_approvals r
- WHERE (d.drive_file_id = r.drive_file_id
-        OR (r.source_path IS NOT NULL AND d.source_path = r.source_path))
-   AND coalesce(d.extraction_status,'ready') = 'ready';
-DROP TABLE IF EXISTS relearn_approvals;
-SQL
+c_head "Kết quả"
+tra_dau || c_bad "Trả dấu thất bại — bảng relearn_approvals giữ nguyên; chạy lại --chi-tra-dau."
 
 PENDING="$(q "SELECT count(*) FROM documents WHERE NOT (approved AND label_verified)")"
-c_head "Kết quả"
-c_ok "Đã trả lại trạng thái duyệt cho các tài liệu đọc sạch."
 [ "${PENDING:-0}" != "0" ] && c_warn "$PENDING tài liệu đang chờ duyệt — mở Quản trị → Duyệt nhãn tài liệu."
 echo
 echo "  Kiểm tra một bộ hồ sơ:  bash deploy/soi-ho-so.sh <tên bộ>"

@@ -168,46 +168,69 @@ def _trang_thai_en(tt):
     return STATUS_EN.get(tt, tt)
 
 
+def thoi_han_nhan_giay(gioi_han: int) -> int:
+    """Một lô nhận về phải gửi xong trước khi hạn nhận hết, nếu không worker khác
+    sẽ nhận lại giữa chừng và gửi trùng: mỗi sự kiện tối đa CHO_PHAN_HOI_GIAY,
+    cộng một phút dư."""
+    return max(1, int(gioi_han)) * CHO_PHAN_HOI_GIAY + 60
+
+
 def gui_mot_luot(gioi_han: int = 20, post=None) -> int:
-    """Gửi các sự kiện đến hạn. Khoá dòng trong lúc gửi để worker khác bỏ qua."""
+    """Gửi các sự kiện đến hạn.
+
+    11/11/2026: trước đây giữ FOR UPDATE suốt cả lô — 20 lần POST, mỗi lần chờ
+    tới 10 giây, chiếm một trong 4 kết nối pool admin hơn ba phút khi bên nhận
+    treo. Nay NHẬN lô bằng một lệnh UPDATE đẩy lan_sau ra sau thời hạn nhận rồi
+    commit ngay: worker khác không thấy các dòng này đến hạn nên không gửi trùng,
+    và tiến trình chết giữa chừng thì hết hạn nhận sự kiện tự quay lại hàng đợi.
+    Kết quả từng lần gửi ghi trong phiên ngắn riêng. Nguồn đã tắt webhook bị lọc
+    ngay trong truy vấn — trước đây chúng chiếm chỗ LIMIT và chặn nguồn khác."""
     if post is None:
         import requests
         post = requests.post
-    so = 0
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
-            cur.execute("""SELECT s.id, s.event_id, s.su_kien, s.du_lieu, s.xay_ra_luc, s.so_lan,
-                                  w.url, w.secret, w.active
-                             FROM tich_hop_su_kien s
-                             JOIN tich_hop_webhook w ON w.nguon=s.nguon
-                            WHERE s.gui_xong IS NULL AND NOT s.bo_cuoc AND s.lan_sau <= now()
-                            ORDER BY s.id LIMIT %s FOR UPDATE OF s SKIP LOCKED""", (gioi_han,))
-            for sid, event_id, su_kien, du_lieu, luc, so_lan, url, secret, active in cur.fetchall():
-                if not active:
-                    continue
-                than = goi_tin(event_id, su_kien, tich_hop._iso(luc), du_lieu)
-                t = int(time.time())
-                loi = None
-                try:
-                    r = post(url, data=than, timeout=CHO_PHAN_HOI_GIAY,
-                             headers={"Content-Type": "application/json",
-                                      "X-HDS-Event": su_kien,
-                                      "X-HDS-Signature": tieu_de_chu_ky(secret, t, than)})
-                    if not 200 <= r.status_code < 300:
-                        loi = f"HTTP {r.status_code}"
-                except Exception as e:  # noqa: BLE001 — mạng hỏng là chuyện thường, gửi lại sau
-                    loi = f"{type(e).__name__}: {e}"[:300]
+            cur.execute("""UPDATE tich_hop_su_kien s
+                              SET lan_sau = now() + make_interval(secs => %s::float8)
+                             FROM (SELECT s2.id FROM tich_hop_su_kien s2
+                                     JOIN tich_hop_webhook w2 ON w2.nguon=s2.nguon AND w2.active
+                                    WHERE s2.gui_xong IS NULL AND NOT s2.bo_cuoc AND s2.lan_sau <= now()
+                                    ORDER BY s2.id LIMIT %s FOR UPDATE OF s2 SKIP LOCKED) k,
+                                  tich_hop_webhook w
+                            WHERE s.id = k.id AND w.nguon = s.nguon
+                        RETURNING s.id, s.event_id, s.su_kien, s.du_lieu, s.xay_ra_luc, s.so_lan,
+                                  w.url, w.secret""",
+                        (thoi_han_nhan_giay(gioi_han), gioi_han))
+            lo = sorted(cur.fetchall(), key=lambda r: r[0])
+    so = 0
+    for sid, event_id, su_kien, du_lieu, luc, so_lan, url, secret in lo:
+        than = goi_tin(event_id, su_kien, tich_hop._iso(luc), du_lieu)
+        t = int(time.time())
+        loi = None
+        try:
+            r = post(url, data=than, timeout=CHO_PHAN_HOI_GIAY,
+                     headers={"Content-Type": "application/json",
+                              "X-HDS-Event": su_kien,
+                              "X-HDS-Signature": tieu_de_chu_ky(secret, t, than)})
+            if not 200 <= r.status_code < 300:
+                loi = f"HTTP {r.status_code}"
+        except Exception as e:  # noqa: BLE001 — mạng hỏng là chuyện thường, gửi lại sau
+            loi = f"{type(e).__name__}: {e}"[:300]
+        # so_lan trong WHERE: hạn nhận đã hết và worker khác đã ghi kết quả thì
+        # không ghi đè lùi số lần gửi của họ.
+        with db.session(role="internal", admin=True) as conn:
+            with conn.cursor() as cur:
                 if loi is None:
-                    cur.execute("UPDATE tich_hop_su_kien SET gui_xong=now(), so_lan=%s, loi=NULL WHERE id=%s",
-                                (so_lan + 1, sid))
+                    cur.execute("""UPDATE tich_hop_su_kien SET gui_xong=now(), so_lan=%s, loi=NULL
+                                    WHERE id=%s AND so_lan=%s""", (so_lan + 1, sid, so_lan))
                     so += 1
                     continue
                 cho = lan_sau_giay(so_lan + 1)
                 cur.execute("""UPDATE tich_hop_su_kien
                                   SET so_lan=%s, loi=%s, bo_cuoc=%s,
                                       lan_sau=now() + make_interval(secs => %s::float8)
-                                WHERE id=%s""",
-                            (so_lan + 1, loi, cho is None, cho or 0, sid))
+                                WHERE id=%s AND so_lan=%s""",
+                            (so_lan + 1, loi, cho is None, cho or 0, sid, so_lan))
     return so
 
 

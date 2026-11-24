@@ -4,6 +4,10 @@ services:
     container_name: hds-postgres
     restart: unless-stopped
     environment:
+      # hds / hdsai viết cứng — và cũng viết cứng trong deploy/update.sh,
+      # setup.sh cùng các script deploy/ (docker exec … psql -U hds -d hdsai).
+      # Đổi DB_USER/DB_NAME trong .env thì PHẢI đổi cả ở đây lẫn các script đó,
+      # không thì backend nối một CSDL còn migration nạp vào CSDL khác.
       POSTGRES_USER: hds
       # Không đặt mật khẩu mặc định: thiếu DB_PASSWORD thì compose dừng ngay
       # kèm thông báo, thay vì lặng lẽ dựng CSDL bằng mật khẩu ai cũng biết.

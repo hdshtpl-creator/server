@@ -92,10 +92,12 @@
 </div>
 <script>
 (function () {
-  // Gốc API: cùng máy chủ với trang này (nginx chuyển /api → FastAPI). Khi
-  // nhúng vào website khác, hds-chat.js truyền ?api=https://app.hdslaw.vn
-  var params = new URLSearchParams(location.search);
-  var API = (params.get('api') || location.origin).replace(/\/+$/, '') + '/api';
+  // Gốc API LUÔN là chính máy chủ đang phục vụ trang này (nginx chuyển /api →
+  // FastAPI). Từng nhận ?api= từ đường link: ai cũng dựng được khung chat mang
+  // thương hiệu HDS gửi câu hỏi và form tên/SĐT sang máy chủ lạ (rà soát
+  // 11/11/2026). Nhúng vào website khác thì iframe vẫn tải từ máy chủ HDS nên
+  // location.origin vẫn đúng — không cần tham số nào.
+  var API = location.origin + '/api';
   var log = document.getElementById('log');
   var form = document.getElementById('askForm');
   var q = document.getElementById('q');

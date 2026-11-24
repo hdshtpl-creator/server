@@ -142,8 +142,9 @@ class LietKe(unittest.TestCase):
                                        lambda keys: {k: BAN_GHI[k] for k in keys if k in BAN_GHI}),
             unittest.mock.patch.object(kho, "_loi_theo_khoa",
                                        lambda keys: {k: LOI[k] for k in keys if k in LOI}),
-            unittest.mock.patch.object(kho, "_dem_theo_tien_to",
-                                       lambda rel: {"da_hoc": 1, "cho_duyet": 1, "tong_ban_ghi": 2}),
+            unittest.mock.patch.object(kho, "_dem_theo_thu_muc_con",
+                                       lambda rel: {"2. BẢN ÁN": {"da_hoc": 1, "cho_duyet": 1,
+                                                                  "tong_ban_ghi": 2}} if rel == "" else {}),
         ]
         for p in self.patches:
             p.start()
@@ -162,6 +163,8 @@ class LietKe(unittest.TestCase):
         self.assertEqual(ban_an["path"], "2. BẢN ÁN")
         self.assertEqual(ban_an["so_file"], 4)          # Thumbs.db không tính
         self.assertEqual(ban_an["da_hoc"], 1)
+        # Thư mục chưa có bản ghi nào vẫn có đủ khoá đếm (0), không thiếu trường.
+        self.assertEqual(tang["thu_muc"][0]["tong_ban_ghi"], 0)
 
     def test_tang_con_trang_thai_tung_file(self):
         tang = kho.liet_ke("2. BẢN ÁN/2026")
@@ -202,7 +205,10 @@ class LietKe(unittest.TestCase):
         self.assertEqual(dest, self.root / "2. BẢN ÁN" / "2026" / "moi.pdf")
         # tên có đường dẫn → chỉ lấy tên file
         self.assertEqual(kho.cho_tai_len("2. BẢN ÁN/2026", "../../moi2.PDF").name, "moi2.PDF")
-        for thu_muc, ten in (("", "a.pdf"), ("2. BẢN ÁN/2026", "x.pdf"),
+        # 15/11/2026: trùng tên KHÔNG còn bị từ chối — nơi gọi đi đường phiên bản.
+        self.assertEqual(kho.cho_tai_len("2. BẢN ÁN/2026", "x.pdf"),
+                         self.root / "2. BẢN ÁN" / "2026" / "x.pdf")
+        for thu_muc, ten in (("", "a.pdf"),
                              ("2. BẢN ÁN/2026", ".an.pdf"), ("2. BẢN ÁN/2026", "a.xyz"),
                              ("khong-co", "a.pdf")):
             with self.subTest(thu_muc=thu_muc, ten=ten):
@@ -236,6 +242,25 @@ class QuetLai(unittest.TestCase):
             self.assertEqual((tt["pid"], tt["nguon"]), (4242, "ngoai"))
             with self.assertRaises(kho.LoiKho):
                 kho.bat_dau_quet(1)
+
+
+class DemThuMucCon(unittest.TestCase):
+    def test_dem_thu_muc_con_mot_truy_van(self):
+        # 11/11/2026: một lệnh GROUP BY cho cả tầng thay cho một lệnh mỗi thư mục con.
+        cur = unittest.mock.MagicMock()
+        cur.fetchall.return_value = [("2026", 3, 2, 1)]
+        phien = unittest.mock.MagicMock()
+        phien.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value = cur
+        with unittest.mock.patch.object(kho.db, "session", phien):
+            dem = kho._dem_theo_thu_muc_con("2. BẢN_ÁN")
+        self.assertEqual(dem, {"2026": {"da_hoc": 2, "cho_duyet": 1, "tong_ban_ghi": 3}})
+        self.assertEqual(cur.execute.call_count, 1)
+        sql, ps = cur.execute.call_args[0]
+        self.assertIn("GROUP BY", sql)
+        self.assertIn("split_part", sql)
+        tien_to = "local:2. BẢN_ÁN/"
+        self.assertEqual(ps, (len(tien_to) + 1, r"local:2. BẢN\_ÁN/%", len(tien_to) + 1))
+        self.assertEqual(kho.tien_to_khoa(""), "local:")
 
 
 if __name__ == "__main__":

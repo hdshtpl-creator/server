@@ -181,16 +181,66 @@ CREATE INDEX IF NOT EXISTS idx_doc_checksum ON documents(checksum);
 -- mỗi lần cập nhật, nên khai ở đây là máy chủ tự lên phiên bản mới.
 -- -------------------------------------------------------------
 ALTER TABLE users ADD COLUMN IF NOT EXISTS can_view_finance BOOLEAN DEFAULT false;
+
+-- RÀNG BUỘC CHECK CHỈ ĐỔI KHI ĐỊNH NGHĨA KHÁC (11/11/2026). Trước đây mỗi lần
+-- deploy là DROP rồi ADD lại: ADD quét hơn 90 nghìn dòng dưới khoá ACCESS
+-- EXCLUSIVE (web đứng chờ), và ADD hỏng sau khi DROP đã chạy là bảng mất ràng
+-- buộc. Nay:
+--   · so pg_get_constraintdef của ràng buộc đang có với định nghĩa mong muốn,
+--     dịch qua một bảng tạm LIKE bảng thật để hai bên cùng một cách in (viết
+--     tay chuỗi "= ANY (ARRAY[...])" sẽ lệch theo bản Postgres);
+--   · khác thì DROP + ADD ... NOT VALID trong CÙNG một lệnh (một giao dịch) —
+--     không có lúc nào bảng trống ràng buộc, khoá chỉ giữ trong tích tắc;
+--   · VALIDATE ở lệnh sau, giao dịch riêng, khoá nhẹ (SHARE UPDATE EXCLUSIVE):
+--     dòng cũ vi phạm thì psql dừng (ON_ERROR_STOP) mà ràng buộc vẫn chặn
+--     dòng mới.
+-- Hàm nằm trong pg_temp: chỉ sống trong phiên nạp schema này.
+CREATE OR REPLACE FUNCTION pg_temp.hds_dam_bao_check(bang TEXT, ten TEXT, dinh_nghia TEXT)
+RETURNS TEXT AS $f$
+DECLARE
+  mong_muon TEXT;
+  hien_tai  TEXT;
+  hop_le    BOOLEAN;
+BEGIN
+  EXECUTE format('CREATE TEMP TABLE hds_rb_mau (LIKE %I)', bang);
+  EXECUTE format('ALTER TABLE hds_rb_mau ADD CONSTRAINT hds_rb_mau_ck %s', dinh_nghia);
+  SELECT pg_get_constraintdef(oid) INTO mong_muon FROM pg_constraint
+   WHERE conrelid = 'pg_temp.hds_rb_mau'::regclass AND conname = 'hds_rb_mau_ck';
+  DROP TABLE pg_temp.hds_rb_mau;
+
+  SELECT pg_get_constraintdef(oid), convalidated INTO hien_tai, hop_le FROM pg_constraint
+   WHERE conrelid = bang::regclass AND conname = ten;
+  IF hien_tai IS NOT NULL
+     AND regexp_replace(hien_tai, ' NOT VALID$', '') = mong_muon THEN
+    RETURN 'giu nguyen';
+  END IF;
+  EXECUTE format('ALTER TABLE %I DROP CONSTRAINT IF EXISTS %I', bang, ten);
+  EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I %s NOT VALID', bang, ten, dinh_nghia);
+  RETURN 'da doi';
+END $f$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION pg_temp.hds_xac_nhan_check(bang TEXT, ten TEXT)
+RETURNS TEXT AS $f$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint
+              WHERE conrelid = bang::regclass AND conname = ten AND NOT convalidated) THEN
+    EXECUTE format('ALTER TABLE %I VALIDATE CONSTRAINT %I', bang, ten);
+    RETURN 'da xac nhan';
+  END IF;
+  RETURN 'san hop le';
+END $f$ LANGUAGE plpgsql;
+
 -- 27/08/2026: bỏ Google Drive, kho tài liệu chuyển hẳn về thư mục trên máy chủ.
 -- Thêm nguồn 'local' cho tài liệu do bộ quét thư mục nội bộ (app/local_learn.py)
 -- nạp vào. Giữ 'drive' để tài liệu học từ Drive trước đây vẫn hợp lệ.
-ALTER TABLE documents DROP CONSTRAINT IF EXISTS documents_source_kind_check;
-ALTER TABLE documents ADD CONSTRAINT documents_source_kind_check CHECK (source_kind IN
-  ('drive','local','manual','chat','web'));
-ALTER TABLE documents DROP CONSTRAINT IF EXISTS documents_doc_type_check;
-ALTER TABLE documents ADD CONSTRAINT documents_doc_type_check CHECK (doc_type IN
+SELECT pg_temp.hds_dam_bao_check('documents', 'documents_source_kind_check',
+  $c$CHECK (source_kind IN ('drive','local','manual','chat','web'))$c$);
+SELECT pg_temp.hds_xac_nhan_check('documents', 'documents_source_kind_check');
+SELECT pg_temp.hds_dam_bao_check('documents', 'documents_doc_type_check',
+  $c$CHECK (doc_type IN
   ('law','ban_an','an_le','mau_hd','nhan_hieu','thu_mau','quy_trinh','ho_so_ns',
-   'ho_so_kh','advisory','filing','contract','cong_no','other'));
+   'ho_so_kh','advisory','filing','contract','cong_no','other'))$c$);
+SELECT pg_temp.hds_xac_nhan_check('documents', 'documents_doc_type_check');
 
 -- 31/08/2026: DANH TÍNH VĂN BẢN PHÁP LUẬT. Trước đây kho chỉ biết tên file —
 -- không số hiệu, không ngày, không trạng thái hiệu lực: luật 2012 đã bị thay
@@ -203,9 +253,10 @@ ALTER TABLE documents ADD COLUMN IF NOT EXISTS trich_yeu TEXT;
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS ngay_ban_hanh DATE;
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS ngay_hieu_luc DATE;
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS trang_thai_hieu_luc TEXT DEFAULT 'chua_ro';
-ALTER TABLE documents DROP CONSTRAINT IF EXISTS documents_trang_thai_hieu_luc_check;
-ALTER TABLE documents ADD CONSTRAINT documents_trang_thai_hieu_luc_check CHECK
-  (trang_thai_hieu_luc IN ('chua_ro','con_hieu_luc','het_hieu_luc_mot_phan','het_hieu_luc'));
+SELECT pg_temp.hds_dam_bao_check('documents', 'documents_trang_thai_hieu_luc_check',
+  $c$CHECK
+  (trang_thai_hieu_luc IN ('chua_ro','con_hieu_luc','het_hieu_luc_mot_phan','het_hieu_luc'))$c$);
+SELECT pg_temp.hds_xac_nhan_check('documents', 'documents_trang_thai_hieu_luc_check');
 -- Khoá đối chiếu giữa các văn bản: JOIN theo lower(so_hieu) ở bảng quan hệ.
 CREATE INDEX IF NOT EXISTS idx_doc_so_hieu ON documents(lower(so_hieu))
   WHERE so_hieu IS NOT NULL;
@@ -712,62 +763,89 @@ CREATE POLICY doc_access ON documents FOR SELECT USING (
   END
 );
 COMMIT;
+-- Chèn tài liệu chỉ ở mức nội bộ. Trước 11/11/2026 là WITH CHECK (true): phiên
+-- khách/public/HDS Work chèn được tài liệu, chỉ mã ứng dụng chặn. Mọi đường
+-- INSERT documents trong app/ đều đi kết nối chủ (admin=True, bỏ qua RLS) nên
+-- siết ở đây không chặn luồng nào đang chạy; đường mới qua hds_app thì phải là
+-- nội bộ. Từng cặp DROP/CREATE trong giao dịch riêng như chunk_access ở trên.
+BEGIN;
 DROP POLICY IF EXISTS doc_ins ON documents;
-CREATE POLICY doc_ins ON documents FOR INSERT WITH CHECK (true);
+CREATE POLICY doc_ins ON documents FOR INSERT
+  WITH CHECK (current_setting('app.role', true)='internal');
+COMMIT;
+BEGIN;
 DROP POLICY IF EXISTS doc_upd ON documents;
 CREATE POLICY doc_upd ON documents FOR UPDATE USING (current_setting('app.role', true)='internal');
+COMMIT;
 
 -- Dữ liệu nhân sự và khu vực soạn thảo không bao giờ lộ sang kênh khách/public.
 -- Quyền sở hữu/phòng ban của từng bản nháp còn được kiểm tra chặt tại API vì
 -- app.user_id không phải session setting của các bản triển khai cũ.
+-- Mỗi cặp DROP/CREATE POLICY nằm trong giao dịch riêng (11/11/2026): bảng đã
+-- bật FORCE RLS mà mất policy thì mọi truy vấn của hds_app trả rỗng, không báo
+-- lỗi — đúng sự cố kho 05/11, ở đây sẽ là hồ sơ nhân sự và bản nháp biến mất.
 ALTER TABLE employees ENABLE ROW LEVEL SECURITY;
 ALTER TABLE employees FORCE ROW LEVEL SECURITY;
+BEGIN;
 DROP POLICY IF EXISTS employee_internal ON employees;
 CREATE POLICY employee_internal ON employees FOR ALL
   USING (current_setting('app.role', true)='internal')
   WITH CHECK (current_setting('app.role', true)='internal');
+COMMIT;
 
 ALTER TABLE employment_contracts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE employment_contracts FORCE ROW LEVEL SECURITY;
+BEGIN;
 DROP POLICY IF EXISTS employment_contract_internal ON employment_contracts;
 CREATE POLICY employment_contract_internal ON employment_contracts FOR ALL
   USING (current_setting('app.role', true)='internal')
   WITH CHECK (current_setting('app.role', true)='internal');
+COMMIT;
 
 ALTER TABLE document_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE document_templates FORCE ROW LEVEL SECURITY;
+BEGIN;
 DROP POLICY IF EXISTS document_template_internal ON document_templates;
 CREATE POLICY document_template_internal ON document_templates FOR ALL
   USING (current_setting('app.role', true)='internal')
   WITH CHECK (current_setting('app.role', true)='internal');
+COMMIT;
 
 ALTER TABLE document_drafts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE document_drafts FORCE ROW LEVEL SECURITY;
+BEGIN;
 DROP POLICY IF EXISTS document_draft_internal ON document_drafts;
 CREATE POLICY document_draft_internal ON document_drafts FOR ALL
   USING (current_setting('app.role', true)='internal')
   WITH CHECK (current_setting('app.role', true)='internal');
+COMMIT;
 
 ALTER TABLE document_draft_sources ENABLE ROW LEVEL SECURITY;
 ALTER TABLE document_draft_sources FORCE ROW LEVEL SECURITY;
+BEGIN;
 DROP POLICY IF EXISTS document_draft_source_internal ON document_draft_sources;
 CREATE POLICY document_draft_source_internal ON document_draft_sources FOR ALL
   USING (current_setting('app.role', true)='internal')
   WITH CHECK (current_setting('app.role', true)='internal');
+COMMIT;
 
 ALTER TABLE document_draft_versions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE document_draft_versions FORCE ROW LEVEL SECURITY;
+BEGIN;
 DROP POLICY IF EXISTS document_draft_version_internal ON document_draft_versions;
 CREATE POLICY document_draft_version_internal ON document_draft_versions FOR ALL
   USING (current_setting('app.role', true)='internal')
   WITH CHECK (current_setting('app.role', true)='internal');
+COMMIT;
 
 ALTER TABLE document_draft_evidence ENABLE ROW LEVEL SECURITY;
 ALTER TABLE document_draft_evidence FORCE ROW LEVEL SECURITY;
+BEGIN;
 DROP POLICY IF EXISTS document_draft_evidence_internal ON document_draft_evidence;
 CREATE POLICY document_draft_evidence_internal ON document_draft_evidence FOR ALL
   USING (current_setting('app.role', true)='internal')
   WITH CHECK (current_setting('app.role', true)='internal');
+COMMIT;
 
 -- =============================================================
 -- CẢNH BÁO VỤ VIỆC — tính trực tiếp, không lưu sẵn
@@ -1032,6 +1110,9 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS features JSONB;
 -- (app/ra_soat_tai_khoan.py) trước khi quyết định khoá.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN DEFAULT false;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ;
+-- password_changed_at (11/11/2026): mốc đổi/đặt lại mật khẩu gần nhất. Token JWT
+-- cấp trước mốc này bị từ chối (api.current_user). NULL = chưa từng đổi, không backfill.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ;
 
 -- ============================================================
 -- KHOÁ API TÍCH HỢP CÓ QUYỀN + TÀI LIỆU NHẬN TỪ HỆ THỐNG NGOÀI (28/09/2026)
@@ -1218,9 +1299,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_employees_username ON employees(lower(user
 -- hội thoại là (nguồn, username hoặc tài khoản cổng).
 ALTER TABLE conversations ADD COLUMN IF NOT EXISTS nguon_ngoai TEXT;
 ALTER TABLE conversations ADD COLUMN IF NOT EXISTS nguoi_ngoai TEXT;
-ALTER TABLE conversations DROP CONSTRAINT IF EXISTS conversations_channel_check;
-ALTER TABLE conversations ADD CONSTRAINT conversations_channel_check
-  CHECK (channel IN ('public','internal','portal','work','work_khach'));
+-- Chỉ đổi khi khác (hàm pg_temp.hds_dam_bao_check ở mục NÂNG CẤP phía trên).
+SELECT pg_temp.hds_dam_bao_check('conversations', 'conversations_channel_check',
+  $c$CHECK (channel IN ('public','internal','portal','work','work_khach'))$c$);
+SELECT pg_temp.hds_xac_nhan_check('conversations', 'conversations_channel_check');
 CREATE INDEX IF NOT EXISTS idx_conversations_nguoi_ngoai
   ON conversations(channel, nguon_ngoai, nguoi_ngoai) WHERE nguoi_ngoai IS NOT NULL;
 
@@ -1263,3 +1345,48 @@ CREATE TABLE IF NOT EXISTS tich_hop_su_kien (
 );
 CREATE INDEX IF NOT EXISTS idx_tich_hop_su_kien_cho ON tich_hop_su_kien(lan_sau)
   WHERE gui_xong IS NULL AND NOT bo_cuoc;
+
+-- 11/11/2026 (rà soát): chỉ mục cho hai truy vấn hay chạy mà chưa có chỗ dựa.
+--   · danh sách hội thoại theo người dùng — mỗi lần mở tab Hội thoại;
+--   · lọc kho theo tiền tố drive_file_id ('local:<ngăn>/%') ở tab Kho và bộ
+--     quét. Chỉ mục UNIQUE sẵn có không dùng được cho LIKE vì CSDL dựng với
+--     locale C.UTF-8 (không phải "C"), nên cần text_pattern_ops.
+-- Không dùng CONCURRENTLY: lỗi giữa chừng để lại chỉ mục INVALID mà IF NOT
+-- EXISTS sẽ bỏ qua mãi. Lần đầu tạo khoá ghi vào bảng vài giây (đọc vẫn chạy);
+-- các lần deploy sau IF NOT EXISTS không làm gì.
+CREATE INDEX IF NOT EXISTS idx_conversations_user ON conversations(user_id);
+CREATE INDEX IF NOT EXISTS idx_doc_drive_file_id_tien_to
+  ON documents(drive_file_id text_pattern_ops);
+
+-- ============================================================
+-- PHIÊN BẢN KHI TẢI TRÙNG TÊN + QUYỀN XOÁ TỪNG NGƯỜI (15/11/2026)
+-- ------------------------------------------------------------
+-- Yêu cầu chủ dự án 15/11: tài liệu / hồ sơ khách tải lên trùng tên thì thành
+-- phiên bản mới (bot chỉ dùng bản mới nhất); admin hoặc nhân viên được admin
+-- cấp quyền thì được xoá (gỡ), và khi gỡ bot xoá luôn phần đã học.
+--
+-- can_delete_docs: cờ cấp từng người như can_review. Mặc định KHÔNG ai có —
+-- admin luôn có (api.get_user), vai khách không bao giờ có.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS can_delete_docs BOOLEAN DEFAULT false;
+-- Nhân viên HDS Work được gỡ tài liệu qua API (DELETE /documents/{id}?username=).
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS delete_access BOOLEAN NOT NULL DEFAULT false;
+
+-- kho_phien_ban: bản cũ của MỘT tệp trong kho bị thay khi tải trùng tên từ web
+-- (app/phien_ban_kho.py). Tệp lưu ở data/_phien_ban_kho, ngoài kho để bộ quét
+-- không học lại bản cũ. Khoá theo khoa_kho ('local:<đường dẫn>' lúc lưu) —
+-- tệp do HDS Work quản lý không đi bảng này mà đi tich_hop_phien_ban theo mã ngoài.
+CREATE TABLE IF NOT EXISTS kho_phien_ban (
+  id            SERIAL PRIMARY KEY,
+  khoa_kho      TEXT NOT NULL,
+  so            INT NOT NULL,
+  ten_file      TEXT,
+  checksum      TEXT,
+  kich_thuoc    BIGINT,
+  duong_dan_luu TEXT NOT NULL,
+  ly_do         TEXT,                       -- thay_ban | khoi_phuc
+  user_id       INT REFERENCES users(id),
+  created_at    TIMESTAMPTZ DEFAULT now(),
+  UNIQUE (khoa_kho, so)
+);
+GRANT SELECT, INSERT, DELETE ON kho_phien_ban TO hds_app;
+GRANT USAGE, SELECT ON SEQUENCE kho_phien_ban_id_seq TO hds_app;

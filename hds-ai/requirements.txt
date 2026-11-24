@@ -18,5 +18,8 @@ python-multipart==0.0.20
 pydantic==2.10.4
 bcrypt==4.2.1
 PyJWT==2.10.1
-google-api-python-client==2.156.0
-google-auth==2.37.0
+# fastapi.testclient cần httpx: thiếu thì mọi test tầng HTTP tự skip lặng lẽ
+# trong lượt unittest của deploy/update.sh (rà soát 11/11/2026).
+httpx==0.28.1
+# google-api-python-client / google-auth đã gỡ 11/11/2026 cùng mã đọc Google
+# Drive (Drive bỏ từ 27/08). Gemini gọi REST qua requests, không cần gói Google.

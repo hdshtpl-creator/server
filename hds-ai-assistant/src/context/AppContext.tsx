@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type {
   User,
   Conversation,
@@ -6,10 +6,41 @@ import type {
   Note,
   ConversationSummary,
   TempAttachment,
+  ServerMessage,
 } from '../types';
 import * as api from '../api';
+import { ketThucPhien } from '../utils/phien';
 
 const MOCK_MODE_ALLOWED = import.meta.env.DEV || import.meta.env.VITE_ENABLE_MOCK_MODE === 'true';
+/** Chỉ máy phát triển mới đổi được địa chỉ backend (A11, 11/11/2026). Ở bản
+ *  production giá trị đã lưu từng đè VITE_API_BASE_URL vĩnh viễn: đổi tên miền
+ *  là trình duyệt đó không đăng nhập được, cũng không mở được hộp để sửa, và
+ *  token đi theo tới bất kỳ URL nào từng nhập. */
+const API_URL_EDITABLE = import.meta.env.DEV;
+const API_URL_KEY = 'hds_api_base_url';
+
+const docApiBaseUrl = (): string => {
+  const macDinh = api.getDefaultApiBaseUrl();
+  try {
+    if (!API_URL_EDITABLE) {
+      localStorage.removeItem(API_URL_KEY); // dọn khoá cũ của các bản trước
+      return macDinh;
+    }
+    return localStorage.getItem(API_URL_KEY) || macDinh;
+  } catch {
+    return macDinh;
+  }
+};
+
+/** Giờ hiển thị của tin nhắn cũ. Trước đây cắt "HH:MM" thẳng từ chuỗi máy chủ
+ *  — chuỗi đó theo giờ UTC/máy chủ nên lệch múi giờ người xem. Chuỗi không
+ *  đọc được thì để trống còn hơn hiện giờ sai. */
+const gioTinNhan = (createdAt: string | null | undefined): string => {
+  if (!createdAt) return '';
+  const d = new Date(createdAt);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+};
 
 interface Toast {
   id: string;
@@ -37,8 +68,10 @@ interface AppContextType {
   adminTab: string;
   setAdminTab: (tab: string) => void;
 
-  // Cấu hình kết nối
+  // Cấu hình kết nối — chỉ đổi được ở bản phát triển (apiBaseUrlEditable).
+  // setApiBaseUrl('') = về mặc định VITE_API_BASE_URL.
   apiBaseUrl: string;
+  apiBaseUrlEditable: boolean;
   setApiBaseUrl: (url: string) => void;
   isMockMode: boolean;
   setIsMockMode: (enabled: boolean) => void;
@@ -117,23 +150,12 @@ const freshConversation = (): Conversation => ({
 });
 
 /** Chuyển tin nhắn từ server (getChatHistory) sang dạng khung chat. */
-const mapServerMessages = (rows: Array<{
-  id: number;
-  role: string;
-  content: string;
-  created_at: string;
-  sources?: ChatMessage['sources'];
-  evidence?: ChatMessage['sources'];
-  grounding_status?: ChatMessage['grounding_status'];
-  answer_mode?: string;
-  ai_soat?: ChatMessage['ai_soat'];
-  ai_khac?: ChatMessage['ai_khac'];
-}>): ChatMessage[] =>
+const mapServerMessages = (rows: ServerMessage[]): ChatMessage[] =>
   (rows || []).map((m) => ({
     id: `h-${m.id}`,
     sender: m.role === 'user' ? 'user' : 'ai',
     text: m.content,
-    timestamp: /\b(\d{1,2}:\d{2})/.exec(m.created_at || '')?.[1] || '',
+    timestamp: gioTinNhan(m.created_at),
     serverMessageId: m.id,
     sources: m.evidence ?? m.sources,
     grounding_status: m.grounding_status,
@@ -154,9 +176,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activeView, setActiveView] = useState<'chat' | 'legal' | 'drafts' | 'admin'>('chat');
   const [adminTab, setAdminTab] = useState<string>('overview');
 
-  const [apiBaseUrl, setApiBaseUrlState] = useState<string>(
-    () => localStorage.getItem('hds_api_base_url') || api.getDefaultApiBaseUrl()
-  );
+  const [apiBaseUrl, setApiBaseUrlState] = useState<string>(docApiBaseUrl);
   const [isMockMode, setIsMockModeState] = useState<boolean>(
     () => MOCK_MODE_ALLOWED && localStorage.getItem('hds_mock_mode') === '1'
   );
@@ -201,9 +221,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   /* ---------------- Cấu hình kết nối ---------------- */
 
   const handleSetApiBaseUrl = useCallback((url: string) => {
-    setApiBaseUrlState(url);
-    api.setApiBaseUrl(url);
-    localStorage.setItem('hds_api_base_url', url);
+    if (!API_URL_EDITABLE) return;
+    const v = String(url || '').trim();
+    const dich = v || api.getDefaultApiBaseUrl();
+    setApiBaseUrlState(dich);
+    api.setApiBaseUrl(dich);
+    try {
+      if (v) localStorage.setItem(API_URL_KEY, v);
+      else localStorage.removeItem(API_URL_KEY);
+    } catch {
+      /* trình duyệt chặn storage: vẫn dùng được trong phiên này */
+    }
   }, []);
 
   const handleSetIsMockMode = useCallback((enabled: boolean) => {
@@ -217,13 +245,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const refreshMe = useCallback(async () => {
     const me = await api.getMe();
-    if (me) {
-      setCurrentUser(me);
-      api.setUserId(String(me.id));
-    }
+    if (me) setCurrentUser(me);
   }, []);
 
-  const logout = useCallback(() => {
+  const dangXuat = useCallback((lyDo?: string) => {
+    // Cắt lượt stream đang chạy TRƯỚC khi xoá state: sự kiện về muộn của người
+    // này không được rơi vào khung chat của người đăng nhập sau (A12).
+    ketThucPhien();
     setToken(null);
     setCurrentUser(null);
     setUsers([]);
@@ -233,19 +261,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setConversations([]);
     setNotes([]);
     setChatStreaming(false);
-    showToast('Đã đăng xuất khỏi hệ thống.', 'info');
+    showToast(lyDo || 'Đã đăng xuất khỏi hệ thống.', 'info');
   }, [showToast]);
+
+  const logout = useCallback(() => dangXuat(), [dangXuat]);
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await api.login({ email, password });
     if (!res?.access_token) {
       throw new Error('Máy chủ không trả về mã đăng nhập hợp lệ.');
     }
-    setToken(res.access_token);
-    if (res.user) {
-      setCurrentUser(res.user);
-      api.setUserId(String(res.user.id));
+    // /auth/login chỉ trả id, vai, tên. Quyền duyệt, danh sách chức năng được
+    // tick, phòng ban… nằm ở /auth/me — thiếu bước này thì người vừa đăng nhập
+    // không thấy tab Quản trị hay chức năng được cấp cho tới khi F5.
+    // Hỏi /auth/me TRƯỚC khi đặt token vào state để hồ sơ đầy đủ và token vào
+    // cùng một lượt vẽ (api.login đã tự giữ token cho lời gọi này).
+    let me: User | null = null;
+    try {
+      me = await api.getMe();
+    } catch {
+      /* lùi về phần tối thiểu máy chủ trả kèm lúc đăng nhập */
     }
+    const user = me || res.user;
+    if (user) setCurrentUser(user);
+    setToken(res.access_token);
   }, []);
 
   // Nạp cấu hình đã lưu vào lớp api ngay khi khởi động
@@ -260,14 +299,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Lỗi mạng phải fail-closed: báo lỗi và giữ nguyên chế độ dữ liệu.
   // Tuyệt đối không bật Mock Mode vì người dùng có thể nhầm dữ liệu mẫu là thật.
   useEffect(() => {
-    api.onMockFallback((baseUrl: string) => {
+    api.onMatKetNoi((baseUrl: string) => {
       showToast(
         `Mất kết nối máy chủ tại ${baseUrl}. Hệ thống không chuyển sang dữ liệu giả lập.`,
         'error'
       );
     });
-    return () => api.onMockFallback(null);
+    return () => api.onMatKetNoi(null);
   }, [showToast]);
+
+  // Token hết hạn giữa phiên → về màn đăng nhập ngay, thay vì để mọi thao tác
+  // báo lỗi 401 tới khi người dùng tự F5 (A12). api.js chỉ báo khi lời gọi có
+  // token và không phải /auth/login, /auth/change-password; đăng xuất xoá token
+  // nên loạt 401 cùng lúc phía sau tự im.
+  // Chưa có currentUser = đang khôi phục phiên hoặc đang đăng nhập: hai đường
+  // đó tự xử lý lỗi /auth/me của mình, báo thêm ở đây là hai toast trùng nhau.
+  const currentUserRef = useRef<User | null>(null);
+  currentUserRef.current = currentUser;
+  useEffect(() => {
+    api.onUnauthorized(() => {
+      if (!currentUserRef.current) return;
+      dangXuat('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
+    });
+    return () => api.onUnauthorized(null);
+  }, [dangXuat]);
 
   // Máy chủ trả 403 "đang dùng mật khẩu tạm" giữa phiên (quản trị vừa đặt lại
   // mật khẩu) → nạp lại /auth/me; cờ must_change_password bật và App.tsx chỉ
@@ -319,6 +374,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   /* ---------------- Hội thoại (nhiều cuộc, kiểu ChatGPT) ---------------- */
 
   const activeConversation = conversation;
+  const luotMoHoiThoai = useRef(0);
 
   const loadConversations = useCallback(async (): Promise<ConversationSummary[]> => {
     try {
@@ -338,6 +394,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const selectConversation = useCallback(
     async (serverId: number, jumpToMessageId?: number) => {
+      // Bấm hội thoại A rồi B thật nhanh: phản hồi của A có thể về sau B.
+      // Chỉ lượt mở mới nhất được vẽ ra, không thì nội dung A nằm dưới tên B.
+      const luot = ++luotMoHoiThoai.current;
       setIsHistoryLoading(true);
       try {
         // File đính kèm còn hạn phải dựng lại cùng lúc với tin nhắn: không có
@@ -348,7 +407,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           api.getChatHistory(serverId),
           api.getConversationTempFiles(serverId).catch(() => ({ items: [] })),
         ]);
-        const msgs = mapServerMessages(res.messages as any);
+        if (luot !== luotMoHoiThoai.current) return;
+        const msgs = mapServerMessages(res.messages);
         const attachments: TempAttachment[] = (tf.items || []).map((f) => ({
           id: f.id,
           filename: f.filename,
@@ -382,7 +442,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }, 250);
         }
       } finally {
-        setIsHistoryLoading(false);
+        if (luot === luotMoHoiThoai.current) setIsHistoryLoading(false);
       }
     },
     []
@@ -522,9 +582,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id, phaiDoiMatKhau]);
 
-  return (
-    <AppContext.Provider
-      value={{
+  // Giá trị context dựng lại CHỈ khi một phần của nó đổi (G4, 11/11/2026):
+  // object mới mỗi lần render là mọi nơi dùng useApp() dựng lại theo, kể cả
+  // khi AppProvider render vì lý do không liên quan tới chúng.
+  const value = useMemo<AppContextType>(
+    () => ({
         token,
         isAuthenticated: Boolean(token),
         isBootstrapping,
@@ -539,6 +601,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         adminTab,
         setAdminTab,
         apiBaseUrl,
+        apiBaseUrlEditable: API_URL_EDITABLE,
         setApiBaseUrl: handleSetApiBaseUrl,
         isMockMode,
         setIsMockMode: handleSetIsMockMode,
@@ -568,8 +631,55 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toasts,
         showToast,
         removeToast,
-      }}
-    >
+    }),
+    [
+      token,
+      isBootstrapping,
+      login,
+      logout,
+      refreshMe,
+      currentUser,
+      users,
+      reloadUsers,
+      activeView,
+      setActiveView,
+      adminTab,
+      setAdminTab,
+      apiBaseUrl,
+      handleSetApiBaseUrl,
+      isMockMode,
+      handleSetIsMockMode,
+      isDarkMode,
+      toggleDarkMode,
+      isSidebarOpen,
+      setSidebarOpen,
+      conversation,
+      activeConversation,
+      isHistoryLoading,
+      conversations,
+      loadConversations,
+      newConversation,
+      selectConversation,
+      renameConversation,
+      deleteConversation,
+      addMessageToConv,
+      updateMessage,
+      setConvServerId,
+      setConvAttachments,
+      isChatStreaming,
+      setChatStreaming,
+      notes,
+      reloadNotes,
+      saveNote,
+      removeNote,
+      toasts,
+      showToast,
+      removeToast,
+    ]
+  );
+
+  return (
+    <AppContext.Provider value={value}>
       {children}
     </AppContext.Provider>
   );

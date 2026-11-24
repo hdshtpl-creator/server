@@ -330,9 +330,17 @@ Số: [CẦN BỔ SUNG]/TB-[CẦN BỔ SUNG]
 }
 
 
+def _nam_nay() -> int:
+    from datetime import date
+    return date.today().year
+
+
 def khung_van_ban(kind: str) -> str:
     """Khung Markdown theo thể thức thông dụng của loại văn bản; '' nếu không có."""
-    return _KHUNG_VAN_BAN.get(kind, "")
+    # Các khung viết sẵn "năm 2026" — sang 2027 mọi bản nháp sẽ ghi sai năm
+    # nếu không thay theo ngày chạy.
+    return _KHUNG_VAN_BAN.get(kind, "").replace(
+        "tháng … năm 2026", f"tháng … năm {_nam_nay()}")
 
 
 def muc_bat_buoc(kind: str) -> list[str]:

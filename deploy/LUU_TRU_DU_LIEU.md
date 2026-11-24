@@ -1,20 +1,19 @@
 # Dữ liệu AI nằm ở đâu trên máy chủ
 
-Bốn nơi lưu, mỗi nơi một vai trò. Hiểu đúng các chỗ này là biết cần sao lưu gì, xoá gì
+Ba nơi lưu chính, mỗi nơi một vai trò. Hiểu đúng các chỗ này là biết cần sao lưu gì, xoá gì
 khi hết chỗ, và mất gì nếu ổ cứng hỏng.
 
 | Nơi lưu | Đường dẫn | Chứa gì | Sao lưu? |
 |---|---|---|---|
-| **Hệ tệp** | `hds-ai/data/raw/` | Bản gốc tài liệu BOT HỌC ĐƯỢC (từ Drive + web tải lên) | Có — hoặc dựa vào Drive |
-| **Kho lưu trữ** | `/data/archive/` (tuỳ chọn) | Mirror TOÀN BỘ Drive, mọi định dạng — `deploy/luu-tru-drive.sh` | Chính nó là bản lưu trữ |
-| **PostgreSQL** | Docker volume `pgdata` | Vector, nhãn, hội thoại, cài đặt, phân quyền | **BẮT BUỘC** |
-| **Ollama** | `/usr/share/ollama/.ollama/models` | Mô hình `qwen3:14b`, `bge-m3` | Không — tải lại được |
+| **Kho tài liệu** | `hds-ai/data/raw/` (hoặc `DATA_LIB`) | **BẢN GỐC DUY NHẤT** của mọi tài liệu công ty: tệp thả qua ổ mạng, tải lên web, CRM gửi qua API | **BẮT BUỘC** — `sao-luu.sh` rsync hằng đêm |
+| **Thùng đã gỡ + phiên bản cũ** | `hds-ai/data/_da_go/`, `hds-ai/data/_phien_ban/` (`DATA_DA_GO`, `DATA_PHIEN_BAN`) | Tệp admin bấm Gỡ; bản cũ trước khi CRM ghi đè/đổi tên | **BẮT BUỘC** — `sao-luu.sh` cộng dồn |
+| **PostgreSQL** | Docker volume `pgdata` | Vector, nhãn, hội thoại, cài đặt, phân quyền | **BẮT BUỘC** — `sao-luu.sh` pg_dump hằng đêm |
+| **Ollama** | `/usr/share/ollama/.ollama/models` | Mô hình Qwen3.8-27B (`hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL`), `bge-m3` | Không — tải lại được |
 
-> Phân biệt hai tầng file: `data/raw/` là cái **gương phục vụ học** — auto_learn chỉ
-> tải định dạng đọc được và có trần dung lượng. Muốn "toàn bộ tài liệu về local"
-> thì chạy `bash deploy/luu-tru-drive.sh` (mirror mọi file bằng rclone, dùng chung
-> service account; `--install-timer` để chạy hằng đêm). Kho lưu trữ nên đặt trên ổ
-> gắn thêm — ổ 512GB gốc sẽ chật.
+> Google Drive đã bỏ từ 27/08/2026: không còn bản nào trên Drive, không còn kho mirror
+> `/data/archive/`. Thư mục kho trên máy chủ chính là bản gốc — mất nó (và không có bản sao
+> lưu) là mất hồ sơ thật. Kho lớn (~70 GB) nên đặt trên ổ gắn thêm khi ổ gốc chật — xem
+> [CAU_TRUC_KHO.md](CAU_TRUC_KHO.md) mục "Đặt kho ở ổ khác".
 
 Ngoài ra `data/work/` chứa hàng tạm tự sinh lại được: `preview/` (bản PDF xem trước
 của file Office, sinh khi người dùng bấm Xem trước), `template_fills/` (file tạo từ
@@ -28,14 +27,16 @@ Xoá cả thư mục cũng không mất gì.
 
 ```mermaid
 flowchart TB
-    subgraph NGUON["3 NGUỒN DỮ LIỆU"]
-        DRV["Google Drive<br/><i>HDS. CƠ SỞ DỮ LIỆU</i>"]
-        UPL["Web app → Tải tệp lên<br/><i>POST /files/upload</i>"]
+    subgraph NGUON["NGUỒN DỮ LIỆU"]
+        KHO["Kho trên máy chủ<br/><i>data/raw — ổ mạng Samba</i>"]
+        UPL["Web app → Tải lên vào kho<br/><i>POST /kho/tai-len</i>"]
+        CRM["CRM / HDS Work<br/><i>API tích hợp v1/v2</i>"]
         FB["Hội thoại chat<br/><i>+ nút báo cáo chất lượng</i>"]
     end
 
-    DRV -->|"hoc-tu-thu-muc.sh<br/>quét mỗi 3 phút<br/>chỉ file mới/đã sửa"| EXT
-    UPL -->|"lưu vào<br/>data/raw/uploads/"| EXT
+    KHO -->|"app.local_learn<br/>(hoc-tu-thu-muc.sh)<br/>quét mỗi 3 phút<br/>chỉ file mới/đã sửa"| EXT
+    CRM -->|"ghi vào thư mục khách<br/>học nền"| EXT
+    UPL -->|"lưu vào đúng<br/>thư mục kho"| EXT
     FB -->|"admin duyệt<br/>POST /feedback/{id}/review"| PROMO
 
     EXT["<b>Trích văn bản</b><br/>pdfplumber · python-docx<br/>OCR tesseract-vie cho bản scan"]
@@ -78,7 +79,7 @@ flowchart LR
     TMP[("temp_files<br/><i>file dùng xong bỏ</i>")] -.->|"khi bật use_temp"| BUILD
 
     BUILD["<b>Dựng prompt</b><br/>tài liệu tham khảo + phong cách"]
-    BUILD --> LLM["<b>Ollama qwen3:14b</b>"]
+    BUILD --> LLM["<b>Ollama Qwen3.8-27B</b><br/><i>(GPU 16 GB)</i>"]
     LLM --> ANS["Câu trả lời<br/>+ nguồn trích dẫn"]
     ANS --> MSG[("messages<br/><i>lưu lịch sử</i>")]
 ```
@@ -118,15 +119,15 @@ tri thức đều qua tay admin. Đây là chỗ chất lượng bot tăng dần
 | | `analysis_methods` | Mẫu phương pháp phân tích (dạy AI cách làm) |
 | **Phân quyền** | `users`, `departments`, `user_departments` | Người dùng, phòng ban, một người nhiều phòng |
 | | `access_rules` | Ma trận quyền: loại tài liệu × cấp × phòng |
-| **Hệ thống** | `app_settings` | Phong cách tư vấn, bản đồ thư mục Drive, tham số AI |
+| **Hệ thống** | `app_settings` | Phong cách tư vấn, bản đồ thư mục kho (`drive_map`), tham số AI |
 | | `audit_log` | Nhật ký mọi thao tác — không sửa/xoá được |
 
 ---
 
 ## 5. Sao lưu
 
-Phải sao lưu **cả PostgreSQL lẫn kho `data/raw/`** — từ 27/08/2026 không còn bản trên
-Drive. Công cụ chính thức: `bash deploy/sao-luu.sh --install-cron` (02:30 hằng đêm, giữ 3
+Phải sao lưu **cả PostgreSQL lẫn kho `data/raw/`** (và `_da_go`, `_phien_ban`) — cả ba đều
+**BẮT BUỘC**, từ 27/08/2026 không còn bản nào nằm ở nơi khác. Công cụ chính thức: `bash deploy/sao-luu.sh --install-cron` (02:30 hằng đêm, giữ 3
 bản CSDL + đồng bộ kho, `--status` để xem, `--restore-test` để thử phục hồi) — xem
 HUONG_DAN_IT.md. Hai lệnh dưới đây chỉ là cách làm tay khi cần.
 

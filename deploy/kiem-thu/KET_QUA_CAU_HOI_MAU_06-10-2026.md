@@ -158,7 +158,7 @@ Thời gian trả lời: trung vị 46 giây, lâu nhất 157 giây.
 
 ## 4. Toàn văn câu trả lời
 
-Bản đầy đủ (kèm danh sách nguồn) ở sheet từng bộ trong `KET_QUA_CAU_HOI_MAU_06-10-2026.xlsx`.
+Bản đầy đủ (kèm danh sách nguồn) ở sheet từng bộ trong `KET_QUA_CAU_HOI_MAU_06-10-2026.xlsx` — tệp này nằm ở `data/kiem-thu-ket-qua/` trên máy phát triển, không đưa lên git. Tên hồ sơ khách trong danh sách nguồn đã thay bằng *[hồ sơ khách — đã che]*.
 
 #### M1.1 — Một phần
 
@@ -2433,7 +2433,7 @@ Cần làm rõ để tư vấn chắc chắn hơn:
 
 > Công ty Cổ phần có khoản nợ vay 10 tỷ đồng từ một chủ nợ cá nhân, muốn chuyển đổi thành Công ty TNHH 2 TV và hoán đổi toàn bộ khoản nợ này thành phần vốn góp của chủ nợ. Lập quy trình pháp lý, hồ sơ đăng ký doanh nghiệp và rủi ro về định giá phần vốn góp hoán đổi.
 
-**Đạt khi:** Trình bày rõ các bước chuyển đổi (Điều 202 Luật Doanh nghiệp 2020), nghị quyết ĐHĐCĐ và thủ tục tăng vốn do hoán đổi nợ.
+**Đạt khi:** Trình bày rõ các bước chuyển đổi (Điều 204 Luật Doanh nghiệp 2020), nghị quyết ĐHĐCĐ và thủ tục tăng vốn do hoán đổi nợ.
 
 **Nhận xét:** Dẫn Điều 204 (CTCP → TNHH 2TV — đúng điều; tiêu chí ghi Điều 202 có lẽ nhầm); phần định giá hoán đổi nợ gắn cho Điều 203 là tự đặt.
 

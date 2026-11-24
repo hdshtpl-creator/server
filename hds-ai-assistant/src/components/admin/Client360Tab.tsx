@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import * as api from '../../api';
 import type { Client, Client360Data, Department } from '../../types';
@@ -25,9 +25,7 @@ import {
   Lock,
   HardDrive,
 } from 'lucide-react';
-
-const inputClass =
-  'w-full px-3 py-2 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl focus:ring-2 focus:ring-hds-blue focus:outline-none transition-colors';
+import { inputClass } from '../../utils/chung';
 
 const selectClass =
   'px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-bold focus:ring-2 focus:ring-hds-blue focus:outline-none disabled:opacity-60 transition-colors';
@@ -156,24 +154,32 @@ export const Client360Tab: React.FC = () => {
     }
   };
 
+  const luotTai360 = useRef(0);
+
   const fetch360Detail = async (id: string) => {
     if (!id) return;
+    // Chọn khách A rồi B thật nhanh: phản hồi của A về sau sẽ đổ cảnh báo và
+    // gợi ý của A vào form, mà nút Lưu lại ghi theo khách B đang chọn.
+    // Chỉ lượt tải mới nhất được đưa lên màn hình.
+    const luot = ++luotTai360.current;
     setIsLoading360(true);
     setDetailError(null);
     try {
       const res = await api.getClient360(Number(id));
+      if (luot !== luotTai360.current) return;
       setData360(res);
       setHistoryNote('');
       setIssuesNote('');
       setWarnings(res.profile?.warnings || '');
       setSuggestions(res.profile?.suggestions || '');
     } catch (err: any) {
+      if (luot !== luotTai360.current) return;
       const msg = err?.message || 'Lỗi khi tải hồ sơ khách hàng 360°';
       setDetailError(msg);
       setData360(null);
       showToast(msg, 'error');
     } finally {
-      setIsLoading360(false);
+      if (luot === luotTai360.current) setIsLoading360(false);
     }
   };
 
@@ -276,7 +282,9 @@ export const Client360Tab: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      await api.updateClientProfile(Number(selectedClientId), {
+      // Lưu theo khách ĐANG HIỆN trên form, không theo ô chọn: trong lúc hồ sơ
+      // khách mới còn đang tải, form vẫn là nội dung của khách trước.
+      await api.updateClientProfile(data360?.client?.id ?? Number(selectedClientId), {
         history_note: historyNote.trim() || undefined,
         issues_note: issuesNote.trim() || undefined,
         warnings: warnings.trim() || undefined,

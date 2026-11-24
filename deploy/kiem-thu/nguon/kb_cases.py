@@ -13,7 +13,9 @@ DIEU = {
     "1.2": "Điều 26 Luật Đầu tư 2020",
     "1.3": "Điều 117 LDN 2020",
     "1.4": "Điều 46 Luật Đầu tư 2020; Luật Đất đai (đất thuê trả tiền hằng năm)",
-    "1.5": "Điều 202 LDN 2020",
+    # Tiêu chí gốc của HDS ghi Điều 202 (TNHH → cổ phần) — ngược chiều câu hỏi.
+    # Cổ phần → TNHH hai thành viên trở lên là Điều 204; sửa 11/11/2026 (rà soát D4).
+    "1.5": "Điều 204 LDN 2020",
     "1.6": "Điều 127 LDN 2020; Điều 3 BLDS 2015",
     "1.7": "(không nêu số Điều) — phải bóc nghĩa vụ xin chấp thuận ngân hàng tài trợ",
     "1.8": "Điều 51 LDN 2020; điều kiện giải thể bắt buộc",
@@ -64,12 +66,11 @@ DIEU = {
 #   Điều 41 cũ (điều chỉnh dự án)               → Điều 33 mới
 #   Điều 44 cũ (thời hạn hoạt động)             → Điều 31 mới
 #   Điều 46 cũ (chuyển nhượng dự án)            → Điều 34 mới
-# Câu 1.5: Điều 202 là TNHH → cổ phần; câu hỏi là cổ phần → TNHH hai thành viên
-# = Điều 204 (tên điều trong 67/VBHN-VPQH).
+# Câu 1.5 (Điều 202 → 204) không còn ở đây: đó là lỗi của tiêu chí gốc chứ không
+# phải luật đổi, nên đã sửa thẳng ở DIEU và kb40.json (11/11/2026).
 DIEU_HIEN_HANH = {
     "1.2": "Điều 21 Luật Đầu tư 2025",
     "1.4": "Điều 34 Luật Đầu tư 2025; Luật Đất đai (đất thuê trả tiền hằng năm)",
-    "1.5": "Điều 204 LDN 2020",
     "4.1": "Điều 38, 39, 41 LDN 2020; NĐ 168/2025/NĐ-CP",
     "4.4": "Điều 57, 58 LDN 2020; NĐ 168/2025/NĐ-CP",
     "4.5": "Luật Quản lý thuế 108/2025/QH15; NĐ 168/2025/NĐ-CP",

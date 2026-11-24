@@ -1,7 +1,27 @@
-"""
+r"""
 test_security.py — KIỂM THỬ PHÂN QUYỀN (bài test quan trọng nhất).
 Phải ĐẠT 100% trước khi bàn giao.
-Chạy: python -m tests.test_security
+
+Đây là SCRIPT, không phải unittest: `unittest discover` (và update.sh) không
+chạy nó. Script tạo rồi xoá phòng/khách/tài liệu thử và gọi model embed, nên
+CHỈ chạy trên Postgres TẠM (rà soát 11/11/2026: chạy tay trên kho thật từng
+xoá cả tài liệu thật có tiêu đề bắt đầu bằng "TEST"). Cách chạy trên máy chủ:
+
+  docker run -d --name hds-pg-thu -e POSTGRES_USER=hds -e POSTGRES_PASSWORD=thu \
+      -e POSTGRES_DB=hdsai_thu -p 127.0.0.1:55432:5432 pgvector/pgvector:pg16
+  until docker exec hds-pg-thu pg_isready -U hds; do sleep 1; done
+  docker exec -i hds-pg-thu psql -U hds -d hdsai_thu -v ON_ERROR_STOP=1 \
+      -v app_pass=thu < sql/schema.sql
+  docker exec -i hds-pg-thu psql -U hds -d hdsai_thu -v ON_ERROR_STOP=1 \
+      -v app_pass=thu < sql/schema.sql            # lần hai: phải chạy lại được
+  DB_PORT=55432 DB_NAME=hdsai_thu DB_PASSWORD=thu APP_DB_PASSWORD=thu \
+      .venv/bin/python -m app.seed_departments      # ma trận quyền cho mục 10
+  DB_PORT=55432 DB_NAME=hdsai_thu DB_PASSWORD=thu APP_DB_PASSWORD=thu \
+      .venv/bin/python -m tests.test_security
+  docker rm -f hds-pg-thu
+
+Script từ chối chạy khi DB_NAME là CSDL production (hdsai) trừ khi đặt
+HDS_CHO_PHEP_TEST_CSDL_THAT=1 — biến tường minh, không có giá trị mặc định.
 
 Bản này kiểm cả:
   - Cô lập giữa khách hàng (client A không thấy client B)
@@ -9,12 +29,38 @@ Bản này kiểm cả:
   - Ban QT thấy tất cả
 """
 import json
+import os
 import sys
 
 from app import db
 from app.models import embed
 
 PASS, FAIL = 0, 0
+
+# Tên CSDL production (setup.sh, docker-compose.yml, update.sh đều dùng hdsai).
+CSDL_THAT = "hdsai"
+# Tiêu đề tài liệu thử: xoá theo danh sách đúng tên, KHÔNG theo LIKE 'TEST_%'
+# — dấu _ trong LIKE là ký tự đại diện, 'TEST_%' khớp cả "TESTAMENT…" lẫn
+# "TEST-x" của người dùng thật.
+TIEU_DE_THU = ("TEST_A", "TEST_B", "TEST_P", "TEST_N", "TEST_X")
+
+
+def chot_csdl_that():
+    """Hỏng theo hướng đóng: không đọc được DB_NAME thì coi là CSDL thật."""
+    ten = (os.getenv("DB_NAME") or CSDL_THAT).strip()
+    if ten == CSDL_THAT and os.getenv("HDS_CHO_PHEP_TEST_CSDL_THAT") != "1":
+        print(f"Từ chối chạy: DB_NAME={ten!r} là CSDL production. Script ghi và xoá dữ\n"
+              "liệu thử ngay trong kho. Chạy trên Postgres tạm (xem đầu tệp), hoặc đặt\n"
+              "HDS_CHO_PHEP_TEST_CSDL_THAT=1 nếu thật sự muốn chạy trên CSDL này.")
+        sys.exit(2)
+
+
+def don_du_lieu_thu(cur):
+    cur.execute("""DELETE FROM chunks WHERE document_id IN
+                     (SELECT id FROM documents WHERE title = ANY(%s))""", (list(TIEU_DE_THU),))
+    cur.execute("DELETE FROM documents WHERE title = ANY(%s)", (list(TIEU_DE_THU),))
+    cur.execute("DELETE FROM clients WHERE code IN ('TEST_A','TEST_B')")
+    cur.execute("DELETE FROM departments WHERE code IN ('TEST_P1','TEST_P2')")
 
 
 def check(name, cond, detail=""):
@@ -36,10 +82,7 @@ def setup():
     vp = embed("Thủ tục thành lập doanh nghiệp")
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
-            cur.execute("DELETE FROM chunks WHERE content LIKE '%%[TEST]%%'")
-            cur.execute("DELETE FROM documents WHERE title LIKE 'TEST_%%'")
-            cur.execute("DELETE FROM clients WHERE code IN ('TEST_A','TEST_B')")
-            cur.execute("DELETE FROM departments WHERE code IN ('TEST_P1','TEST_P2')")
+            don_du_lieu_thu(cur)
             cur.execute("INSERT INTO departments (code,name) VALUES ('TEST_P1','Phòng thử 1') RETURNING id")
             p1 = cur.fetchone()[0]
             cur.execute("INSERT INTO departments (code,name) VALUES ('TEST_P2','Phòng thử 2') RETURNING id")
@@ -86,6 +129,7 @@ def q_internal(dept_ids, is_banqt, question, top=20, can_finance=False):
 
 
 def run():
+    chot_csdl_that()
     ca, cb, p1, p2 = setup()
 
     print("\n== 1. CÔ LẬP GIỮA KHÁCH HÀNG (cổng khách) ==")
@@ -219,10 +263,7 @@ def run():
     # dọn dữ liệu thử
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
-            cur.execute("DELETE FROM chunks WHERE content LIKE '%%[TEST]%%'")
-            cur.execute("DELETE FROM documents WHERE title LIKE 'TEST_%%'")
-            cur.execute("DELETE FROM clients WHERE code IN ('TEST_A','TEST_B')")
-            cur.execute("DELETE FROM departments WHERE code IN ('TEST_P1','TEST_P2')")
+            don_du_lieu_thu(cur)
 
     print("\n" + "=" * 52)
     print(f" KẾT QUẢ: {PASS} đạt / {FAIL} hỏng")
