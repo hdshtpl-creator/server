@@ -258,7 +258,7 @@ export const DocumentCompareModal: React.FC<Props> = ({
           {/* ----- Cột trái: bản gốc ----- */}
           <div className="flex flex-col min-h-0">
             <div className="flex items-center justify-between gap-2 px-4 py-2 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800">
-              <span className="text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+              <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
                 Bản gốc {doc.duoi ? `(${doc.duoi})` : ''}
               </span>
               <div className="flex items-center gap-1.5">
@@ -311,7 +311,7 @@ export const DocumentCompareModal: React.FC<Props> = ({
           {/* ----- Cột phải: thứ bot đọc ----- */}
           <div className="flex flex-col min-h-0">
             <div className="flex items-center justify-between gap-2 px-4 py-2 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800">
-              <span className="text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+              <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
                 AI đọc được {soDoan != null && <>· {soDoan} đoạn</>}
                 {trangThai === 'edited' && (
                   <span className="ml-1.5 text-hds-green dark:text-emerald-400">· đã sửa tay</span>
@@ -509,7 +509,7 @@ export const DocumentCompareModal: React.FC<Props> = ({
                 disabled={dangDuyet}
                 className="flex-1 px-4 py-2.5 rounded-xl font-bold text-xs text-white shadow-sm flex items-center justify-center gap-1.5 bg-hds-navy hover:bg-hds-navy-light disabled:bg-slate-300 dark:disabled:bg-slate-700 transition-colors"
               >
-                {dangDuyet ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4 text-hds-gold" />}
+                {dangDuyet ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                 <span>{dangDuyet ? 'Đang xử lý…' : 'Duyệt và nạp vào AI'}</span>
               </button>
             </div>

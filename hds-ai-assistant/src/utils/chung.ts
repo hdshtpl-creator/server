@@ -37,3 +37,14 @@ export function dinhDangDungLuong(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
+
+/** Cuộn tới một tin nhắn đang có trên màn và viền sáng nó một nhịp. Trả về false nếu tin
+ *  đó không nằm trong phần đang hiển thị. Dùng chung: tìm hội thoại, ghi chú, mở từ kết quả. */
+export function denTinNhan(id: number): boolean {
+  const el = document.getElementById(`chatmsg-${id}`);
+  if (!el) return false;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.add('ring-2', 'ring-hds-gold');
+  setTimeout(() => el.classList.remove('ring-2', 'ring-hds-gold'), 1600);
+  return true;
+}

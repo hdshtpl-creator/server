@@ -38,9 +38,6 @@ import { canAccessAdmin, canSeeLeads, coTinhNang } from '../../constants';
 
 type NguoiDung = Parameters<typeof coTinhNang>[0] & { role?: string; can_review?: boolean };
 
-/** Màu biểu tượng — tên màu, CSS đổi sắc cho nền sáng/tối (app-sidebar.css, [data-c]). */
-export type MauIcon = 'navy' | 'blue' | 'green' | 'gold' | 'red' | 'violet' | 'teal' | 'slate';
-
 /** Số việc chờ lấy từ GET /stats (chỉ người vào được Quản trị mới gọi). */
 type KhoaDem = keyof Pick<Stats, 'cho_duyet_nhan' | 'hoi_thoai_cho_duyet'>;
 
@@ -48,7 +45,6 @@ type MucGoc = {
   id: string;
   label: string;
   icon: LucideIcon;
-  color?: MauIcon;
   /** Chú thích khi rê chuột. */
   hint?: string;
   /** Giữ id DOM cũ của nút điều hướng (nav-chat-btn, admin-tab-<id>) cho script kiểm thử. */
@@ -74,7 +70,6 @@ export type NavItem = {
   id: string;
   label: string;
   icon: LucideIcon;
-  color?: MauIcon;
   hint?: string;
   domId?: string;
   badge?: number;
@@ -97,13 +92,12 @@ const KHU: KhuGoc[] = [
       {
         label: '',
         items: [
-          { id: 'chat', label: 'Hội thoại AI', icon: MessageSquare, color: 'blue', domId: 'nav-chat-btn' },
+          { id: 'chat', label: 'Hội thoại AI', icon: MessageSquare, domId: 'nav-chat-btn' },
           // Khách vào được hai khu này nếu quản trị đã bật chức năng (20/09/2026).
           {
             id: 'legal',
             label: 'Kiểm tra pháp lý & mẫu',
             icon: Scale,
-            color: 'violet',
             domId: 'nav-legal-btn',
             hien: (u) => coTinhNang(u, 'kiem_tra'),
           },
@@ -111,7 +105,6 @@ const KHU: KhuGoc[] = [
             id: 'drafts',
             label: 'Soạn tài liệu',
             icon: FilePenLine,
-            color: 'teal',
             domId: 'nav-drafts-btn',
             hien: (u) => coTinhNang(u, 'soan_thao'),
           },
@@ -129,50 +122,47 @@ const KHU: KhuGoc[] = [
     groups: [
       {
         label: '',
-        items: [{ id: 'admin:overview', label: 'Tổng quan', icon: LayoutDashboard, color: 'navy' }],
+        items: [{ id: 'admin:overview', label: 'Tổng quan', icon: LayoutDashboard }],
       },
       {
         label: 'Vận hành',
         items: [
-          { id: 'admin:clients_360', label: 'Hồ sơ khách 360°', icon: UsersRound, color: 'blue' },
+          { id: 'admin:clients_360', label: 'Hồ sơ khách 360°', icon: UsersRound },
           {
             id: 'admin:learn',
             label: 'Duyệt câu trả lời bị báo cáo',
             icon: MessageSquareWarning,
-            color: 'red',
             dem: 'hoi_thoai_cho_duyet',
             tipDem: (n) => `${n} câu trả lời bị báo cáo chờ xử lý`,
           },
           // Khách để lại liên hệ qua khung chat website — đúng nhóm GET /leads cho phép.
-          { id: 'admin:leads', label: 'Khách quan tâm', icon: UserRound, color: 'green', hien: canSeeLeads },
+          { id: 'admin:leads', label: 'Khách quan tâm', icon: UserRound, hien: canSeeLeads },
           // 'feedback' (Đánh giá của người dùng) đã gỡ khỏi menu 18/09/2026 — mã màn vẫn còn.
         ],
       },
       {
         label: 'Tri thức',
         items: [
-          { id: 'admin:browse_docs', label: 'Tra cứu tài liệu', icon: FileSearch, color: 'blue' },
+          { id: 'admin:browse_docs', label: 'Tra cứu tài liệu', icon: FileSearch },
           {
             id: 'admin:review',
             label: 'Duyệt nhãn tài liệu',
             icon: FileCheck2,
-            color: 'gold',
             dem: 'cho_duyet_nhan',
             tipDem: (n) => `${n} tài liệu chờ duyệt nhãn`,
           },
-          { id: 'admin:documents', label: 'Kho tài liệu đã học', icon: BookOpen, color: 'green' },
+          { id: 'admin:documents', label: 'Kho tài liệu đã học', icon: BookOpen },
           {
             id: 'nhom:mau',
             label: 'Mẫu',
             icon: Boxes,
-            color: 'violet',
             hint: 'Skill (cách làm việc) và bộ .docx mẫu để AI điền.',
             children: [
               // Nhãn cũ "Mẫu phương pháp" giữ trong ngoặc: tài liệu hướng dẫn và ô
               // tích trong Hội thoại AI vẫn gọi tên đó.
-              { id: 'admin:methods', label: 'Skill (mẫu phương pháp)', icon: Boxes, color: 'violet' },
+              { id: 'admin:methods', label: 'Skill (mẫu phương pháp)', icon: Boxes },
               // Bộ .docx mẫu đi cùng nhau (hợp đồng + phụ lục + biên bản…) — AI điền cả bộ.
-              { id: 'admin:bo_mau', label: 'Bộ mẫu hồ sơ', icon: Layers, color: 'teal' },
+              { id: 'admin:bo_mau', label: 'Bộ mẫu hồ sơ', icon: Layers },
             ],
           },
         ],
@@ -186,23 +176,25 @@ const CAI_DAT: MucGoc = {
   id: 'nhom:cai-dat',
   label: 'Cài đặt',
   icon: Settings,
-  color: 'slate',
   children: [
-    { id: 'admin:users', label: 'Người dùng & Phòng ban', icon: Users, color: 'green', hien: laAdmin },
-    { id: 'admin:settings', label: 'Cài đặt AI', icon: SlidersHorizontal, color: 'navy', hien: laAdmin },
+    { id: 'admin:users', label: 'Người dùng & Phòng ban', icon: Users, hien: laAdmin },
+    { id: 'admin:settings', label: 'Cài đặt AI', icon: SlidersHorizontal, hien: laAdmin },
     // Nhật ký chỉ đọc — admin + Ban QT (backend: SEE_ALL).
-    { id: 'admin:audit', label: 'Nhật ký hệ thống', icon: ScrollText, color: 'slate', hien: laBanQt },
+    { id: 'admin:audit', label: 'Nhật ký hệ thống', icon: ScrollText, hien: laBanQt },
     {
       id: 'nhom:developers',
       label: 'Developers',
       icon: CodeXml,
-      color: 'violet',
       hint: 'Khoá cho hệ thống ngoài (CRM, HDS Work, chatbot bên thứ ba) gọi API.',
-      children: [{ id: 'admin:tich_hop', label: 'Khoá API & tích hợp', icon: KeyRound, color: 'gold', hien: laAdmin }],
+      children: [{ id: 'admin:tich_hop', label: 'Khoá API & tích hợp', icon: KeyRound, hien: laAdmin }],
     },
-    { id: 'act:doi-mat-khau', label: 'Đổi mật khẩu', icon: LockKeyhole, color: 'blue' },
   ],
 };
+
+/** Việc với tài khoản của mình: nằm ở nút tài khoản chân menu, và tìm được bằng Ctrl K. */
+export const VIEC_TAI_KHOAN: NavItem[] = [
+  { id: 'act:doi-mat-khau', label: 'Đổi mật khẩu', icon: LockKeyhole },
+];
 
 /** Lọc theo quyền + gắn số việc chờ. Mục cha không còn mục con nào thì bỏ luôn. */
 function loc(list: MucGoc[], u: NguoiDung, dem: Partial<Stats> | null): NavItem[] {

@@ -44,12 +44,12 @@ const TINH_TRANG: Record<KhoTinhTrangKhach, { label: string; cls: string; giaiTh
   },
   bo_qua: {
     label: 'Bộ quét bỏ qua',
-    cls: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-900',
+    cls: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-900',
     giaiThich: 'Tên thư mục không tách được mã khách nên mọi tệp bên trong bị bỏ qua.',
   },
   khong_doc_duoc: {
     label: 'Không đọc được',
-    cls: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-900',
+    cls: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-900',
     giaiThich: 'Chỉ có định dạng không hỗ trợ (zip, rar, xls, video…) hoặc mọi tệp đều đọc lỗi.',
   },
   chua_hoc: {
@@ -258,10 +258,10 @@ export const ThuMucKhachPanel: React.FC<{ onMoHoSo?: (clientId: number) => void 
         {tong && (
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 text-xs">
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-              <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
                 Thư mục khách
               </div>
-              <div className="text-xl font-black text-slate-900 dark:text-slate-100">
+              <div className="text-xl font-bold text-slate-900 dark:text-slate-100">
                 {so(tong.tong_thu_muc)}
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400">
@@ -269,10 +269,10 @@ export const ThuMucKhachPanel: React.FC<{ onMoHoSo?: (clientId: number) => void 
               </div>
             </div>
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-              <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
                 Tệp trên đĩa
               </div>
-              <div className="text-xl font-black text-slate-900 dark:text-slate-100">
+              <div className="text-xl font-bold text-slate-900 dark:text-slate-100">
                 {so(tong.tong_tep)}
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400">
@@ -280,10 +280,10 @@ export const ThuMucKhachPanel: React.FC<{ onMoHoSo?: (clientId: number) => void 
               </div>
             </div>
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-              <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
                 Tệp chưa vào bot
               </div>
-              <div className="text-xl font-black text-amber-700 dark:text-amber-400">
+              <div className="text-xl font-bold text-amber-700 dark:text-amber-400">
                 {so(tong.dem.chua_hoc + tong.dem.loi + tong.dem.khong_ho_tro)}
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400">
@@ -292,7 +292,7 @@ export const ThuMucKhachPanel: React.FC<{ onMoHoSo?: (clientId: number) => void 
               </div>
             </div>
             <div className="col-span-2 sm:col-span-4 lg:col-span-3 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-              <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">
+              <div className="text-xs text-slate-500 dark:text-slate-400 mb-1.5">
                 Thư mục theo tình trạng — bấm để lọc
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -345,7 +345,7 @@ export const ThuMucKhachPanel: React.FC<{ onMoHoSo?: (clientId: number) => void 
       {/* Bảng thư mục */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
         {loiTai ? (
-          <div className="p-8 text-center text-xs text-rose-700 dark:text-rose-300">{loiTai}</div>
+          <div className="p-8 text-center text-xs text-red-700 dark:text-red-300">{loiTai}</div>
         ) : dangTai && !data ? (
           <div className="p-10 flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
             <Loader2 className="w-5 h-5 animate-spin" />
@@ -362,7 +362,7 @@ export const ThuMucKhachPanel: React.FC<{ onMoHoSo?: (clientId: number) => void 
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs min-w-[900px]">
-                <thead className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-xs">
                   <tr>
                     <th scope="col" className="p-2 w-8" />
                     <th scope="col" className="p-2 w-16">Mã</th>
@@ -415,7 +415,7 @@ export const ThuMucKhachPanel: React.FC<{ onMoHoSo?: (clientId: number) => void 
                               </div>
                             )}
                             {d.ly_do && (
-                              <div className="text-xs text-rose-700 dark:text-rose-300 flex items-start gap-1 mt-0.5">
+                              <div className="text-xs text-red-700 dark:text-red-300 flex items-start gap-1 mt-0.5">
                                 <Info className="w-3 h-3 shrink-0 mt-0.5" />
                                 <span>{d.ly_do}</span>
                               </div>
@@ -425,7 +425,7 @@ export const ThuMucKhachPanel: React.FC<{ onMoHoSo?: (clientId: number) => void 
                           {O(d.dem.da_hoc + d.dem.canh_bao, 'text-emerald-700 dark:text-emerald-300')}
                           {O(d.dem.cho_duyet, 'text-amber-700 dark:text-amber-300')}
                           {O(d.dem.chua_hoc, 'text-slate-700 dark:text-slate-200')}
-                          {O(d.dem.loi, 'text-rose-700 dark:text-rose-300')}
+                          {O(d.dem.loi, 'text-red-700 dark:text-red-300')}
                           {O(d.dem.khong_ho_tro, 'text-slate-500 dark:text-slate-400')}
                           <td className="p-2 align-top">
                             <TinhTrangBadge tinhTrang={d.tinh_trang} lyDo={d.ly_do} />
@@ -521,7 +521,7 @@ const ChiTietThuMuc: React.FC<{
     );
   }
   if (mo.loi) {
-    return <div className="p-4 text-xs text-rose-700 dark:text-rose-300">{mo.loi}</div>;
+    return <div className="p-4 text-xs text-red-700 dark:text-red-300">{mo.loi}</div>;
   }
   const ct = mo.chiTiet;
   if (!ct) return null;
@@ -543,7 +543,7 @@ const ChiTietThuMuc: React.FC<{
         {ct.path} · {so(ct.tap_tin.length)} tệp · {so(ct.so_thu_muc_con)} thư mục con
       </div>
       <table className="w-full text-left text-xs">
-        <thead className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <thead className="text-xs text-slate-500 dark:text-slate-400">
           <tr>
             <th scope="col" className="py-1 pr-2">Tệp</th>
             <th scope="col" className="py-1 pr-2">Thư mục con</th>
@@ -562,7 +562,7 @@ const ChiTietThuMuc: React.FC<{
                     <div className="text-xs text-slate-500 dark:text-slate-400">{t.title}</div>
                   )}
                   {t.loi?.message && (
-                    <div className="text-xs text-rose-700 dark:text-rose-300">
+                    <div className="text-xs text-red-700 dark:text-red-300">
                       {t.loi.message}
                       {t.loi.hint ? ` — ${t.loi.hint}` : ''}
                     </div>
@@ -609,7 +609,7 @@ const ChiTietThuMuc: React.FC<{
         </tbody>
       </table>
       {thuMuc.ly_do && (
-        <p className="mt-2 text-xs text-rose-700 dark:text-rose-300">
+        <p className="mt-2 text-xs text-red-700 dark:text-red-300">
           Bộ quét bỏ qua cả thư mục: {thuMuc.ly_do}
         </p>
       )}

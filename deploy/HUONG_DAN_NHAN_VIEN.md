@@ -71,15 +71,17 @@ Hai kiểu câu hỏi có khung trả lời riêng:
 - **Tình huống dài** (mô tả vụ việc rồi hỏi hậu quả, phương án): bot trả lời phần đã đủ căn cứ, rồi kết bằng mục **"Cần làm rõ để tư vấn chắc chắn hơn"** — 2-4 câu hỏi về dữ kiện còn thiếu và mỗi câu ảnh hưởng kết luận nào. Trả lời các câu đó trong lượt sau là bot tư vấn tiếp trên cùng hội thoại.
 - **Đánh giá nhãn hiệu** ("nhãn X có khả năng bảo hộ không", "X và Y có tương tự gây nhầm lẫn không"): bot so riêng từng yếu tố (cấu trúc, phát âm, nghĩa, hình thức, nhóm hàng hoá), dẫn điều luật, kết luận theo **một trong ba mức** (bảo hộ cao / có rủi ro / từ chối cao) và đề xuất 2-3 hướng sửa nhãn khác nhau. Kết luận cuối vẫn do luật sư phụ trách.
 
-### 3.2 Các nút trên thanh công cụ
+### 3.2 Các nút trong ô soạn
+
+Danh sách cuộc trò chuyện nằm ở **menu trái**: nút vàng **Cuộc trò chuyện mới**, kính lúp để tìm trong mọi hội thoại, nút **⋯** cạnh tên để đổi tên hoặc xoá. Các nút sau nằm ngay trong ô soạn:
 
 | Nút | Dùng khi nào |
 |---|---|
 | **Mẫu phương pháp** | Bật khi muốn AI đi theo quy trình phân tích chuẩn công ty đã dạy (ví dụ "Rà soát hợp đồng M&A"). |
 | **Chọn nguồn** | Khoanh vùng: chỉ trả lời dựa trên đúng những tài liệu bạn chọn. Rất hợp khi làm một vụ việc cụ thể. |
 | **Bộ mẫu** | Chọn một bộ mẫu hồ sơ để điền cả bộ ngay từ khung chat (mục 5.1). |
-| **Đính kèm file** (kẹp giấy) | Đưa file vào cho bot đọc (xem 3.4). Kéo thả hoặc dán từ bộ nhớ tạm cũng được. |
-| **Model** (⚡ Tự động) | Để mặc định. `●` = model đang nằm sẵn trong bộ nhớ (nhanh), `○` = phải nạp từ ổ cứng (chậm lần đầu). |
+| **Đính kèm** (kẹp giấy) | Đưa file vào cho bot đọc (xem 3.4). Kéo thả hoặc dán từ bộ nhớ tạm cũng được. |
+| **Model** (Tự động) | Để mặc định. `●` = model đang nằm sẵn trong bộ nhớ (nhanh), `○` = phải nạp từ ổ cứng (chậm lần đầu). |
 
 ### 3.3 Đọc câu trả lời — phần quan trọng nhất
 
@@ -139,7 +141,7 @@ Cần biết:
 
 ### 3.4 Đưa tài liệu vào chat
 
-Nút **Đính kèm file** (kẹp giấy) — hoặc kéo thả / dán file vào khung chat — cho bot đọc file **chỉ trong cuộc trò chuyện này**:
+Nút **Đính kèm** (kẹp giấy) — hoặc kéo thả / dán file vào khung chat — cho bot đọc file **chỉ trong cuộc trò chuyện này**:
 
 - Nhận PDF (bản scan tự OCR tiếng Việt), Word, Excel, ảnh, email, văn bản… — tối đa **50 MB mỗi file**, nhiều file một lần.
 - File **không vào kho tri thức**, chỉ bạn thấy, **tự xoá sau 6 giờ**. Chip file hiện *"đang đọc…"* rồi số ký tự đọc được — **đợi đọc xong mới gửi câu hỏi**.
@@ -159,7 +161,7 @@ Dưới mỗi câu trả lời có 👍 và 👎.
 - Báo cáo đi vào màn hình **Quản trị → Duyệt câu trả lời bị báo cáo**. Quản trị sửa lại cho đúng rồi lưu — **lần sau gặp câu tương tự, AI trả lời theo bản đã sửa**.
 - Đây là cách hệ thống giỏi dần lên. Nhân viên **không** tự ghi được vào bộ nhớ AI; mọi thứ vào kho đều qua tay người duyệt.
 
-**Lưu note**: bấm để cất câu trả lời vào ghi chú cá nhân (cột trái), có link quay lại câu trả lời gốc.
+**Lưu note**: bấm để cất câu trả lời vào ghi chú cá nhân (mở bằng nút **Ghi chú** trên thanh tiêu đề), có link quay lại câu trả lời gốc.
 
 ---
 

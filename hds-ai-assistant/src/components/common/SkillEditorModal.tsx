@@ -126,7 +126,7 @@ export const SkillEditorModal: React.FC<{
               id="skill-editor-title"
               className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-2"
             >
-              <Sparkles className="w-4 h-4 text-hds-gold shrink-0" />
+              <Sparkles className="w-4 h-4 text-hds-blue dark:text-blue-300 shrink-0" />
               {skill ? 'Sửa skill' : 'Thêm skill'}
             </h3>
             <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
@@ -234,7 +234,7 @@ export const SkillEditorModal: React.FC<{
             {dangLuu ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
-              <Save className="w-3.5 h-3.5 text-hds-gold" />
+              <Save className="w-3.5 h-3.5" />
             )}
             Lưu
           </button>

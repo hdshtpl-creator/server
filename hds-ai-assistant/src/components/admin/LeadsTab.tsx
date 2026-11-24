@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import * as api from '../../api';
 import type { Lead, LeadsResponse } from '../../types';
-import { RefreshCw, Loader2, Phone, Mail, UserRound, CheckCircle2, XCircle, Undo2 } from 'lucide-react';
+import { RefreshCw, Loader2, Phone, Mail, CheckCircle2, XCircle, Undo2 } from 'lucide-react';
 
 /**
  * Khách quan tâm — người dân để lại liên hệ qua khung chat nhúng trên website
@@ -58,10 +58,7 @@ export const LeadsTab: React.FC = () => {
       <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <UserRound className="w-4 h-4 text-hds-gold" /> Khách quan tâm từ website
-            </h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl">
+            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-3xl">
               Người dân hỏi qua khung chat nhúng trên website HDS rồi để lại họ tên, số điện thoại / email và nhu cầu.
               Nhúng khung chat bằng một dòng: <code className="font-mono text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1 rounded">&lt;script src="{api.mayChuGoc()}/embed/hds-chat.js" defer&gt;&lt;/script&gt;</code>
               {' '}· Xem thử: <a className="text-hds-navy dark:text-blue-300 underline" href={`${api.mayChuGoc()}/embed/chat.html`} target="_blank" rel="noreferrer">/embed/chat.html</a>
@@ -78,7 +75,7 @@ export const LeadsTab: React.FC = () => {
               type="button"
               onClick={() => setFilter(k)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
-                filter === k ? 'bg-hds-navy text-hds-gold border-hds-navy' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                filter === k ? 'bg-hds-navy text-white border-hds-navy' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
               {label}{k ? ` (${counts[k] ?? 0})` : ''}

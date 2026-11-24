@@ -111,7 +111,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
       >
         <div className="flex items-start justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2.5">
-            <span className="p-2 bg-hds-soft dark:bg-hds-navy text-hds-navy dark:text-blue-200 rounded-lg">
+            <span className="p-2 bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-200 rounded-lg">
               <KeyRound className="w-5 h-5" />
             </span>
             <div>

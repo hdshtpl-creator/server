@@ -152,19 +152,16 @@ export const LearnReviewTab: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Tiêu đề khu vực */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="dau-trang">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-            Duyệt câu trả lời bị báo cáo
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p>
             Chỉ những câu trả lời người dùng bấm báo cáo mới vào đây. Sửa cho đúng rồi lưu — lần
             sau gặp câu tương tự, AI trả lời theo bản bạn sửa.
           </p>
         </div>
         <button
           onClick={fetchPendingLearns}
-          className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl transition-colors shrink-0"
+          className="nut nut-phu"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Tải lại danh sách</span>
@@ -173,7 +170,7 @@ export const LearnReviewTab: React.FC = () => {
 
       {messages.length === 0 ? (
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-12 text-center border border-slate-200 dark:border-slate-800 space-y-3">
-          <Sparkles className="w-12 h-12 text-indigo-500 mx-auto opacity-80" />
+          <Sparkles className="w-12 h-12 text-blue-500 mx-auto opacity-80" />
           <h3 className="font-bold text-slate-800 dark:text-slate-100 text-base">
             Không có báo cáo nào chờ xử lý
           </h3>
@@ -230,7 +227,7 @@ export const LearnReviewTab: React.FC = () => {
                 {/* Câu hỏi */}
                 <div className="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3.5 border border-slate-200 dark:border-slate-700 space-y-1">
                   <div className="flex items-center gap-2 text-xs font-bold text-hds-navy dark:text-blue-300">
-                    <HelpCircle className="w-4 h-4 text-hds-gold" />
+                    <HelpCircle className="w-4 h-4 text-hds-blue dark:text-blue-300" />
                     <span>Câu hỏi của người dùng</span>
                   </div>
                   <p className="text-xs text-slate-800 dark:text-slate-200 font-medium pl-6 leading-relaxed break-words">
@@ -285,7 +282,7 @@ export const LearnReviewTab: React.FC = () => {
                           aria-pressed={active}
                           className={`px-2.5 py-1 rounded-full border text-xs font-semibold transition-colors disabled:opacity-50 ${
                             active
-                              ? 'bg-hds-navy text-hds-gold border-hds-navy'
+                              ? 'bg-hds-navy text-white border-hds-navy'
                               : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
                           }`}
                         >

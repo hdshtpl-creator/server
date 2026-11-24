@@ -78,9 +78,8 @@ export const SkillPicker: React.FC<Props> = ({ selected, onSelect, disabled, nut
   }, [items, search]);
 
   return (
-    // Màn hẹp: hàng công cụ là lưới hai cột, một cột không đủ chỗ cho tên skill
-    // cùng nút bỏ chọn (nút ✕ đè sang "Chọn file mẫu") → chiếm cả hàng.
-    <div className="relative min-w-0 col-span-2 sm:col-span-1" ref={khung}>
+    // KHÔNG relative: bảng chọn bám theo khung ô soạn nên mở ngay trên ô soạn (xem BoMauPicker).
+    <div className="min-w-0" ref={khung}>
       <div className="flex items-center gap-1">
         <button
           type="button"
@@ -88,13 +87,11 @@ export const SkillPicker: React.FC<Props> = ({ selected, onSelect, disabled, nut
           disabled={disabled}
           aria-expanded={open}
           title="Chọn skill — quy trình HDS tự soạn để AI đọc và làm theo"
-          className={`${nutClass} min-w-0 flex-1 sm:flex-none ${
-            selected ? '!bg-amber-50 dark:!bg-amber-950/50 !text-amber-900 dark:!text-amber-200 !border-amber-300 dark:!border-amber-800' : ''
-          }`}
+          className={`${nutClass} min-w-0 ${selected ? 'nut-dang-chon' : ''}`}
         >
-          <Sparkles className="w-3.5 h-3.5 text-hds-gold shrink-0" />
+          <Sparkles />
           {selected ? (
-            <span className="min-w-0 sm:max-w-[240px] truncate">Skill: {selected.case_type}</span>
+            <span className="min-w-0 max-w-[160px] sm:max-w-[240px] truncate">Skill: {selected.case_type}</span>
           ) : (
             'Chọn skill'
           )}
@@ -122,7 +119,7 @@ export const SkillPicker: React.FC<Props> = ({ selected, onSelect, disabled, nut
           onKeyDown={(e) => {
             if (e.key === 'Escape') setOpen(false);
           }}
-          className="absolute bottom-full mb-2 left-0 w-[92vw] sm:w-[480px] max-h-[60vh] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg z-30 animate-fade-in"
+          className="absolute bottom-full mb-2 left-0 max-sm:w-full sm:w-[480px] max-h-[60vh] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg z-30 animate-fade-in"
         >
           <div className="p-2 flex items-center gap-2">
             <div className="flex-1 flex items-center gap-2 px-2 py-1.5 bg-hds-soft dark:bg-slate-800 rounded-lg">
@@ -145,7 +142,7 @@ export const SkillPicker: React.FC<Props> = ({ selected, onSelect, disabled, nut
                 onClick={() => setDangSoan(null)}
                 className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-hds-navy text-white text-xs font-bold hover:bg-hds-navy-light"
               >
-                <Plus className="w-3.5 h-3.5 text-hds-gold" />
+                <Plus className="w-3.5 h-3.5" />
                 Thêm skill
               </button>
             )}
@@ -186,7 +183,7 @@ export const SkillPicker: React.FC<Props> = ({ selected, onSelect, disabled, nut
                         }`}
                       >
                         <span className="font-semibold flex items-center gap-1.5">
-                          {dangChon && <Check className="w-3.5 h-3.5 text-hds-gold shrink-0" />}
+                          {dangChon && <Check className="w-3.5 h-3.5 shrink-0" />}
                           <span className="truncate">{m.case_type}</span>
                         </span>
                         <span className={`block truncate ${dangChon ? 'text-slate-200' : 'text-slate-600 dark:text-slate-400'}`}>

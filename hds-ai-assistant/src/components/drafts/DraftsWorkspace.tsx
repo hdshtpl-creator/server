@@ -25,7 +25,6 @@ import {
   Check,
   CheckCircle2,
   Download,
-  FilePenLine,
   FilePlus2,
   FolderClock,
   GitCompare,
@@ -575,23 +574,23 @@ export const DraftsWorkspace: React.FC = () => {
     : [];
 
   return (
-    <div className="flex-1 min-h-0 bg-hds-soft dark:bg-slate-950 p-3 sm:p-5">
-      <div className="max-w-[1600px] mx-auto h-[calc(100dvh-6.5rem)] min-h-[560px] grid lg:grid-cols-[320px_minmax(0,1fr)] gap-4">
-        <aside className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col min-h-0 overflow-hidden">
-          <div className="p-4 border-b border-slate-200 dark:border-slate-800">
+    <div className="flex-1 lg:min-h-0 flex flex-col">
+      {/* Màn hẹp: hai ngăn xếp dọc và trang cuộn; từ 1024px: hai ngăn cạnh nhau, mỗi ngăn tự cuộn */}
+      <div className="flex-1 lg:min-h-0 grid max-lg:auto-rows-[minmax(22rem,auto)] lg:grid-cols-[300px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+        <aside className="bg-slate-50 dark:bg-slate-950/40 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 flex flex-col min-h-0 max-lg:max-h-[24rem] overflow-hidden">
+          <div className="pl-4 pr-3 py-3">
             <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="font-bold text-sm text-slate-900 dark:text-slate-100">Bản nháp</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  {drafts.length} tài liệu
-                </p>
-              </div>
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Bản nháp{' '}
+                <span className="font-normal text-slate-500 dark:text-slate-400 tabular-nums">{drafts.length}</span>
+              </h2>
               <div className="flex gap-1">
                 <button
                   type="button"
                   onClick={() => loadDrafts()}
                   disabled={loading}
-                  className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="nut nut-nhat"
+                  aria-label="Làm mới danh sách bản nháp"
                   title="Làm mới"
                 >
                   <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -599,10 +598,10 @@ export const DraftsWorkspace: React.FC = () => {
                 <button
                   type="button"
                   onClick={openCreate}
-                  className="p-2 rounded-lg bg-hds-navy text-hds-gold hover:bg-hds-navy-light"
+                  className="nut nut-chinh"
                   title="Tạo bản nháp"
                 >
-                  <Plus className="w-4 h-4" />
+                  <Plus /> Tạo mới
                 </button>
               </div>
             </div>
@@ -631,8 +630,8 @@ export const DraftsWorkspace: React.FC = () => {
                       key={draft.id}
                       className={`flex items-stretch gap-1 rounded-xl border transition-colors ${
                         selected?.id === draft.id
-                          ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-300 dark:border-blue-800'
-                          : 'bg-white dark:bg-slate-900 border-transparent hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                          ? 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 shadow-sm'
+                          : 'border-transparent hover:bg-slate-200/60 dark:hover:bg-slate-800'
                       }`}
                     >
                       <button
@@ -640,7 +639,7 @@ export const DraftsWorkspace: React.FC = () => {
                         onClick={() => openDraft(draft)}
                         className="flex-1 min-w-0 text-left p-3"
                       >
-                        <span className="block text-xs font-bold text-slate-800 dark:text-slate-100 line-clamp-2">
+                        <span className="block text-sm font-medium text-slate-900 dark:text-slate-100 line-clamp-2">
                           {draft.title}
                         </span>
                         <span className="mt-2 flex items-center justify-between gap-2">
@@ -670,7 +669,7 @@ export const DraftsWorkspace: React.FC = () => {
 
             {daLuuList.length > 0 && (
               <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <p className="px-1 pb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <p className="px-1 pb-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <FolderClock className="w-3.5 h-3.5" /> Bộ hồ sơ đã điền · giữ 7 ngày
                 </p>
                 <div className="space-y-1">
@@ -712,7 +711,7 @@ export const DraftsWorkspace: React.FC = () => {
           </div>
         </aside>
 
-        <main className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm min-h-0 overflow-hidden flex flex-col">
+        <main className="min-h-0 min-w-0 overflow-hidden flex flex-col">
           {error && (
             <div className="px-4 py-3 bg-red-50 dark:bg-red-950/50 border-b border-red-200 dark:border-red-900 text-xs text-red-800 dark:text-red-200 flex items-start justify-between gap-3">
               <span className="flex items-start gap-2"><AlertTriangle className="w-4 h-4 shrink-0" />{error}</span>
@@ -722,13 +721,14 @@ export const DraftsWorkspace: React.FC = () => {
 
           {!selected ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
-              <FilePenLine className="w-12 h-12 text-hds-navy dark:text-blue-400 opacity-30" />
-              <h3 className="mt-3 font-bold text-slate-700 dark:text-slate-200">Soạn tài liệu có căn cứ</h3>
-              <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              <h3 className="text-2xl font-semibold tracking-tight text-hds-navy dark:text-white text-balance">
+                Soạn tài liệu có căn cứ
+              </h3>
+              <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-600 dark:text-slate-400">
                 Chọn tài liệu nguồn, sinh bản nháp, kiểm tra chỗ thiếu và bằng chứng rồi mới phê duyệt để xuất DOCX.
               </p>
-              <button onClick={openCreate} className="mt-4 px-4 py-2 rounded-xl bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-2">
-                <Plus className="w-4 h-4" /> Tạo bản nháp
+              <button onClick={openCreate} className="mt-5 nut nut-chinh !min-h-10 !px-4">
+                <Plus /> Tạo bản nháp
               </button>
             </div>
           ) : (
@@ -747,7 +747,7 @@ export const DraftsWorkspace: React.FC = () => {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {canGenerate && (
-                    <button onClick={generate} disabled={Boolean(busy)} className="px-3 py-2 rounded-xl bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-1.5 disabled:opacity-50">
+                    <button onClick={generate} disabled={Boolean(busy)} className="nut nut-chinh">
                       {busy === 'generate' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                       Sinh nội dung
                     </button>
@@ -759,7 +759,7 @@ export const DraftsWorkspace: React.FC = () => {
                         setShowFill(true);
                       }}
                       disabled={Boolean(busy)}
-                      className="px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+                      className="nut nut-phu"
                     >
                       <ListChecks className="w-4 h-4" /> Điền chỗ trống ({placeholders.length})
                     </button>
@@ -768,24 +768,24 @@ export const DraftsWorkspace: React.FC = () => {
                     <button
                       onClick={() => setShowRevise(true)}
                       disabled={Boolean(busy)}
-                      className="px-3 py-2 rounded-xl border border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+                      className="nut nut-phu"
                     >
                       <WandSparkles className="w-4 h-4" /> Yêu cầu sửa
                     </button>
                   )}
                   {canApprove && content && selected.status !== 'approved' && (
-                    <button onClick={() => setShowApprove(true)} disabled={Boolean(busy)} className="px-3 py-2 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50">
+                    <button onClick={() => setShowApprove(true)} disabled={Boolean(busy)} className="nut nut-phu">
                       {busy === 'approve' ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
                       Phê duyệt
                     </button>
                   )}
-                  <button onClick={() => void exportFile('docx')} disabled={!canExport || Boolean(busy)} title={canExport ? 'Tải DOCX (bản chưa duyệt vẫn tải được để điền tiếp)' : 'Chưa có nội dung để xuất'} className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold flex items-center gap-1.5 disabled:opacity-40">
+                  <button onClick={() => void exportFile('docx')} disabled={!canExport || Boolean(busy)} title={canExport ? 'Tải DOCX (bản chưa duyệt vẫn tải được để điền tiếp)' : 'Chưa có nội dung để xuất'} className="nut nut-phu">
                     {busy === 'export' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
                     Tải DOCX
                   </button>
                   {/* PDF do LibreOffice trên máy chủ chuyển từ chính bản DOCX
                       nên bố cục giống hệt — dùng để gửi khách, không sửa được. */}
-                  <button onClick={() => void exportFile('pdf')} disabled={!canExport || Boolean(busy)} title={canExport ? 'Tải PDF (bố cục giống bản DOCX, dùng để gửi đi)' : 'Chưa có nội dung để xuất'} className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold flex items-center gap-1.5 disabled:opacity-40">
+                  <button onClick={() => void exportFile('pdf')} disabled={!canExport || Boolean(busy)} title={canExport ? 'Tải PDF (bố cục giống bản DOCX, dùng để gửi đi)' : 'Chưa có nội dung để xuất'} className="nut nut-phu">
                     {busy === 'export' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
                     Tải PDF
                   </button>
@@ -793,7 +793,7 @@ export const DraftsWorkspace: React.FC = () => {
                     onClick={openCompare}
                     disabled={(selected.current_version || 0) < 2 || Boolean(busy)}
                     title={(selected.current_version || 0) < 2 ? 'Cần ít nhất 2 phiên bản để so sánh' : 'Tô sáng phần thêm / xoá / sửa giữa hai phiên bản; xuất Word có track changes'}
-                    className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold flex items-center gap-1.5 disabled:opacity-40"
+                    className="nut nut-phu"
                   >
                     <GitCompare className="w-4 h-4" /> So sánh phiên bản
                   </button>
@@ -802,7 +802,7 @@ export const DraftsWorkspace: React.FC = () => {
                       onClick={() => void removeDraft(selected)}
                       disabled={Boolean(busy)}
                       title="Xoá bản nháp này (không khôi phục được)"
-                      className="px-3 py-2 rounded-xl border border-red-300 dark:border-red-800 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-bold flex items-center gap-1.5 disabled:opacity-40"
+                      className="nut nut-phu !text-hds-red dark:!text-red-300"
                     >
                       {busy === 'delete' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
                       Xoá
@@ -814,12 +814,12 @@ export const DraftsWorkspace: React.FC = () => {
               <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 grid xl:grid-cols-[minmax(0,1fr)_300px] gap-5">
                 <section className="min-w-0">
                   {content ? (
-                    <article className="min-h-[520px] whitespace-pre-wrap break-words text-sm leading-7 text-slate-800 dark:text-slate-200 bg-slate-50/70 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-7">
+                    <article className="min-h-[520px] whitespace-pre-wrap break-words text-sm leading-7 text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-7">
                       {content}
                     </article>
                   ) : (
                     <div className="min-h-[420px] flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-center p-8">
-                      <Sparkles className="w-9 h-9 text-hds-gold opacity-70" />
+                      <Sparkles className="w-9 h-9 text-hds-blue dark:text-blue-300 opacity-70" />
                       <p className="mt-3 text-sm font-bold text-slate-700 dark:text-slate-200">Chưa sinh nội dung</p>
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">AI sẽ chỉ dùng bộ nguồn đã gắn và đánh dấu [CẦN BỔ SUNG] khi thiếu dữ liệu.</p>
                     </div>
@@ -905,14 +905,14 @@ export const DraftsWorkspace: React.FC = () => {
                   })()}
 
                   <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800">
-                    <h3 className="font-bold text-xs flex items-center gap-2"><BookOpen className="w-4 h-4 text-hds-gold" /> Bằng chứng ({evidence.length})</h3>
+                    <h3 className="font-bold text-xs flex items-center gap-2"><BookOpen className="w-4 h-4 text-hds-blue dark:text-blue-300" /> Bằng chứng ({evidence.length})</h3>
                     {evidence.length ? (
                       <div className="mt-3 space-y-2 max-h-[420px] overflow-y-auto">
                         {evidence.map((source, index) => (
                           <div key={`${source.chunk_id ?? source.document_id ?? index}`} className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-xs">
                             <p className="font-bold text-slate-700 dark:text-slate-200">{source.title || source.document_title || 'Tài liệu nguồn'}</p>
                             {(source.page_number ?? source.page) != null && <p className="mt-0.5 text-slate-500 dark:text-slate-400">Trang {source.page_number ?? source.page}</p>}
-                            {(source.quote ?? source.snippet) && <p className="mt-1.5 border-l-2 border-hds-gold pl-2 leading-relaxed text-slate-600 dark:text-slate-300">{source.quote ?? source.snippet}</p>}
+                            {(source.quote ?? source.snippet) && <p className="mt-1.5 border-l-2 border-slate-300 dark:border-slate-600 pl-2 leading-relaxed text-slate-600 dark:text-slate-300">{source.quote ?? source.snippet}</p>}
                           </div>
                         ))}
                       </div>
@@ -934,7 +934,7 @@ export const DraftsWorkspace: React.FC = () => {
           <div onClick={(event) => event.stopPropagation()} className="w-full max-w-5xl max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl">
             <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 sticky top-0 bg-white dark:bg-slate-900 rounded-t-2xl">
               <div className="min-w-0">
-                <h3 className="font-bold text-sm flex items-center gap-2"><GitCompare className="w-4 h-4 text-hds-gold" /> So sánh phiên bản — {selected.title}</h3>
+                <h3 className="font-bold text-sm flex items-center gap-2"><GitCompare className="w-4 h-4 text-hds-blue dark:text-blue-300" /> So sánh phiên bản — {selected.title}</h3>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Phần xoá gạch đỏ, phần thêm xanh; xuất Word có track changes để chấp nhận / từ chối từng chỗ.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -1124,7 +1124,7 @@ export const DraftsWorkspace: React.FC = () => {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                      <ScanLine className="w-4 h-4 text-hds-gold" /> Tự điền từ hồ sơ
+                      <ScanLine className="w-4 h-4 text-hds-blue dark:text-blue-300" /> Tự điền từ hồ sơ
                     </p>
                     <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                       Tải CCCD / sơ yếu lý lịch / CV (PDF, ảnh chụp, DOCX) — hệ thống bóc họ tên,
@@ -1227,7 +1227,7 @@ export const DraftsWorkspace: React.FC = () => {
                     return (
                       <label key={doc.id} className={`flex items-start gap-2 p-2 rounded-lg cursor-pointer ${checked ? 'bg-blue-50 dark:bg-blue-950/40' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
                         <input type="checkbox" className="sr-only" checked={checked} onChange={() => setForm((prev) => ({ ...prev, source_document_ids: checked ? (prev.source_document_ids || []).filter((id) => id !== doc.id) : [...(prev.source_document_ids || []), doc.id] }))} />
-                        <span className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 ${checked ? 'bg-hds-navy border-hds-navy text-hds-gold' : 'border-slate-300 dark:border-slate-600'}`}>{checked && <Check className="w-3 h-3" />}</span>
+                        <span className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 ${checked ? 'bg-hds-navy border-hds-navy text-white' : 'border-slate-300 dark:border-slate-600'}`}>{checked && <Check className="w-3 h-3" />}</span>
                         <span className="text-xs font-medium text-slate-700 dark:text-slate-200 break-words">{doc.title}</span>
                       </label>
                     );
@@ -1243,7 +1243,7 @@ export const DraftsWorkspace: React.FC = () => {
                 {boMauChon || theoBanCu ? 'Đóng' : 'Huỷ'}
               </button>
               {!boMauChon && !theoBanCu && (
-                <button type="submit" disabled={!form.title.trim() || busy === 'create'} className="px-4 py-2 rounded-xl bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-2 disabled:opacity-50">
+                <button type="submit" disabled={!form.title.trim() || busy === 'create'} className="px-4 py-2 rounded-xl bg-hds-navy text-white text-xs font-bold flex items-center gap-2 disabled:opacity-50">
                   {busy === 'create' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FilePlus2 className="w-4 h-4" />}
                   Tạo bản nháp
                 </button>
@@ -1299,7 +1299,7 @@ export const DraftsWorkspace: React.FC = () => {
               <button type="button" onClick={() => setShowRevise(false)} className="px-4 py-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 Huỷ
               </button>
-              <button type="submit" disabled={!revisionInstructions.trim() || busy === 'revise'} className="px-4 py-2 rounded-xl bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-2 disabled:opacity-50">
+              <button type="submit" disabled={!revisionInstructions.trim() || busy === 'revise'} className="px-4 py-2 rounded-xl bg-hds-navy text-white text-xs font-bold flex items-center gap-2 disabled:opacity-50">
                 {busy === 'revise' ? <Loader2 className="w-4 h-4 animate-spin" /> : <WandSparkles className="w-4 h-4" />}
                 Tạo phiên bản
               </button>
@@ -1322,7 +1322,7 @@ export const DraftsWorkspace: React.FC = () => {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="font-bold text-sm flex items-center gap-2">
-                  <ListChecks className="w-4 h-4 text-hds-gold" /> Điền chỗ trống ({placeholders.length})
+                  <ListChecks className="w-4 h-4 text-hds-blue dark:text-blue-300" /> Điền chỗ trống ({placeholders.length})
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                   Giá trị bạn điền thay thẳng vào bản nháp và lưu thành phiên bản mới.
@@ -1364,7 +1364,7 @@ export const DraftsWorkspace: React.FC = () => {
               <button
                 type="submit"
                 disabled={busy === 'fill' || !fillValues.some((value) => value.trim())}
-                className="px-4 py-2 rounded-xl bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-2 disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-hds-navy text-white text-xs font-bold flex items-center gap-2 disabled:opacity-50"
               >
                 {busy === 'fill' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                 Điền và lưu phiên bản

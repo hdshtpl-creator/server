@@ -62,7 +62,7 @@ export const TRANG_THAI: Record<KhoTrangThai, { label: string; cls: string }> = 
   },
   loi: {
     label: 'Lỗi học',
-    cls: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-900',
+    cls: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-900',
   },
   khong_ho_tro: {
     label: 'Không hỗ trợ',
@@ -70,7 +70,7 @@ export const TRANG_THAI: Record<KhoTrangThai, { label: string; cls: string }> = 
   },
   dang_hoc: {
     label: 'Đang học',
-    cls: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-900',
+    cls: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-900',
   },
 };
 
@@ -90,7 +90,7 @@ export const TrangThaiBadge: React.FC<{ trangThai: KhoTrangThai; title?: string 
 
 const NUT = 'inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-bold transition-colors disabled:opacity-50';
 const NUT_XANH = `${NUT} bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 border-blue-200 dark:border-slate-700`;
-const NUT_DO = `${NUT} bg-rose-50 dark:bg-rose-950 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900 border-rose-200 dark:border-rose-900`;
+const NUT_DO = `${NUT} bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900 border-red-200 dark:border-red-900`;
 
 /** Một nút trên cây thư mục; con được tải khi mở lần đầu. */
 interface NutCay {
@@ -244,7 +244,7 @@ const PhienBanModal: React.FC<{
 
         <div className="p-5 overflow-auto">
           {loi ? (
-            <div className="p-6 text-center text-xs text-rose-700 dark:text-rose-300 space-y-2">
+            <div className="p-6 text-center text-xs text-red-700 dark:text-red-300 space-y-2">
               <div>{loi}</div>
               <button type="button" onClick={napLai} className={NUT_XANH}>
                 <RefreshCw className="w-3 h-3" />
@@ -260,7 +260,7 @@ const PhienBanModal: React.FC<{
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs min-w-[640px]">
-                <thead className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-xs">
                   <tr>
                     <th className="p-2.5">Bản</th>
                     <th className="p-2.5">Tên tệp</th>
@@ -779,7 +779,7 @@ export const KhoTaiLieuCard: React.FC = () => {
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs min-w-[720px]">
-                    <thead className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider text-xs">
+                    <thead className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-xs">
                       <tr>
                         <th className="p-2.5">Tài liệu</th>
                         <th className="p-2.5">Thư mục</th>
@@ -913,7 +913,7 @@ export const KhoTaiLieuCard: React.FC = () => {
                       <span className="font-mono truncate max-w-xs" title={k.filename}>{k.filename}</span>
                       {k.ok && k.trang_thai ? <TrangThaiBadge trangThai={k.trang_thai} /> : <TrangThaiBadge trangThai="loi" />}
                       {k.ok && k.ket_qua === 'phien_ban_moi' && (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-900">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-900">
                           <History className="w-3 h-3" />
                           {k.phien_ban_luu != null
                             ? `Phiên bản mới — bản cũ lưu thành bản ${k.phien_ban_luu}`
@@ -925,7 +925,7 @@ export const KhoTaiLieuCard: React.FC = () => {
                           Nội dung giống hệt bản đang dùng — không đổi
                         </span>
                       )}
-                      <span className={k.ok ? 'text-slate-600 dark:text-slate-300' : 'text-rose-700 dark:text-rose-300'}>{k.ok ? k.note : k.loi}</span>
+                      <span className={k.ok ? 'text-slate-600 dark:text-slate-300' : 'text-red-700 dark:text-red-300'}>{k.ok ? k.note : k.loi}</span>
                       {k.warnings && k.warnings.length > 0 && <span className="text-amber-700 dark:text-amber-300">· {k.warnings[0]}</span>}
                     </div>
                   ))}
@@ -946,7 +946,7 @@ export const KhoTaiLieuCard: React.FC = () => {
               </form>
 
               {loiTai ? (
-                <div className="p-6 text-center text-xs text-rose-700 dark:text-rose-300">{loiTai}</div>
+                <div className="p-6 text-center text-xs text-red-700 dark:text-red-300">{loiTai}</div>
               ) : dangTai && !tang ? (
                 <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2">
                   <RefreshCw className="w-4 h-4 animate-spin" /> Đang tải…
@@ -961,7 +961,7 @@ export const KhoTaiLieuCard: React.FC = () => {
                 <>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs min-w-[820px]">
-                      <thead className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider text-xs">
+                      <thead className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-xs">
                         <tr>
                           <th className="p-2.5">Tên file</th>
                           <th className="p-2.5">Trạng thái</th>
@@ -985,7 +985,7 @@ export const KhoTaiLieuCard: React.FC = () => {
                                 </div>
                               )}
                               {f.loi && (
-                                <div className="text-xs text-rose-600 dark:text-rose-300">
+                                <div className="text-xs text-red-600 dark:text-red-300">
                                   {f.loi.message} {f.loi.hint ? `— ${f.loi.hint}` : ''}
                                 </div>
                               )}

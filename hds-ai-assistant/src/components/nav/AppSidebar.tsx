@@ -1,19 +1,22 @@
 // Menu trái kiểu dashboard sidebar (24/11/2026), dựng lại theo bản mẫu menu quản trị HDS:
-//  · đầu menu là khối thương hiệu cao bằng thanh trên cùng; có từ 2 khu (Trợ lý / Quản trị)
-//    thì đó là nút chọn khu, kèm số việc chờ của khu đang không mở;
+//  · đầu menu là khối thương hiệu; có từ 2 khu (Trợ lý / Quản trị) thì đó là nút chọn khu,
+//    kèm số việc chờ của khu đang không mở;
 //  · nhóm đầu không tên có "Tìm nhanh" (Ctrl/⌘ + K), sau đó các nhóm có tên, mục cha gập được;
-//  · "Cài đặt" + "Đăng xuất" ghim dưới cùng, dùng chung mọi khu.
+//  · khu Trợ lý: nút trò chuyện mới và danh sách hội thoại (HoiThoaiList);
+//  · "Cài đặt" + tài khoản ghim dưới cùng, dùng chung mọi khu.
 // Danh sách mục: navData.ts (một nguồn). CSS: app-sidebar.css (lớp .hsb-*).
 // Màn hẹp (< 1280px): ngăn kéo trượt từ trái, mở bằng nút ☰ trên thanh trên cùng.
 import React, { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Check, ChevronRight, ChevronsUpDown, LogOut, Search, X } from 'lucide-react';
+import { Check, ChevronRight, ChevronsUpDown, Search, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ChangePasswordModal } from '../auth/ChangePasswordModal';
 import { canAccessAdmin } from '../../constants';
 import { BUILD_ID } from '../../banMoi';
 import * as api from '../../api';
 import type { Stats } from '../../types';
+import { HoiThoaiList, NutTroChuyenMoi } from './HoiThoaiList';
 import { QuickFind } from './QuickFind';
+import { TaiKhoan } from './TaiKhoan';
 import { areaOf, dungMenu, leafSum, maTrang, tipsOf, trail, type NavArea, type NavItem } from './navData';
 import './app-sidebar.css';
 
@@ -43,17 +46,18 @@ const ghi = (k: string, v: string) => {
 function Badge({ n, tip }: { n: number; tip?: string }) {
   return (
     <>
+      {/* Quá 99 thì rút gọn, con số đủ ở tooltip: "1103" cạnh tên công ty chỉ làm rối. */}
       <span className="hsb-badge" aria-hidden="true" title={tip}>
-        {n}
+        {n > 99 ? '99+' : n}
       </span>
       <span className="hsb-sr">{tip || `${n} việc chờ`}</span>
     </>
   );
 }
 
-const Ico = ({ it }: { it: Pick<NavItem, 'icon' | 'color'> }) => {
+const Ico = ({ it }: { it: Pick<NavItem, 'icon'> }) => {
   const I = it.icon;
-  return <I className="hsb-ic" data-c={it.color} strokeWidth={1.75} aria-hidden="true" />;
+  return <I className="hsb-ic" strokeWidth={1.75} aria-hidden="true" />;
 };
 
 type Toggle = (id: string, expand: boolean, branch: boolean, ups: string[]) => void;
@@ -228,7 +232,7 @@ function AreaSwitch({ areas, area, onPick }: { areas: NavArea[]; area: NavArea; 
                   onPick(a);
                 }}
               >
-                <Ico it={{ icon: a.icon, color: 'navy' }} />
+                <Ico it={{ icon: a.icon }} />
                 <span className="hsb-label">{a.label}</span>
                 {n > 0 && <Badge n={n} tip={`${n} việc cần xử lý`} />}
                 <Check className="hsb-check" strokeWidth={2} aria-hidden="true" />
@@ -242,7 +246,7 @@ function AreaSwitch({ areas, area, onPick }: { areas: NavArea[]; area: NavArea; 
 }
 
 export const AppSidebar: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
-  const { currentUser, activeView, setActiveView, adminTab, setAdminTab, logout } = useApp();
+  const { currentUser, activeView, setActiveView, adminTab, setAdminTab } = useApp();
   const activeId = maTrang(activeView, adminTab);
 
   // Số việc chờ: GET /stats chỉ mở cho nội bộ; gọi khi vào được Quản trị. Lỗi thì không hiện số —
@@ -291,6 +295,7 @@ export const AppSidebar: React.FC<{ open: boolean; onClose: () => void }> = ({ o
     ghi(KHOA_KHU, found.key);
   }, [found?.key]);
   const area = found || menu.areas.find((a) => a.key === kept) || menu.areas[0];
+  const laTroLy = area.key === 'tro-ly';
 
   // Mục gập: mở khi người dùng bấm mở, hoặc đang chứa trang đang xem mà chưa bị gập lại (nhớ cả
   // hai). SPA không dựng trên máy chủ nên đọc localStorage ngay lúc khởi tạo; hiệu ứng chỉ bật sau
@@ -386,10 +391,11 @@ export const AppSidebar: React.FC<{ open: boolean; onClose: () => void }> = ({ o
             <X strokeWidth={1.75} aria-hidden="true" />
           </button>
 
-          <nav className="hsb-scroll" aria-label={`Menu ${area.label}`}>
+          <nav className={`hsb-scroll${laTroLy ? ' is-gon' : ''}`} aria-label={`Menu ${area.label}`}>
             {area.groups.map((g, i) => (
               <div key={g.label || '_'} className="hsb-group">
                 {g.label && <p className="hsb-head">{g.label}</p>}
+                {i === 0 && laTroLy && <NutTroChuyenMoi onXong={onClose} />}
                 {i === 0 && (
                   <button
                     type="button"
@@ -409,13 +415,11 @@ export const AppSidebar: React.FC<{ open: boolean; onClose: () => void }> = ({ o
               </div>
             ))}
           </nav>
+          {laTroLy && <HoiThoaiList onXong={onClose} />}
 
           <div className="hsb-foot">
             {menu.settings && <Row it={menu.settings} lv={0} x={x} />}
-            <button type="button" className="hsb-row hsb-out" onClick={logout}>
-              <LogOut className="hsb-ic" strokeWidth={1.75} aria-hidden="true" />
-              <span className="hsb-label">Đăng xuất</span>
-            </button>
+            <TaiKhoan onDoiMatKhau={() => setDoiMk(true)} />
           </div>
         </aside>
       </div>

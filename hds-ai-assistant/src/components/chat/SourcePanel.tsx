@@ -148,7 +148,7 @@ const NHAN_LOAI: Partial<Record<Loai, { text: string; cls: string }>> = {
   },
   user_provided: {
     text: 'Bạn cung cấp',
-    cls: 'bg-violet-50 dark:bg-violet-950/60 text-violet-800 dark:text-violet-200 border-violet-200 dark:border-violet-800',
+    cls: 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-800',
   },
   system: {
     text: 'Dữ liệu hệ thống',
@@ -156,7 +156,7 @@ const NHAN_LOAI: Partial<Record<Loai, { text: string; cls: string }>> = {
   },
   web: {
     text: 'Web',
-    cls: 'bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-200 border-teal-200 dark:border-teal-800',
+    cls: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800',
   },
 };
 
@@ -168,7 +168,7 @@ const linkWeb = (u?: string | null) => (u && /^https?:\/\//i.test(u) ? u : null)
 const chipSo = (dan: boolean) =>
   `inline-flex items-center justify-center shrink-0 text-xs leading-none font-bold rounded-full min-w-[20px] h-5 px-1 border mt-0.5 ${
     dan
-      ? 'bg-hds-navy text-hds-gold border-hds-navy dark:bg-blue-600 dark:text-white dark:border-blue-500'
+      ? 'bg-hds-navy text-white border-hds-navy dark:bg-blue-600 dark:text-white dark:border-blue-500'
       : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-600'
   }`;
 
@@ -282,7 +282,7 @@ const The: React.FC<{
               {g.ten}
             </span>
             {nhan && (
-              <span className={`text-xs font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border ${nhan.cls}`}>
+              <span className={`text-xs font-bold px-1.5 py-0.5 rounded border ${nhan.cls}`}>
                 {nhan.text}
               </span>
             )}
@@ -294,12 +294,12 @@ const The: React.FC<{
             {/* Hiệu lực văn bản luật: nội dung trích vẫn đúng nguyên văn nên chỉ
                 badge này báo được nguồn là luật đã chết — phải đứng cạnh tên. */}
             {m.trang_thai_hieu_luc === 'het_hieu_luc' && (
-              <span className="text-xs font-bold uppercase px-1.5 py-0.5 rounded bg-red-100 text-red-700">
+              <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-red-100 text-red-700">
                 Hết hiệu lực
               </span>
             )}
             {m.trang_thai_hieu_luc === 'het_hieu_luc_mot_phan' && (
-              <span className="text-xs font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+              <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
                 Đã sửa đổi
               </span>
             )}
@@ -461,7 +461,7 @@ export const SourcePanel: React.FC<Props> = ({
         aria-expanded={open}
       >
         <span className="flex items-center gap-1.5 text-hds-navy dark:text-blue-300">
-          <BookOpen className="w-4 h-4 text-hds-gold" />
+          <BookOpen className="w-4 h-4 text-hds-blue dark:text-blue-300" />
           <span>Nguồn trích dẫn</span>
           <span className="font-normal text-slate-500 dark:text-slate-400 tabular-nums">
             · {nhom.length} tài liệu
@@ -490,7 +490,7 @@ export const SourcePanel: React.FC<Props> = ({
               </span>
               <span className="truncate">{g.ten}</span>
               {g.soDan > 0 && (
-                <span className="shrink-0 rounded-full bg-hds-navy text-hds-gold dark:bg-blue-600 dark:text-white text-xs font-bold px-1.5 leading-4">
+                <span className="shrink-0 rounded-full bg-hds-navy text-white dark:bg-blue-600 dark:text-white text-xs font-bold px-1.5 leading-4">
                   {g.soDan}
                 </span>
               )}

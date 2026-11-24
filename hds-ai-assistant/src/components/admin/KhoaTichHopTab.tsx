@@ -109,7 +109,7 @@ const WebhookCard: React.FC = () => {
         <button
           onClick={() => luu(false)}
           disabled={dangLuu || !url.trim()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-hds-navy text-hds-gold hover:opacity-90 disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-hds-navy text-white hover:opacity-90 disabled:opacity-60"
         >
           {dangLuu ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
           Lưu
@@ -302,14 +302,10 @@ export const KhoaTichHopTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      <section>
+        <div className="dau-trang">
           <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <KeyRound className="w-5 h-5 text-hds-gold" />
-              Khoá API tích hợp
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed max-w-3xl">
+            <p>
               Cấp cho <strong>hệ thống ngoài</strong> — CRM đẩy hồ sơ khách và hợp đồng vào kho, hay chatbot bên thứ ba
               hỏi trợ lý. Mỗi khoá mang đúng những quyền được tick. Khoá thật chỉ hiện <strong>một lần</strong> sau khi
               cấp; mất thì thu hồi rồi cấp khoá mới cùng tên nguồn — dữ liệu đã gửi vẫn nhận ra. Hướng dẫn cho đội tích
@@ -320,13 +316,13 @@ export const KhoaTichHopTab: React.FC = () => {
             <button
               onClick={load}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="nut nut-phu"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Tải lại
             </button>
             <button
               onClick={() => setMoForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-hds-navy text-hds-gold hover:opacity-90"
+              className="nut nut-chinh"
             >
               {moForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
               {moForm ? 'Đóng' : 'Cấp khoá mới'}
@@ -411,7 +407,7 @@ export const KhoaTichHopTab: React.FC = () => {
                     onClick={() => chonBoMau(b.ma)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
                       form.boMau === b.ma
-                        ? 'bg-hds-navy text-hds-gold border-hds-navy'
+                        ? 'bg-hds-navy text-white border-hds-navy'
                         : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800'
                     }`}
                   >
@@ -421,7 +417,7 @@ export const KhoaTichHopTab: React.FC = () => {
                 <span
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
                     form.boMau === 'tuy_chon'
-                      ? 'bg-hds-navy text-hds-gold border-hds-navy'
+                      ? 'bg-hds-navy text-white border-hds-navy'
                       : 'border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400'
                   }`}
                 >
@@ -507,7 +503,7 @@ export const KhoaTichHopTab: React.FC = () => {
               <button
                 onClick={submit}
                 disabled={busy}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-hds-navy text-hds-gold hover:opacity-90 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-hds-navy text-white hover:opacity-90 disabled:opacity-60"
               >
                 {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
                 Cấp khoá
@@ -593,7 +589,7 @@ export const KhoaTichHopTab: React.FC = () => {
                         <button
                           onClick={() => luuQuyen(k)}
                           disabled={suaBusy}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-hds-navy text-hds-gold hover:opacity-90 disabled:opacity-60"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-hds-navy text-white hover:opacity-90 disabled:opacity-60"
                         >
                           {suaBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                           Lưu quyền

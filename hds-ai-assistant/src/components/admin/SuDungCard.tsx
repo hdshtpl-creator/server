@@ -47,7 +47,7 @@ export const SuDungCard: React.FC = () => {
       >
         <div>
           <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <HardDrive className="w-4 h-4 text-hds-gold" /> Ai đang dùng đến đâu
+            <HardDrive className="w-4 h-4 text-hds-blue dark:text-blue-300" /> Ai đang dùng đến đâu
           </h3>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             Số hội thoại, bản nháp, file đã tạo và dung lượng đang giữ của từng người.

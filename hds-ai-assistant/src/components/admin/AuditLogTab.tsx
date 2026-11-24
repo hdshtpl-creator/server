@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import * as api from '../../api';
 import type { AuditEntry } from '../../types';
-import { ScrollText, RefreshCw, Loader2, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { RefreshCw, Loader2, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 
 /**
  * Nhật ký hệ thống — bảng audit_log xem trên web (kế hoạch ngày 3: "nhật ký
@@ -45,10 +45,7 @@ export const AuditLogTab: React.FC = () => {
       <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <ScrollText className="w-4 h-4 text-hds-gold" /> Nhật ký hệ thống
-            </h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-sm text-slate-600 dark:text-slate-400">
               {total.toLocaleString('vi-VN')} bản ghi · ai làm gì, lúc nào. Bảng chỉ ghi thêm — không sửa, không xoá được, kể cả admin.
             </p>
           </div>
@@ -74,7 +71,7 @@ export const AuditLogTab: React.FC = () => {
             <Search className="w-3.5 h-3.5 text-slate-400" />
             <input value={qDraft} onChange={(e) => setQDraft(e.target.value)} placeholder="Tìm trong chi tiết (tên file, câu hỏi, số hiệu…)" className="flex-1 bg-transparent text-xs outline-none" />
           </div>
-          <button type="submit" className="px-3 py-2 rounded-lg bg-hds-navy text-hds-gold text-xs font-bold">Lọc</button>
+          <button type="submit" className="px-3 py-2 rounded-lg bg-hds-navy text-white text-xs font-bold">Lọc</button>
         </form>
       </div>
 
@@ -85,7 +82,7 @@ export const AuditLogTab: React.FC = () => {
           <p className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">Không có bản ghi nào khớp.</p>
         ) : (
           <table className="w-full text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800 text-xs uppercase text-slate-500 dark:text-slate-400">
+            <thead className="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400">
               <tr>
                 <th className="text-left px-3 py-2 w-36">Thời điểm</th>
                 <th className="text-left px-3 py-2 w-44">Người</th>

@@ -345,7 +345,7 @@ export const DienBoMauPanel: React.FC<Props> = ({ bo, onClose, onSaved }) => {
     <div className="space-y-4">
       <div className="p-3 rounded-xl border border-hds-navy/30 dark:border-blue-900 bg-hds-soft dark:bg-slate-800/60">
         <p className="text-xs font-bold text-hds-navy dark:text-blue-200 flex items-center gap-1.5">
-          <Package className="w-4 h-4 text-hds-gold" /> Điền bộ hồ sơ «{bo.ten}» — {bo.files.length} file .docx
+          <Package className="w-4 h-4 text-hds-blue dark:text-blue-300" /> Điền bộ hồ sơ «{bo.ten}» — {bo.files.length} file .docx
         </p>
         <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
           Tải <b>tờ khai thông tin</b> về, điền một lần rồi tải lên — máy chép giá trị vào
@@ -439,7 +439,7 @@ export const DienBoMauPanel: React.FC<Props> = ({ bo, onClose, onSaved }) => {
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={busy}
-            className="shrink-0 px-3 py-2 rounded-xl bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-1.5 hover:bg-hds-navy-light disabled:opacity-40"
+            className="shrink-0 px-3 py-2 rounded-xl bg-hds-navy text-white text-xs font-bold flex items-center gap-1.5 hover:bg-hds-navy-light disabled:opacity-40"
           >
             <Upload className="w-3.5 h-3.5" /> Chọn file
           </button>
@@ -538,7 +538,7 @@ export const DienBoMauPanel: React.FC<Props> = ({ bo, onClose, onSaved }) => {
             <div className="mt-2 max-h-72 overflow-y-auto space-y-3">
               {theoMuc(oLoc).map(([muc, ds]) => (
                 <div key={muc}>
-                  <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
+                  <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">
                     {muc}
                   </p>
                   <div className="grid sm:grid-cols-2 gap-2">{ds.map((o) => oNhap(o))}</div>
@@ -556,7 +556,7 @@ export const DienBoMauPanel: React.FC<Props> = ({ bo, onClose, onSaved }) => {
         type="button"
         onClick={chay}
         disabled={busy || !bo.files.length || soFileChon === 0}
-        className="w-full px-4 py-2.5 rounded-xl bg-hds-navy text-hds-gold text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50"
+        className="w-full px-4 py-2.5 rounded-xl bg-hds-navy text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50"
       >
         {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
         {busy
@@ -645,7 +645,7 @@ export const DienBoMauPanel: React.FC<Props> = ({ bo, onClose, onSaved }) => {
                       <button
                         type="button"
                         onClick={() => taiFile(f.token, f.ten_ket_qua || f.ten_file, f.con_trong.length)}
-                        className="px-2 py-1 rounded-lg bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-1"
+                        className="px-2 py-1 rounded-lg bg-hds-navy text-white text-xs font-bold flex items-center gap-1"
                       >
                         <Download className="w-3 h-3" /> Tải
                       </button>
@@ -688,7 +688,7 @@ export const DienBoMauPanel: React.FC<Props> = ({ bo, onClose, onSaved }) => {
                     .filter(Boolean) as BoMauChoTrong[]
                 ).map(([muc, ds]) => (
                   <div key={muc}>
-                    <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
+                    <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">
                       {muc}
                     </p>
                     <div className="grid sm:grid-cols-2 gap-2">{ds.map((o) => oNhap(o))}</div>
@@ -716,7 +716,7 @@ export const DienBoMauPanel: React.FC<Props> = ({ bo, onClose, onSaved }) => {
               <div className="mt-2 max-h-64 overflow-y-auto space-y-3">
                 {theoMuc(ketQua.con_thieu).map(([muc, ds]) => (
                   <div key={muc}>
-                    <p className="text-xs font-bold uppercase tracking-wide text-amber-800/70 dark:text-amber-300/70 mb-1">
+                    <p className="text-xs font-bold text-amber-800/70 dark:text-amber-300/70 mb-1">
                       {muc}
                     </p>
                     <div className="grid sm:grid-cols-2 gap-2">
@@ -729,7 +729,7 @@ export const DienBoMauPanel: React.FC<Props> = ({ bo, onClose, onSaved }) => {
                 type="button"
                 onClick={chay}
                 disabled={busy || soOGoTay === 0}
-                className="mt-2 px-3 py-2 rounded-xl bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-1.5 disabled:opacity-40"
+                className="mt-2 px-3 py-2 rounded-xl bg-hds-navy text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-40"
               >
                 {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                 Điền lại với thông tin vừa bổ sung
@@ -754,7 +754,7 @@ export const DienBoMauPanel: React.FC<Props> = ({ bo, onClose, onSaved }) => {
                 type="button"
                 onClick={luuLai}
                 disabled={luuBusy}
-                className="px-3 py-2 rounded-xl bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+                className="px-3 py-2 rounded-xl bg-hds-navy text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
                 title="Giữ bộ này lại để mở ở cột trái trong 7 ngày"
               >
                 {luuBusy ? (

@@ -29,11 +29,6 @@ interface Props {
   /** Bấm "Điền ngay" trên chip bộ đã chọn — cha quyết định gửi lượt thế nào. */
   onFillNow?: () => void;
   disabled?: boolean;
-  /** Menu mở lên trên (khung chat ở đáy) hay xuống dưới (thanh công cụ ở đỉnh). */
-  direction?: 'up' | 'down';
-  /** Neo mép trái hay mép phải của nút — nút nằm sát mép phải màn hình thì neo
-   *  phải, không thì bảng 520px tràn ra ngoài viewport. */
-  align?: 'left' | 'right';
 }
 
 export const BoMauPicker: React.FC<Props> = ({
@@ -43,8 +38,6 @@ export const BoMauPicker: React.FC<Props> = ({
   onFileIdsChange,
   onFillNow,
   disabled,
-  direction = 'up',
-  align = 'left',
 }) => {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<BoMau[]>([]);
@@ -100,47 +93,42 @@ export const BoMauPicker: React.FC<Props> = ({
       : current.files.filter((f) => selectedFileIds.includes(f.id)).length
     : 0;
 
-  const panelPos =
-    (direction === 'up' ? 'bottom-full mb-2 ' : 'top-full mt-2 ') +
-    (align === 'right'
-      ? 'right-0 max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:top-[7.25rem] max-sm:mt-0 max-sm:w-auto'
-      : 'left-0');
+  // Khối ngoài KHÔNG relative: hộp bám theo khung ô soạn nên mở ngay trên ô soạn. Bám mép
+  // nút (nút nằm giữa hàng công cụ) là che ô gõ ở máy tính và tràn ra ngoài ở điện thoại.
+  const panelPos = 'bottom-full mb-2 left-0';
 
   return (
-    <div className="relative">
+    <div>
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           disabled={disabled}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors disabled:opacity-50 ${
-            current
-              ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-800'
-              : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
-          }`}
+          className={`nut nut-nhat max-w-full ${current ? 'nut-dang-chon' : ''}`}
           aria-expanded={open}
+          aria-label={current ? undefined : 'Bộ mẫu'}
           title="Chọn bộ mẫu hồ sơ — AI điền dữ liệu khách vào từng file .docx của bộ"
         >
-          <Layers className="w-3.5 h-3.5" />
+          <Layers />
           {current ? (
             <span className="max-w-[220px] truncate">
               Bộ mẫu: {current.ten}
               {current.files.length > 0 && ` (${soFileChon}/${current.files.length} file)`}
             </span>
           ) : (
-            <span className="hidden lg:inline">Bộ mẫu</span>
+            <span className="hidden sm:inline">Bộ mẫu</span>
           )}
-          {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          {open ? <ChevronUp className="max-sm:hidden" /> : <ChevronDown className="max-sm:hidden" />}
         </button>
         {current && onFillNow && (
           <button
             type="button"
             onClick={onFillNow}
             disabled={disabled || soFileChon === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-hds-navy text-hds-gold text-xs font-bold hover:bg-hds-navy-light disabled:opacity-50 transition-colors"
+            className="nut nut-chinh"
             title="Điền dữ liệu (file đính kèm + những gì đã trao đổi trong chat) vào từng file của bộ"
           >
-            <Files className="w-3.5 h-3.5" />
+            <Files />
             Điền bộ này
           </button>
         )}
@@ -163,7 +151,7 @@ export const BoMauPicker: React.FC<Props> = ({
 
       {open && (
         <div
-          className={`absolute ${panelPos} w-[92vw] sm:w-[520px] max-h-[70vh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg z-30 p-2 animate-fade-in`}
+          className={`absolute ${panelPos} w-full sm:w-[520px] max-h-[70vh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg z-30 p-2 animate-fade-in`}
         >
           <div className="flex items-center gap-2 px-2 py-1.5 mb-1 bg-hds-soft dark:bg-slate-800 rounded-lg">
             <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />

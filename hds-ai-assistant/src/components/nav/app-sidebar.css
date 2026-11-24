@@ -1,81 +1,110 @@
 /* ------------------------------------------------------------------
-   Menu trái kiểu dashboard sidebar (24/11/2026) — AppSidebar.tsx.
+   Khung ứng dụng + menu trái (24/11/2026) — App.tsx, AppSidebar.tsx.
    CSS thường chứ không utility Tailwind: mở/gập mượt cần grid-template-rows,
    thụt lề theo cấp cần calc() với biến --lv, thanh cuộn chỉ hiện khi rê chuột —
    viết bằng utility thì dài và khó đọc hơn nhiều.
-   Màu lấy đúng mã hex của bảng màu dự án (index.css @theme — ghi thẳng mã vì Tailwind v4 có thể không xuất biến chưa dùng): nền trắng, nhấn navy;
-   chế độ tối theo class .dark trên <html> như phần còn lại của ứng dụng.
+
+   Bố cục: MỘT nền navy chứa menu, nội dung nằm trên một tờ trắng bo góc. Trước
+   đó menu trắng, cột hội thoại navy, nội dung trắng — ba mảng nền xen kẽ và hai
+   cột trái chiếm 544px. Danh sách hội thoại nay nằm ngay trong menu.
+
+   Màu ghi thẳng mã hex của bảng màu dự án (index.css @theme) vì Tailwind v4 có
+   thể không xuất biến chưa dùng.
 ------------------------------------------------------------------- */
-/* Biến màu khai cho cả .hqf: hộp Tìm nhanh dựng qua portal ở <body>, nằm ngoài .hsb. */
-.hsb,
+.khung {
+  display: flex;
+  height: 100dvh;
+  overflow: hidden;
+  background: #16294a;
+}
+.khung-giay {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: #ffffff;
+}
+/* Phần cuộn của trang. Trước đây cả <body> cuộn; nay menu và thanh tiêu đề đứng yên. */
+.khung-cuon {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+@media (min-width: 1280px) {
+  .khung-giay {
+    margin: 8px 8px 8px 0;
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(10, 17, 32, 0.25);
+  }
+}
+html.dark .khung {
+  background: #0a1120;
+}
+html.dark .khung-giay {
+  background: #131c2f;
+  box-shadow: 0 0 0 1px #1f2a40;
+}
+
+/* ---------- Màu ----------
+   .hsb là menu trên nền navy. Hộp nổi (.hsb-pop: chọn khu, tài khoản, việc với hội thoại)
+   và hộp Tìm nhanh (.hqf) là mặt trắng như phần nội dung. */
+.hsb {
+  --s-text: #bccae0;
+  --s-ink: #ffffff;
+  --s-muted: #93a5c4;
+  --s-line: rgba(255, 255, 255, 0.1);
+  --s-guide: rgba(255, 255, 255, 0.16);
+  --s-accent: #f2b441;
+  --s-active: rgba(255, 255, 255, 0.13);
+  --s-hover: rgba(255, 255, 255, 0.07);
+  --s-focus: #f2b441;
+  --s-badge-bg: rgba(242, 180, 65, 0.16);
+  --s-badge: #f7ca74;
+  --s-kbd-bg: transparent;
+  --s-thumb: rgba(255, 255, 255, 0.28);
+  --s-o: rgba(255, 255, 255, 0.08);
+}
+.hsb-pop,
 .hqf {
   --s-bg: #ffffff;
-  --s-text: #475569;
-  --s-ink: #0f172a;
-  --s-muted: #64748b;
-  --s-line: #e2e8f0;
-  --s-guide: #dbe3ee;
+  --s-text: #45536b;
+  --s-ink: #131c2f;
+  --s-muted: #5c6b83;
+  --s-line: #dfe5ee;
   --s-accent: #1f3864;
-  --s-active: rgba(31, 56, 100, 0.1);
-  --s-hover: rgba(15, 23, 42, 0.05);
-  /* Viền focus: navy trên nền trắng (vàng thương hiệu chỉ ~1,9:1 trên trắng). */
-  --s-focus: #1f3864;
-  --s-badge-bg: #fde8e8;
-  --s-badge: #c00000;
-  --s-out-bg: #fef2f2;
-  --s-out: #c00000;
-  --s-kbd-bg: #ffffff;
-  --s-pop-bg: #ffffff;
-  --s-thumb: #cbd5e1;
-  /* Màu biểu tượng từng mục (data-c) */
-  --c-navy: #1f3864;
-  --c-blue: #2e74b5;
-  --c-green: #2e7d32;
-  --c-gold: #b7791f;
-  --c-red: #c00000;
-  --c-violet: #6d28d9;
-  --c-teal: #0f766e;
-  --c-slate: #64748b;
+  --s-active: #eef2f7;
+  --s-hover: #f1f4f9;
+  --s-focus: #2e68a5;
+  --s-badge-bg: #e0ebf7;
+  --s-badge: #21466f;
+  --s-thumb: #c6d0de;
+}
+html.dark .hsb-pop,
+html.dark .hqf {
+  --s-bg: #131c2f;
+  --s-text: #c6d0de;
+  --s-ink: #f6f8fb;
+  --s-muted: #8c9ab0;
+  --s-line: #334057;
+  --s-accent: #f2b441;
+  --s-active: rgba(255, 255, 255, 0.1);
+  --s-hover: rgba(255, 255, 255, 0.06);
+  --s-focus: #f2b441;
+  --s-badge-bg: rgba(101, 156, 209, 0.2);
+  --s-badge: #c5d9ef;
+  --s-thumb: #334057;
 }
 .hsb {
   display: flex;
   flex-direction: column;
-  width: 256px;
+  width: 264px;
   height: 100dvh;
-  background: var(--s-bg);
   color: var(--s-text);
-  border-right: 1px solid var(--s-line);
   font-size: 13px;
   line-height: 1.35;
-}
-
-html.dark .hsb,
-html.dark .hqf {
-  --s-bg: #0f172a;
-  --s-text: #cbd5e1;
-  --s-ink: #f8fafc;
-  --s-muted: #94a3b8;
-  --s-line: #1e293b;
-  --s-guide: #334155;
-  --s-accent: #93c5fd;
-  --s-active: rgba(147, 197, 253, 0.14);
-  --s-hover: rgba(255, 255, 255, 0.06);
-  --s-focus: #f9a825;
-  --s-badge-bg: rgba(248, 113, 113, 0.18);
-  --s-badge: #fca5a5;
-  --s-out-bg: rgba(248, 113, 113, 0.12);
-  --s-out: #fca5a5;
-  --s-kbd-bg: #1e293b;
-  --s-pop-bg: #0f172a;
-  --s-thumb: #334155;
-  --c-navy: #93c5fd;
-  --c-blue: #60a5fa;
-  --c-green: #4ade80;
-  --c-gold: #fbbf24;
-  --c-red: #f87171;
-  --c-violet: #a78bfa;
-  --c-teal: #2dd4bf;
-  --c-slate: #94a3b8;
 }
 
 .hsb-sr {
@@ -98,7 +127,6 @@ html.dark .hqf {
   align-items: center;
   height: 64px;
   padding: 0 10px;
-  border-bottom: 1px solid var(--s-line);
 }
 .hsb-ws-btn {
   display: flex;
@@ -127,10 +155,8 @@ button.hsb-ws-btn:hover,
   place-items: center;
   width: 34px;
   height: 34px;
-  border: 1px solid color-mix(in srgb, #f9a825 70%, transparent);
   border-radius: 8px;
   background: #fff;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
   color: #1f3864;
   font-size: 12px;
   font-weight: 900;
@@ -172,7 +198,7 @@ button.hsb-ws-btn:hover,
   padding: 4px;
   border: 1px solid var(--s-line);
   border-radius: 10px;
-  background: var(--s-pop-bg);
+  background: var(--s-bg);
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
   animation: hsb-in 0.12s ease-out;
   transform-origin: top center;
@@ -216,10 +242,10 @@ button.hsb-ws-btn:hover,
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 32px;
+  min-height: 34px;
   padding: 6px 8px 6px calc(10px + var(--lv, 0) * 12px);
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: none;
   color: var(--s-text);
   font: inherit;
@@ -246,14 +272,6 @@ button.hsb-ws-btn:hover,
   height: 16px;
   color: var(--s-muted);
 }
-.hsb-ic[data-c='navy'] { color: var(--c-navy); }
-.hsb-ic[data-c='blue'] { color: var(--c-blue); }
-.hsb-ic[data-c='green'] { color: var(--c-green); }
-.hsb-ic[data-c='gold'] { color: var(--c-gold); }
-.hsb-ic[data-c='red'] { color: var(--c-red); }
-.hsb-ic[data-c='violet'] { color: var(--c-violet); }
-.hsb-ic[data-c='teal'] { color: var(--c-teal); }
-.hsb-ic[data-c='slate'] { color: var(--c-slate); }
 .hsb-label {
   flex: 1 1 auto;
   min-width: 0;
@@ -262,10 +280,18 @@ button.hsb-ws-btn:hover,
   white-space: nowrap;
   letter-spacing: 0.01em;
 }
+.hsb-row:hover .hsb-ic,
+.hsb-row.has-active > .hsb-ic {
+  color: inherit;
+}
 .hsb-row.is-active {
   background: var(--s-active);
   color: var(--s-ink);
   font-weight: 600;
+}
+/* Dấu nhấn vàng duy nhất trong danh sách: biểu tượng của trang đang xem */
+.hsb-row.is-active .hsb-ic {
+  color: var(--s-accent);
 }
 /* Mục cha chứa trang đang xem: chữ đậm màu chính */
 .hsb-row.has-active {
@@ -305,7 +331,6 @@ button.hsb-ws-btn:hover,
   background: var(--s-kbd-bg);
   color: var(--s-muted);
   font: 500 12px/1 ui-monospace, 'Cascadia Mono', Consolas, monospace;
-  box-shadow: 0 1px 0 var(--s-line);
 }
 .hsb-chev {
   width: 14px;
@@ -370,11 +395,11 @@ button.hsb-ws-btn:hover,
 /* ---------- Danh sách: tự cuộn, thanh cuộn mảnh chỉ hiện khi rê chuột ---------- */
 .hsb-scroll {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   flex-direction: column;
   gap: 16px;
   min-height: 0;
-  padding: 12px 10px 14px;
+  padding: 4px 10px 14px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -396,15 +421,14 @@ button.hsb-ws-btn:hover,
   padding: 0 10px;
   color: var(--s-muted);
   font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-weight: 500;
 }
 
-/* ---------- Chân menu: Cài đặt + Đăng xuất ghim dưới cùng, cao tối đa 60% ---------- */
+/* ---------- Chân menu: Cài đặt + tài khoản ghim dưới cùng, cao tối đa 60% ---------- */
 .hsb-foot {
   display: flex;
-  flex: none;
+  /* Co được: màn thấp mà mở Cài đặt thì chân tự cuộn thay vì tràn khỏi màn hình. */
+  flex: 0 1 auto;
   flex-direction: column;
   gap: 2px;
   max-height: 60%;
@@ -414,12 +438,300 @@ button.hsb-ws-btn:hover,
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
-.hsb-out:hover {
-  background: var(--s-out-bg);
-  color: var(--s-out);
+
+/* ---------- Khu Trợ lý: nút trò chuyện mới + danh sách hội thoại ----------
+   Nhóm mục trên cùng không cuộn; chỉ danh sách hội thoại cuộn. */
+.hsb-scroll.is-gon {
+  flex: none;
+  padding-bottom: 8px;
+  overflow: visible;
 }
-.hsb-out:hover .hsb-ic {
-  color: var(--s-out);
+.hsb-moi {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  margin-bottom: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: #f2b441;
+  color: #16294a;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.hsb-moi:hover:not(:disabled) {
+  background: #f7ca74;
+}
+.hsb-moi:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.hsb-moi:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+.hsb-moi svg {
+  width: 16px;
+  height: 16px;
+}
+.hsb-ht {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 120px;
+  border-top: 1px solid var(--s-line);
+}
+.hsb-ht-dau {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 4px 20px;
+}
+.hsb-ht-dau .hsb-head {
+  margin: 0;
+  padding: 0;
+}
+.hsb-ib {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--s-muted);
+  cursor: pointer;
+}
+.hsb-ib:hover,
+.hsb-ib[aria-expanded='true'] {
+  background: var(--s-active);
+  color: var(--s-ink);
+}
+.hsb-ib svg {
+  width: 15px;
+  height: 15px;
+}
+.hsb-o {
+  flex: none;
+  margin: 2px 10px 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--s-line);
+  border-radius: 8px;
+  background: var(--s-o);
+  color: var(--s-ink);
+  font: inherit;
+}
+.hsb-o::placeholder {
+  color: var(--s-muted);
+}
+.hsb-o:focus-visible,
+.hsb-ib:focus-visible,
+.hsb-ht-ten:focus-visible {
+  outline: 2px solid var(--s-focus);
+  outline-offset: -2px;
+}
+.hsb-ht-cuon {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 10px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.hsb-ht-cuon:hover,
+.hsb-ht-cuon:focus-within {
+  scrollbar-color: var(--s-thumb) transparent;
+}
+.hsb-ht-moc {
+  margin: 10px 0 2px;
+  padding: 0 10px;
+  color: var(--s-muted);
+  font-size: 12px;
+}
+.hsb-ht-moc:first-child {
+  margin-top: 2px;
+}
+.hsb-ht-i {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  transition: background-color 0.15s;
+}
+.hsb-ht-i:hover,
+.hsb-ht-i:focus-within {
+  background: var(--s-hover);
+}
+.hsb-ht-i.is-active {
+  background: var(--s-active);
+}
+.hsb-ht-ten {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 6px 2px 6px 10px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--s-text);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hsb-ht-i:hover .hsb-ht-ten,
+.hsb-ht-i.is-active .hsb-ht-ten {
+  color: var(--s-ink);
+}
+.hsb-ht-i.is-active .hsb-ht-ten {
+  font-weight: 600;
+}
+.hsb-ht-i .hsb-o {
+  flex: 1;
+  min-width: 0;
+  margin: 2px;
+  padding: 4px 8px;
+}
+.hsb-ht-trong {
+  margin: 0;
+  padding: 6px 10px;
+  color: var(--s-muted);
+  line-height: 1.5;
+}
+/* Kết quả tìm trong hội thoại */
+.hsb-kq {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--s-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hsb-kq:hover {
+  background: var(--s-hover);
+  color: var(--s-ink);
+}
+.hsb-kq:focus-visible {
+  outline: 2px solid var(--s-focus);
+  outline-offset: -2px;
+}
+.hsb-kq small {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--s-muted);
+  font-size: 12px;
+}
+.hsb-kq small span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hsb-kq p {
+  display: -webkit-box;
+  margin: 2px 0 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* ---------- Tài khoản ở chân menu ---------- */
+.hsb-tk {
+  position: relative;
+}
+.hsb-tk-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--s-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hsb-tk-btn:hover,
+.hsb-tk-btn[aria-expanded='true'] {
+  background: var(--s-hover);
+}
+.hsb-tk-btn:focus-visible {
+  outline: 2px solid var(--s-focus);
+  outline-offset: -2px;
+}
+.hsb-tk-chu {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+/* Hộp nổi cố định theo cửa sổ: chân menu và danh sách hội thoại đều cuộn (overflow) nên hộp
+   đặt tuyệt đối bên trong sẽ bị cắt. Toạ độ do JS đặt. */
+.hsb-pop.is-noi {
+  position: fixed;
+  right: auto;
+  left: auto;
+  z-index: 70;
+  min-width: 180px;
+  font-size: 13px;
+}
+.hsb-tk-dau {
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--s-line);
+  margin-bottom: 4px;
+}
+.hsb-tk-dau b {
+  display: block;
+  color: var(--s-ink);
+  overflow-wrap: anywhere;
+}
+.hsb-tk-dau small {
+  display: block;
+  margin-top: 2px;
+  color: var(--s-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.hsb-pop-i.is-nguy {
+  color: #b3261e;
+}
+.hsb-pop-i.is-nguy .hsb-ic {
+  color: inherit;
+}
+html.dark .hsb-pop-i.is-nguy {
+  color: #ecaaa4;
+}
+.hsb-pop-i.is-nguy:hover {
+  background: #fdf4f3;
+  color: #95221b;
+}
+html.dark .hsb-pop-i.is-nguy:hover {
+  background: rgba(222, 122, 113, 0.14);
+  color: #f5cfcb;
 }
 
 /* ---------- Vỏ ngoài: cột cố định từ 1280px, hẹp hơn là ngăn kéo ----------
@@ -427,11 +739,9 @@ button.hsb-ws-btn:hover,
    còn 480px và nút "Đính kèm file" bị cắt ở 1024–1100px (đo 24/11/2026). Ngưỡng này phải khớp
    MAN_HEP trong AppSidebar.tsx và xl:hidden của nút ☰ trong Header.tsx. */
 .hsb-wrap {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 30;
   flex: none;
-  align-self: flex-start;
   height: 100dvh;
 }
 .hsb-close,
@@ -444,6 +754,7 @@ button.hsb-ws-btn:hover,
     inset: 0 auto 0 0;
     z-index: 60;
     width: min(300px, 86vw);
+    background: #16294a;
     transform: translateX(-100%);
     visibility: hidden;
     transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.22s;
@@ -453,6 +764,9 @@ button.hsb-ws-btn:hover,
     visibility: visible;
     transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
     box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28);
+  }
+  html.dark .hsb-wrap {
+    background: #0a1120;
   }
   .hsb-wrap .hsb {
     width: 100%;
@@ -653,8 +967,17 @@ button.hsb-ws-btn:hover,
     font-size: 14px;
   }
   .hsb-row,
-  .hsb-pop-i {
+  .hsb-pop-i,
+  .hsb-moi,
+  .hsb-ht-ten {
     min-height: 44px;
+  }
+  .hsb-ib {
+    width: 40px;
+    height: 40px;
+  }
+  .hsb-o {
+    font-size: 16px;
   }
   .hsb-head {
     margin-top: 4px;

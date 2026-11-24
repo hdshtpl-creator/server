@@ -309,7 +309,7 @@ export const AiNgoaiPanel: React.FC<Props> = ({ message, onPreview, onDownload }
           <button
             type="button"
             onClick={() => setKhacMo(true)}
-            className={`${nutCls} border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 bg-indigo-50/60 dark:bg-indigo-950/40`}
+            className={`${nutCls} border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 bg-blue-50/60 dark:bg-blue-950/40`}
           >
             <Shuffle className="w-3.5 h-3.5" />
             Câu trả lời khác ({tenNgan(tenKhac)})
@@ -400,14 +400,14 @@ export const AiNgoaiPanel: React.FC<Props> = ({ message, onPreview, onDownload }
 
       {/* Câu trả lời khác */}
       {khacMo && (khac || khacText || khacDang || khacLoi) && (
-        <div className="rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/40 dark:bg-indigo-950/20 p-3 space-y-2">
+        <div className="rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50/40 dark:bg-blue-950/20 p-3 space-y-2">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="flex items-center gap-1.5 font-bold text-indigo-900 dark:text-indigo-200 min-w-0">
+            <span className="flex items-center gap-1.5 font-bold text-blue-900 dark:text-blue-200 min-w-0">
               <Shuffle className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">Câu trả lời khác — {tenKhac}</span>
               {(khac?.tim_web ?? (khacDang && cfg?.tim_web)) && (
                 <span
-                  className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-xs font-bold uppercase bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-200 border-teal-200 dark:border-teal-800"
+                  className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800"
                   title="Model được tra cứu Internet để bổ sung thông tin mới"
                 >
                   <Globe className="w-3 h-3" />
@@ -478,7 +478,7 @@ export const AiNgoaiPanel: React.FC<Props> = ({ message, onPreview, onDownload }
                   />
                   {khacDang && khacStatus && (
                     <div className="mt-1.5 flex items-center gap-2 text-xs italic text-slate-500 dark:text-slate-400">
-                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
                       {khacStatus}
                     </div>
                   )}

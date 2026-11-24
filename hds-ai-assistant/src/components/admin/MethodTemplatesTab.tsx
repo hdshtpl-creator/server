@@ -139,13 +139,10 @@ export const MethodTemplatesTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="dau-trang">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-            Skill (mẫu phương pháp)
-          </h2>
-          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-            Dạy AI cách làm từng loại việc. Nhân viên chọn ở nút "Chọn skill" dưới khung Kiểm tra
+          <p>
+            Dạy AI cách làm từng loại việc. Nhân viên chọn ở nút "Chọn skill" trong ô soạn của Kiểm tra
             pháp lý; trong Hội thoại AI, tích "Mẫu phương pháp" để hệ thống tự tìm skill gần câu hỏi.
           </p>
         </div>
@@ -153,7 +150,7 @@ export const MethodTemplatesTab: React.FC = () => {
           <button
             type="button"
             onClick={() => void fetchMethods()}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl transition-colors"
+            className="nut nut-phu"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Cập nhật</span>
@@ -162,9 +159,9 @@ export const MethodTemplatesTab: React.FC = () => {
             <button
               type="button"
               onClick={() => setDangSoan(null)}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-hds-navy hover:bg-hds-navy-light text-white font-bold text-xs rounded-xl transition-colors"
+              className="nut nut-chinh"
             >
-              <Plus className="w-3.5 h-3.5 text-hds-gold" />
+              <Plus className="w-3.5 h-3.5" />
               <span>Thêm skill</span>
             </button>
           )}
@@ -173,7 +170,7 @@ export const MethodTemplatesTab: React.FC = () => {
 
       <section className="space-y-3.5">
         <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200 flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-hds-gold" />
+          <Sparkles className="w-4 h-4 text-hds-blue dark:text-blue-300" />
           <span>Đang dùng ({dangBat.length})</span>
         </h3>
         {dangBat.length === 0 ? (

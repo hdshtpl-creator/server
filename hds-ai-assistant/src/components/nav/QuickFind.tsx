@@ -4,7 +4,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CornerDownLeft, Search, X } from 'lucide-react';
-import { boDau, type NavArea, type NavItem } from './navData';
+import { boDau, VIEC_TAI_KHOAN, type NavArea, type NavItem } from './navData';
 
 type Hit = { it: NavItem; path: string; key: string };
 
@@ -29,6 +29,7 @@ export function QuickFind({
       });
     areas.forEach((a) => a.groups.forEach((g) => walk(g.items, [areas.length > 1 ? a.label : '', g.label])));
     if (settings) walk([settings], []);
+    walk(VIEC_TAI_KHOAN, ['Tài khoản']);
     return out;
   }, [areas, settings]);
 
@@ -117,7 +118,7 @@ export function QuickFind({
                   onPointerMove={() => i !== idx && setIdx(i)}
                   onClick={() => go(h)}
                 >
-                  <Icon className="hsb-ic" data-c={h.it.color} strokeWidth={1.75} aria-hidden="true" />
+                  <Icon className="hsb-ic" strokeWidth={1.75} aria-hidden="true" />
                   <span className="hqf-t">
                     <b>{h.it.label}</b>
                     {h.path && <small>{h.path}</small>}

@@ -40,6 +40,7 @@ import {
   Gavel,
   Swords,
   Languages,
+  Sparkles,
 } from 'lucide-react';
 import { nowLabel } from '../../utils/chung';
 import { khiKetThucPhien } from '../../utils/phien';
@@ -47,10 +48,45 @@ import { khiKetThucPhien } from '../../utils/phien';
 /** Ba công cụ tranh tụng / dịch (03/10/2026) — mỗi nút là một lượt /chat/stream
  *  với `mode` riêng, giống hệt nút "Phân tích pháp lý" nhưng đổi chế độ. Ô nhập
  *  trống thì gửi câu mặc định; phải có hồ sơ đính kèm hoặc chữ trong ô nhập. */
-/* Hàng công cụ dưới ô soạn: mỗi lúc chỉ một nút chính, các nút còn lại cùng một kiểu. */
-const NUT_CONG_CU = 'inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-50 transition-colors';
-const NUT_CHINH = `${NUT_CONG_CU} border border-hds-navy bg-hds-navy text-hds-gold hover:bg-hds-navy-light`;
-const NUT_PHU = `${NUT_CONG_CU} border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-hds-navy dark:text-blue-300 hover:border-hds-gold hover:bg-slate-200 dark:hover:bg-slate-800`;
+/* Trong ô soạn: thứ CHỌN kèm câu hỏi (skill, file mẫu, bộ mẫu) — nút nhạt. Dưới ô soạn: thứ
+   LÀM ngay — mỗi lúc chỉ một nút chính, các nút còn lại cùng một kiểu. */
+const NUT_CHINH = 'nut nut-chinh';
+const NUT_PHU = 'nut nut-phu';
+const NUT_CHON = 'nut nut-nhat';
+
+/** Cách dùng, hiện ở màn bắt đầu (thay danh sách 7 dòng căn giữa, 24/11/2026). */
+const HUONG_DAN: { icon: React.ComponentType<{ className?: string }>; ten: string; cach: string }[] = [
+  {
+    icon: Scale,
+    ten: 'Kiểm tra pháp lý',
+    cach: 'Đính kèm hồ sơ rồi hỏi, ví dụ: "Hợp đồng này có điểm nào trái quy định không?"',
+  },
+  {
+    icon: FilePlus2,
+    ten: 'Tạo file từ mẫu',
+    cach: 'Chọn file mẫu rồi bấm "Tạo file mẫu": AI thay thông tin chủ thể vào đúng file gốc.',
+  },
+  {
+    icon: Files,
+    ten: 'Tạo cả bộ hồ sơ',
+    cach: 'Bấm "Tạo bộ file" để AI tự lên danh sách văn bản, hoặc chọn bộ mẫu rồi bấm "Điền bộ này".',
+  },
+  {
+    icon: ListChecks,
+    ten: 'Đối chiếu, rà soát',
+    cach: 'So file của nhân viên với mẫu công ty, hoặc rà hợp đồng theo danh mục điều khoản bắt buộc.',
+  },
+  {
+    icon: Gavel,
+    ten: 'Tranh tụng, hợp đồng nước ngoài',
+    cach: 'Dự báo tranh tụng, chuẩn bị phiên toà, dịch và bản địa hoá. Cần hồ sơ hoặc mô tả vụ việc trước.',
+  },
+  {
+    icon: Sparkles,
+    ten: 'Làm theo quy trình của mình',
+    cach: 'Bấm "Chọn skill", chọn quy trình đã soạn rồi gửi hồ sơ.',
+  },
+];
 
 const CONG_CU_PHAP_LY: Array<{
   mode: Extract<ChatStreamMode, 'du_bao_tranh_tung' | 'chuan_bi_phien_toa' | 'dich_ban_dia_hoa'>;
@@ -148,7 +184,7 @@ const RaSoatModal: React.FC<{
       <div onClick={(e) => e.stopPropagation()} className="w-full max-w-4xl max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl">
         <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3 sticky top-0 bg-white dark:bg-slate-900 rounded-t-2xl">
           <div>
-            <h3 className="font-bold text-sm flex items-center gap-2"><ShieldAlert className="w-4 h-4 text-hds-gold" /> Rà soát rủi ro theo danh mục điều khoản</h3>
+            <h3 className="font-bold text-sm flex items-center gap-2"><ShieldAlert className="w-4 h-4 text-hds-blue dark:text-blue-300" /> Rà soát rủi ro theo danh mục điều khoản</h3>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Đối chiếu hợp đồng với danh mục điều khoản bắt buộc theo loại + ngưỡng bất thường theo luật (lãi suất, phạt, thử việc…). Mỗi mục: Đạt / Cảnh báo / Thiếu, giải thích, đề xuất sửa, căn cứ và đoạn luật trong kho.
             </p>
@@ -171,7 +207,7 @@ const RaSoatModal: React.FC<{
                 {loaiList.map((l) => <option key={l.ma} value={l.ma}>{l.ten}</option>)}
               </select>
             </label>
-            <button type="button" onClick={run} disabled={busy || fileId == null} className="px-4 py-2 rounded-lg bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-1.5 disabled:opacity-50">
+            <button type="button" onClick={run} disabled={busy || fileId == null} className="px-4 py-2 rounded-lg bg-hds-navy text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50">
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ListChecks className="w-4 h-4" />} Rà soát
             </button>
             {ketQua && (
@@ -191,7 +227,7 @@ const RaSoatModal: React.FC<{
               </div>
               <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
                 <table className="w-full text-xs">
-                  <thead className="bg-slate-50 dark:bg-slate-800 text-xs uppercase text-slate-500 dark:text-slate-400">
+                  <thead className="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400">
                     <tr>
                       <th className="text-left px-3 py-2 w-8">#</th>
                       <th className="text-left px-3 py-2">Mục</th>
@@ -216,7 +252,7 @@ const RaSoatModal: React.FC<{
                             {m.de_xuat && m.trang_thai !== 'dat' && <p><span className="font-semibold">Đề xuất:</span> {m.de_xuat}</p>}
                             {m.can_cu && <p className="text-xs text-slate-500 dark:text-slate-400">Căn cứ: {m.can_cu}</p>}
                             {m.can_cu_kho?.map((c, j) => (
-                              <p key={j} className="text-xs text-slate-500 dark:text-slate-400 border-l-2 border-hds-gold pl-2">
+                              <p key={j} className="text-xs text-slate-500 dark:text-slate-400 border-l-2 border-slate-300 dark:border-slate-600 pl-2">
                                 <span className="font-semibold">{c.title}{c.so_hieu ? ` (${c.so_hieu})` : ''}:</span> {c.trich}
                               </p>
                             ))}
@@ -419,7 +455,8 @@ export const LegalCheckWorkspace: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // Chưa có tin nào thì đứng ở đầu màn bắt đầu (điện thoại: cao hơn khung).
+    if (messages.length) bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
   useEffect(() => {
@@ -864,19 +901,11 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
 
   return (
     <div className="flex-1 flex flex-col min-h-0 mx-auto w-full max-w-[1000px] px-3 sm:px-4">
-      {/* Đầu trang */}
-      <div className="py-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
-        <div className="w-9 h-9 rounded-xl bg-hds-navy flex items-center justify-center shrink-0">
-          <Scale className="w-5 h-5 text-hds-gold" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-bold text-hds-navy dark:text-blue-200">
-            Kiểm tra pháp lý &amp; tạo file mẫu
-          </h2>
-          <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
-            Tải hồ sơ khách gửi lên để AI đối chiếu luật, án lệ, bản án đã học — rồi tạo file từ mẫu chuẩn của HDS.
-          </p>
-        </div>
+      {/* Đầu trang: chỉ còn hai nút phiên, tên trang đã có trên thanh tiêu đề */}
+      <div className="pt-3 flex items-center justify-between gap-3">
+        <p className="min-w-0 truncate text-sm text-slate-600 dark:text-slate-400">
+          <span className="hidden md:inline">Đối chiếu hồ sơ khách với luật, án lệ, bản án đã học; tạo file từ mẫu chuẩn của HDS.</span>
+        </p>
         {/* Phiên: mô hình nhiều hội thoại như tab Hội thoại AI. Mở lại phiên
             cũ là bot đọc lại toàn bộ diễn biến và trả lời tiếp. */}
         <div className="relative shrink-0 flex items-center gap-1.5">
@@ -884,7 +913,8 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
             type="button"
             onClick={newSession}
             disabled={busy}
-            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-hds-navy hover:bg-hds-navy-light text-white transition-colors disabled:opacity-50"
+            className="nut nut-phu"
+            aria-label="Phiên mới"
             title="Bắt đầu phiên kiểm tra mới (phiên đang mở vẫn còn trong Phiên trước)"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -897,7 +927,9 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
               setSessionsOpen(next);
               if (next) void refreshSessions();
             }}
-            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 border border-blue-200 dark:border-slate-700 transition-colors"
+            className="nut nut-phu"
+            aria-label="Phiên trước"
+            aria-expanded={sessionsOpen}
             title="Mở lại một phiên kiểm tra trước đây"
           >
             <History className="w-3.5 h-3.5" />
@@ -961,23 +993,27 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
       {/* Danh sách tin nhắn */}
       <div className="flex-1 overflow-y-auto py-4 no-scrollbar">
         {messages.length === 0 && (
-          <div className="h-full flex flex-col items-center justify-center text-center gap-3 text-slate-600 dark:text-slate-400">
-            <Scale className="w-10 h-10 text-hds-gold" />
-            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-              Bắt đầu bằng cách tải hồ sơ lên hoặc đặt câu hỏi
+          <div className="min-h-full flex flex-col justify-center py-4">
+            <h2 className="text-2xl sm:text-[1.75rem] font-semibold tracking-tight text-hds-navy dark:text-white text-balance">
+              Đính kèm hồ sơ hoặc mô tả việc cần kiểm tra
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+              Nhận .docx, .pdf, ảnh scan. File chỉ dùng trong hội thoại này, tự xoá sau 6 giờ, không vào kho tri thức.
             </p>
-            <ul className="text-xs space-y-1 max-w-md">
-              <li>1. Bấm kẹp giấy để đính kèm hồ sơ khách gửi (.docx, .pdf, ảnh scan).</li>
-              <li>2. Yêu cầu phân tích: "Hợp đồng này có điểm nào trái quy định không?"</li>
-              <li>3. Chọn mẫu ở nút "Chọn file mẫu" rồi bấm "Tạo file mẫu" — AI thay chủ thể vào đúng file gốc.</li>
-              <li>4. Hoặc bấm "Tạo bộ file" — AI tự lên danh sách văn bản (nghiệm thu, đề nghị thanh toán các đợt…) và soạn từng file từ hồ sơ.</li>
-              <li>5. Chọn "Bộ mẫu" (nhóm .docx tải lên ở Quản trị → Bộ mẫu hồ sơ) rồi "Điền bộ này" — AI điền thông tin khách vào từng file của bộ.</li>
-              <li>6. Muốn AI làm đúng quy trình của mình: bấm "Chọn skill", chọn skill đã soạn rồi gửi hồ sơ.</li>
-              <li>7. Vụ tranh chấp / hợp đồng nước ngoài: "Dự báo tranh tụng", "Chuẩn bị phiên toà" hoặc "Dịch &amp; bản địa hoá" — đính kèm hồ sơ hoặc mô tả vụ việc trước.</li>
-            </ul>
-            <p className="text-xs italic">
-              File đính kèm chỉ dùng trong hội thoại này, tự xoá sau 6 giờ, không vào kho tri thức.
-            </p>
+            <dl className="mt-6 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+              {HUONG_DAN.map((h) => {
+                const Icon = h.icon;
+                return (
+                  <div key={h.ten} className="flex items-start gap-3">
+                    <Icon className="w-4.5 h-4.5 mt-0.5 shrink-0 text-hds-blue dark:text-blue-300" />
+                    <div className="min-w-0">
+                      <dt className="text-sm font-semibold text-slate-900 dark:text-slate-100">{h.ten}</dt>
+                      <dd className="mt-0.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{h.cach}</dd>
+                    </div>
+                  </div>
+                );
+              })}
+            </dl>
           </div>
         )}
         {messages.map((m) => (
@@ -1045,25 +1081,8 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
       )}
 
       {/* Ô nhập + nút */}
-      <form onSubmit={handleAsk} className="pb-2">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-sm p-2 flex items-end gap-2">
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading || busy}
-            className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-hds-navy hover:bg-hds-soft dark:hover:bg-slate-800 disabled:opacity-50 transition-colors shrink-0"
-            title="Đính kèm hồ sơ (.docx, .pdf, ảnh scan…) — dùng xong bỏ, không vào kho"
-          >
-            {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Paperclip className="w-5 h-5" />}
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            accept={acceptExts}
-            className="hidden"
-            onChange={(e) => void handleUpload(e.target.files)}
-          />
+      <form onSubmit={handleAsk} className="pb-3">
+        <div className="relative rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/60 shadow-md focus-within:border-hds-blue focus-within:ring-2 focus-within:ring-hds-blue/20 transition-colors">
           <textarea
             ref={textareaRef}
             value={input}
@@ -1080,123 +1099,50 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
                 ? 'AI sẽ làm theo skill đang chọn — đính kèm hồ sơ rồi gửi, hoặc mô tả thêm yêu cầu…'
                 : 'Mô tả yêu cầu: kiểm tra điểm nào, hoặc thông tin chủ thể cần điền vào mẫu…'
             }
-            className="flex-1 resize-none bg-transparent text-sm leading-relaxed focus:outline-none dark:text-slate-100 max-h-40"
+            aria-label="Yêu cầu gửi tới trợ lý"
+            className="block w-full px-4 pt-3 pb-1 resize-none bg-transparent text-sm leading-relaxed text-slate-900 dark:text-slate-100 focus:outline-none"
             disabled={busy}
           />
-          {/* Đang chạy thì đây là nút DỪNG. Quan trọng nhất ở tab này: lượt
-              "Tạo bộ file" có thể chạy vài phút, không có lối thoát thì người
-              dùng chỉ còn cách ngồi chờ hoặc tải lại trang. */}
-          {busy ? (
+          <div className="flex flex-wrap items-center gap-x-0.5 gap-y-1 px-2 pb-2">
             <button
               type="button"
-              onClick={handleStop}
-              className="p-2.5 rounded-xl bg-hds-red text-white hover:bg-red-700 transition-colors shrink-0"
-              title="Dừng lượt đang chạy"
-              aria-label="Dừng lượt đang chạy"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading || busy}
+              className="nut nut-nhat"
+              aria-label="Đính kèm hồ sơ"
+              title="Đính kèm hồ sơ (.docx, .pdf, ảnh scan…) — dùng xong bỏ, không vào kho"
             >
-              <Square className="w-5 h-5 fill-current" />
+              {uploading ? <Loader2 className="animate-spin" /> : <Paperclip />}
+              <span className="hidden sm:inline">Đính kèm</span>
             </button>
-          ) : (
-            <button
-              type="submit"
-              disabled={uploading || !(input.trim() || cauTheoSkill)}
-              className="p-2.5 rounded-xl bg-hds-navy text-hds-gold hover:bg-hds-navy-light disabled:opacity-50 transition-colors shrink-0"
-              title={uploading ? 'Đang đọc file đính kèm — chờ một chút' : 'Phân tích pháp lý (Enter)'}
-            >
-              <Send className="w-5 h-5" />
-            </button>
-          )}
-        </div>
-
-        {/* Menu chọn file mẫu — ngay dưới khung chat theo yêu cầu */}
-        <div className="mt-2 relative">
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept={acceptExts}
+              className="hidden"
+              onChange={(e) => void handleUpload(e.target.files)}
+            />
             <SkillPicker
               selected={selectedSkill}
               onSelect={chonSkill}
               disabled={busy || uploading}
-              nutClass={NUT_PHU}
+              nutClass={NUT_CHON}
             />
             <button
               type="button"
               onClick={() => setTemplateOpen((v) => !v)}
-              className={NUT_PHU}
+              className={`${NUT_CHON} ${selectedTemplate ? 'nut-dang-chon' : ''}`}
               aria-expanded={templateOpen}
             >
-              <FilePlus2 className="w-3.5 h-3.5 text-hds-gold" />
+              <FilePlus2 />
               {selectedTemplate ? (
-                <span className="max-w-[260px] truncate">{selectedTemplate.title}</span>
+                <span className="max-w-[220px] truncate">{selectedTemplate.title}</span>
               ) : (
                 'Chọn file mẫu'
               )}
               {templateOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
-            <button
-              type="button"
-              onClick={handleFillTemplate}
-              disabled={busy || uploading || !selectedTemplate || !selectedTemplate.fillable}
-              className={selectedTemplate ? NUT_CHINH : NUT_PHU}
-              title={
-                selectedTemplate && !selectedTemplate.fillable
-                  ? 'Mẫu này không phải .docx nên chưa điền tự động được'
-                  : 'AI thay thông tin chủ thể vào đúng file mẫu gốc'
-              }
-            >
-              <FilePlus2 className="w-3.5 h-3.5" />
-              Tạo file mẫu
-            </button>
-            <button
-              type="button"
-              onClick={handleMakeFiles}
-              disabled={busy || uploading}
-              className={selectedTemplate ? NUT_PHU : NUT_CHINH}
-              title="AI đọc hồ sơ đính kèm, tự lên danh sách văn bản (nghiệm thu, đề nghị thanh toán các đợt…) rồi tạo từng file — khuôn lấy từ mẫu đã chọn hoặc file .docx đã tải lên"
-            >
-              <Files className="w-3.5 h-3.5" />
-              Tạo bộ file
-            </button>
-            <button
-              type="button"
-              onClick={handleCheckTemplate}
-              disabled={busy || uploading || !selectedTemplate}
-              className={NUT_PHU}
-              title="AI so file nhân viên đính kèm với mẫu đã chọn: mục nào thiếu, mục nào khác mẫu, lỗi thể thức"
-            >
-              <ListChecks className="w-3.5 h-3.5" />
-              Đối chiếu với mẫu
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (!attachments.some((a) => a.id != null)) {
-                  showToast('Đính kèm hợp đồng (.docx/.pdf) trước, đợi đọc xong rồi bấm Rà soát rủi ro.', 'info');
-                  return;
-                }
-                setRaSoatOpen(true);
-              }}
-              disabled={busy || uploading}
-              className={NUT_PHU}
-              title="Đối chiếu hợp đồng đính kèm với danh mục điều khoản bắt buộc theo loại + ngưỡng bất thường theo luật; xuất báo cáo Word"
-            >
-              <ShieldAlert className="w-3.5 h-3.5" />
-              Rà soát rủi ro
-            </button>
-            {CONG_CU_PHAP_LY.map((cc) => {
-              const Icon = cc.icon;
-              return (
-                <button
-                  key={cc.mode}
-                  type="button"
-                  onClick={() => handleCongCu(cc)}
-                  disabled={busy || uploading}
-                  className={NUT_PHU}
-                  title={cc.title}
-                >
-                  <Icon className="w-3.5 h-3.5 text-hds-gold" />
-                  {cc.label}
-                </button>
-              );
-            })}
             {selectedTemplate && (
               <button
                 type="button"
@@ -1213,18 +1159,34 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
               onFileIdsChange={setBoMauFileIds}
               onFillNow={handleMakeFiles}
               disabled={busy || uploading}
-              direction="up"
             />
-            <span className="text-xs text-slate-600 dark:text-slate-400 ml-auto hidden xl:inline">
-              Mẹo: đặt {'{{ten_ben_a}}'} trong file mẫu để điền chính xác tuyệt đối.
+            <span className="ml-auto flex items-center">
+              {/* Đang chạy thì đây là nút DỪNG. Quan trọng nhất ở tab này: lượt
+                  "Tạo bộ file" có thể chạy vài phút, không có lối thoát thì người
+                  dùng chỉ còn cách ngồi chờ hoặc tải lại trang. */}
+              {busy ? (
+                <button
+                  type="button"
+                  onClick={handleStop}
+                  className="w-9 h-9 grid place-items-center rounded-xl bg-hds-red text-white hover:bg-red-700 transition-colors shrink-0"
+                  title="Dừng lượt đang chạy"
+                  aria-label="Dừng lượt đang chạy"
+                >
+                  <Square className="w-4 h-4 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={uploading || !(input.trim() || cauTheoSkill)}
+                  aria-label="Gửi"
+                  className="w-9 h-9 grid place-items-center rounded-xl bg-hds-navy text-white hover:bg-hds-navy-light dark:bg-blue-600 dark:hover:bg-blue-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 disabled:cursor-not-allowed transition-colors shrink-0"
+                  title={uploading ? 'Đang đọc file đính kèm — chờ một chút' : 'Phân tích pháp lý (Enter)'}
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              )}
             </span>
           </div>
-          {selectedSkill && (
-            <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
-              Skill áp cho câu gửi, Tạo bộ file, Đối chiếu với mẫu, Dự báo tranh tụng, Chuẩn bị
-              phiên toà, Dịch. Không áp cho Tạo file mẫu và Rà soát rủi ro.
-            </p>
-          )}
 
           {templateOpen && (
             <div className="absolute bottom-full mb-2 left-0 w-full sm:w-[480px] max-h-72 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg z-30 p-2 animate-fade-in">
@@ -1294,6 +1256,87 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
                 </ul>
               )}
             </div>
+          )}
+        </div>
+
+        {/* Việc làm ngay với hồ sơ đang đính kèm */}
+        <div className="mt-2">
+          <div className="flex sm:flex-wrap items-center gap-1.5 max-sm:overflow-x-auto no-scrollbar mep-mo">
+            <button
+              type="button"
+              onClick={handleFillTemplate}
+              disabled={busy || uploading || !selectedTemplate || !selectedTemplate.fillable}
+              className={selectedTemplate ? NUT_CHINH : NUT_PHU}
+              title={
+                selectedTemplate && !selectedTemplate.fillable
+                  ? 'Mẫu này không phải .docx nên chưa điền tự động được'
+                  : 'AI thay thông tin chủ thể vào đúng file mẫu gốc'
+              }
+            >
+              <FilePlus2 className="w-3.5 h-3.5" />
+              Tạo file mẫu
+            </button>
+            <button
+              type="button"
+              onClick={handleMakeFiles}
+              disabled={busy || uploading}
+              className={selectedTemplate ? NUT_PHU : NUT_CHINH}
+              title="AI đọc hồ sơ đính kèm, tự lên danh sách văn bản (nghiệm thu, đề nghị thanh toán các đợt…) rồi tạo từng file — khuôn lấy từ mẫu đã chọn hoặc file .docx đã tải lên"
+            >
+              <Files className="w-3.5 h-3.5" />
+              Tạo bộ file
+            </button>
+            <button
+              type="button"
+              onClick={handleCheckTemplate}
+              disabled={busy || uploading || !selectedTemplate}
+              className={NUT_PHU}
+              title="AI so file nhân viên đính kèm với mẫu đã chọn: mục nào thiếu, mục nào khác mẫu, lỗi thể thức"
+            >
+              <ListChecks className="w-3.5 h-3.5" />
+              Đối chiếu với mẫu
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!attachments.some((a) => a.id != null)) {
+                  showToast('Đính kèm hợp đồng (.docx/.pdf) trước, đợi đọc xong rồi bấm Rà soát rủi ro.', 'info');
+                  return;
+                }
+                setRaSoatOpen(true);
+              }}
+              disabled={busy || uploading}
+              className={NUT_PHU}
+              title="Đối chiếu hợp đồng đính kèm với danh mục điều khoản bắt buộc theo loại + ngưỡng bất thường theo luật; xuất báo cáo Word"
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              Rà soát rủi ro
+            </button>
+            {CONG_CU_PHAP_LY.map((cc) => {
+              const Icon = cc.icon;
+              return (
+                <button
+                  key={cc.mode}
+                  type="button"
+                  onClick={() => handleCongCu(cc)}
+                  disabled={busy || uploading}
+                  className={NUT_PHU}
+                  title={cc.title}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  {cc.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1.5 hidden xl:block text-xs text-slate-500 dark:text-slate-400">
+            Mẹo: đặt {'{{ten_ben_a}}'} trong file mẫu để điền chính xác tuyệt đối.
+          </p>
+          {selectedSkill && (
+            <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
+              Skill áp cho câu gửi, Tạo bộ file, Đối chiếu với mẫu, Dự báo tranh tụng, Chuẩn bị
+              phiên toà, Dịch. Không áp cho Tạo file mẫu và Rà soát rủi ro.
+            </p>
           )}
         </div>
       </form>

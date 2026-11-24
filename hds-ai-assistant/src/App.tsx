@@ -32,14 +32,20 @@ const LegalCheckWorkspace = React.lazy(() =>
 );
 
 const MainContent: React.FC = () => {
-  const { activeView, isAuthenticated, isBootstrapping, currentUser } = useApp();
+  const { activeView, adminTab, isAuthenticated, isBootstrapping, currentUser } = useApp();
   const [menuMo, setMenuMo] = React.useState(false);
   const dongMenu = React.useCallback(() => setMenuMo(false), []);
+  // Sang trang khác thì về đầu trang: phần cuộn dùng chung, không đặt lại thì mở trang mới
+  // đã nằm giữa chừng.
+  const cuon = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    cuon.current?.scrollTo({ top: 0 });
+  }, [activeView, adminTab]);
 
   // Đang khôi phục phiên từ token đã lưu — tránh chớp màn hình đăng nhập khi F5
   if (isBootstrapping) {
     return (
-      <div className="min-h-screen bg-hds-navy flex flex-col items-center justify-center gap-3 text-blue-100">
+      <div className="min-h-screen bg-hds-navy-dark dark:bg-slate-950 flex flex-col items-center justify-center gap-3 text-blue-100">
         <Loader2 className="w-8 h-8 animate-spin text-hds-gold" />
         <p className="text-sm">Đang khôi phục phiên đăng nhập…</p>
       </div>
@@ -64,7 +70,7 @@ const MainContent: React.FC = () => {
   // sau đó tắt cờ, trang dựng lại đầy đủ và nạp dữ liệu như thường.
   if (currentUser?.must_change_password) {
     return (
-      <div className="min-h-screen bg-hds-navy flex flex-col text-slate-900 dark:text-slate-100 font-sans antialiased">
+      <div className="min-h-screen bg-hds-navy-dark dark:bg-slate-950 flex flex-col text-slate-900 dark:text-slate-100 font-sans antialiased">
         <ToastContainer />
         <ChangePasswordModal isOpen forced onClose={() => {}} />
       </div>
@@ -80,14 +86,15 @@ const MainContent: React.FC = () => {
 
   // Menu trái (24/11/2026) thay 4 tab giữa thanh trên + dải tab Quản trị. Trên máy tính
   // là cột cố định; màn hẹp là ngăn kéo, mở bằng nút ☰ trên thanh trên cùng.
+  // Bố cục khung + lớp .khung*: components/nav/app-sidebar.css.
   return (
-    <div className="min-h-screen bg-hds-soft dark:bg-slate-950 flex text-slate-900 dark:text-slate-100 font-sans antialiased">
+    <div className="khung text-slate-900 dark:text-slate-100 font-sans antialiased">
       <AppSidebar open={menuMo} onClose={dongMenu} />
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="khung-giay">
         {/* Deploy bản mới mà tab này còn chạy bản cũ → dải vàng mời tải lại */}
         <BanMoiBanner />
         <Header menuMo={menuMo} onMoMenu={() => setMenuMo(true)} />
-        <div className="flex-1 flex flex-col min-h-0">
+        <div className="khung-cuon" ref={cuon}>
           {showAdmin ? (
             <React.Suspense
               fallback={

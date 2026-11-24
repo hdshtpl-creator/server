@@ -204,7 +204,7 @@ function dungCay(
       if (listItems.length && wasOrdered !== listOrdered) flushList(`${key}-sw`);
       listItems.push(
         <li key={key} className={listOrdered ? '' : 'flex gap-2'}>
-          {!listOrdered && <span className="text-hds-gold shrink-0 select-none">•</span>}
+          {!listOrdered && <span className="text-slate-400 shrink-0 select-none">•</span>}
           <span className="min-w-0">{renderInline(body, key, onCitationClick, validSources)}</span>
         </li>,
       );
@@ -233,7 +233,7 @@ function dungCay(
 
     if (trimmed.startsWith('>')) {
       rendered.push(
-        <blockquote key={key} className="border-l-2 border-hds-gold pl-3 my-1.5 text-slate-600 dark:text-slate-400 italic">
+        <blockquote key={key} className="border-l-2 border-slate-300 dark:border-slate-600 pl-3 my-1.5 text-slate-600 dark:text-slate-400 italic">
           {renderInline(trimmed.replace(/^>\s?/, ''), key, onCitationClick, validSources)}
         </blockquote>,
       );

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { ConversationSidebar } from './ConversationSidebar';
-import { ChatMessageItem } from './ChatMessageItem';
+import { GhiChuPanel } from './GhiChuPanel';
+import { ChatMessageItem, DauTroLy } from './ChatMessageItem';
 import { BoMauPicker } from './BoMauPicker';
 import * as api from '../../api';
 import type { BoMau, BrowseDocument, MatterAlerts, MethodTemplate, TempAttachment } from '../../types';
@@ -11,20 +11,19 @@ import {
   Send,
   Square,
   Paperclip,
-  Sliders,
   FileText,
   X,
   Loader2,
-  Sparkles,
   AlertCircle,
   AlertTriangle,
-  Bot,
-  Cpu,
   BookOpen,
   Check,
   Search,
   AlarmClock,
-  PanelLeft,
+  Gavel,
+  Scale,
+  Hourglass,
+  type LucideIcon,
 } from 'lucide-react';
 import { nowLabel } from '../../utils/chung';
 import { layPhien, khiKetThucPhien } from '../../utils/phien';
@@ -33,9 +32,39 @@ import { layPhien, khiKetThucPhien } from '../../utils/phien';
 /** Lời chào cho tài khoản KHÔNG được đính kèm (khách chưa được bật 'dinh_kem').
  *  Lời chào mặc định ở AppContext mời "kéo thả tài liệu" — nói vậy với người
  *  không có nút đính kèm là hứa một thứ màn hình không có. */
+const WELCOME_DINH_KEM =
+  'Đặt câu hỏi pháp lý, hoặc kéo thả tài liệu vào khung chat (hợp đồng, PDF, ảnh chụp giấy tờ) ' +
+  'để trợ lý đọc rồi trả lời. File đính kèm chỉ dùng trong cuộc trò chuyện này, không vào kho tri thức.';
 const WELCOME_KHONG_DINH_KEM =
   'Xin chào! Tôi là Trợ lý AI của HDS Law Firm. Hãy đặt câu hỏi pháp lý — mô tả càng rõ ' +
   'tình huống (bên nào, việc gì, thời điểm nào) thì câu trả lời càng sát.';
+
+/** Câu gợi ý ở màn bắt đầu. Bấm là điền vào ô soạn để người dùng sửa rồi tự gửi, không gửi
+ *  thay. Chỉ là câu HỎI mẫu — đừng viết sẵn số điều khoản hay con số pháp lý ở đây. */
+const GOI_Y: { icon: LucideIcon; ten: string; cau: string; noiBo?: boolean; dinhKem?: boolean }[] = [
+  {
+    icon: Scale,
+    ten: 'Tra cứu quy định',
+    cau: 'Điều kiện chuyển nhượng phần vốn góp trong công ty TNHH hai thành viên trở lên?',
+  },
+  {
+    icon: Hourglass,
+    ten: 'Thời hiệu, thời hạn',
+    cau: 'Thời hiệu khởi kiện tranh chấp hợp đồng thương mại là bao lâu?',
+  },
+  {
+    icon: Gavel,
+    ten: 'Tìm bản án',
+    cau: 'Tìm các bản án về tranh chấp hợp đồng chuyển nhượng quyền sử dụng đất',
+    noiBo: true,
+  },
+  {
+    icon: FileText,
+    ten: 'Đọc tài liệu đính kèm',
+    cau: 'Chỉ ra các điểm rủi ro trong hợp đồng tôi đính kèm',
+    dinhKem: true,
+  },
+];
 
 /**
  * Tay cầm cắt lượt trả lời đang chạy — để Ở MỨC MODULE, không phải useRef.
@@ -77,8 +106,7 @@ export const ChatLayout: React.FC = () => {
     removeNote,
     setActiveView,
     setAdminTab,
-    isSidebarOpen,
-    setSidebarOpen,
+    ghiChuMo,
   } = useApp();
 
   const [inputQuestion, setInputQuestion] = useState('');
@@ -200,6 +228,11 @@ export const ChatLayout: React.FC = () => {
     ganDayRef.current = true;
     const el = scrollBoxRef.current;
     if (!el) return;
+    // Màn bắt đầu cao hơn khung (điện thoại): đứng ở đầu, đừng nhảy xuống đáy.
+    if (msgs.every((m) => m.id.startsWith('welcome-'))) {
+      el.scrollTo({ top: 0 });
+      return;
+    }
     // Trong lúc stream: 'auto' (nhảy ngay). 'smooth' ở mỗi mẩu chữ là hàng
     // chục hoạt cảnh chồng nhau, khung giật và đôi khi dừng lưng chừng.
     el.scrollTo({ top: el.scrollHeight, behavior: isChatStreaming ? 'auto' : 'smooth' });
@@ -646,15 +679,19 @@ export const ChatLayout: React.FC = () => {
   };
 
   const messages = activeConversation?.messages ?? [];
-  const hasConversation = messages.length > 0;
+  // Cuộc mới chỉ có lời chào dựng sẵn (AppContext) → hiện màn bắt đầu thay cho bong bóng chào.
+  const chuaHoi = messages.every((m) => m.id.startsWith('welcome-'));
+  const goiY = GOI_Y.filter((g) => (!g.noiBo || !isClient) && (!g.dinhKem || canUpload));
+  const dienCau = (cau: string) => {
+    setInputQuestion(cau);
+    textareaRef.current?.focus();
+  };
   const visibleSourceDocs = sourceDocs;
 
   return (
-    <div className="flex w-full h-[calc(100dvh-4rem)] bg-hds-soft dark:bg-slate-950 overflow-hidden">
-      <ConversationSidebar />
-
+    <div className="relative flex flex-1 w-full min-h-0 overflow-hidden">
       <main
-        className="relative flex-1 flex flex-col h-full bg-white dark:bg-slate-900 min-w-0"
+        className="relative flex-1 flex flex-col min-h-0 min-w-0"
         onDragEnter={(e) => {
           if (!canUpload || !e.dataTransfer?.types?.includes('Files')) return;
           dragDepthRef.current += 1;
@@ -679,117 +716,6 @@ export const ChatLayout: React.FC = () => {
             </span>
           </div>
         )}
-        {/* Thanh công cụ trên cùng */}
-        <div className="border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {/* Danh sách hội thoại trên màn hẹp. Trước 24/11/2026 nút này nằm ở thanh
-                trên cùng; chỗ đó nay là nút ☰ mở menu trái nên chuyển vào đây. */}
-            <button
-              onClick={() => setSidebarOpen(!isSidebarOpen)}
-              className="lg:hidden w-9 h-9 -ml-1 grid place-items-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
-              aria-label={isSidebarOpen ? 'Đóng danh sách hội thoại' : 'Mở danh sách hội thoại'}
-              aria-expanded={isSidebarOpen}
-              title="Danh sách hội thoại"
-            >
-              <PanelLeft className="w-5 h-5" />
-            </button>
-            <h2 className="font-bold text-sm text-slate-800 dark:text-slate-100 truncate">
-              {activeConversation?.title || 'Cuộc trò chuyện'}
-            </h2>
-
-            {attachments.length > 0 && (
-              <span className="hidden sm:flex items-center gap-1 bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 border border-blue-300 dark:border-blue-800 text-xs px-2.5 py-1 rounded-full shrink-0">
-                <FileText className="w-3.5 h-3.5 shrink-0" />
-                <span className="font-medium">
-                  {attachments.length} file đính kèm
-                </span>
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Hạn mức câu hỏi — chỉ hiện với tài khoản khách hàng */}
-            {isClient && quota && (
-              <span className="text-xs font-semibold px-2.5 py-1 rounded-lg border bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800">
-                Đã dùng {quota.used}/{quota.limit} lượt tháng này
-              </span>
-            )}
-
-            {/* Mẫu phương pháp phân tích */}
-            {!isClient && methodTemplates.length > 0 && (
-              <label
-                htmlFor="use-method-checkbox"
-                className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs cursor-pointer select-none"
-                title={methodTemplates.map((m) => m.case_type).join(' • ')}
-              >
-                <input
-                  id="use-method-checkbox"
-                  type="checkbox"
-                  checked={useMethod}
-                  onChange={(e) => setUseMethod(e.target.checked)}
-                  className="w-4 h-4 accent-hds-navy cursor-pointer"
-                />
-                <Sliders className="w-3.5 h-3.5 text-hds-navy dark:text-blue-400" />
-                <span className="font-semibold text-slate-700 dark:text-slate-300 hidden lg:inline">
-                  Mẫu phương pháp
-                </span>
-              </label>
-            )}
-
-            {!isClient && (
-              <BoMauPicker
-                selected={selectedBoMau}
-                selectedFileIds={boMauFileIds}
-                onSelect={setSelectedBoMau}
-                onFileIdsChange={setBoMauFileIds}
-                onFillNow={handleFillBoMau}
-                disabled={isChatStreaming || uploading}
-                direction="down"
-                align="right"
-              />
-            )}
-
-            {!isClient && (
-              <button
-                type="button"
-                onClick={openSourcePicker}
-                disabled={isChatStreaming}
-                className={`flex items-center gap-1.5 font-semibold text-xs px-3 py-1.5 rounded-xl border transition-colors disabled:opacity-50 ${
-                  selectedSourceIds.length > 0
-                    ? 'bg-blue-50 dark:bg-blue-950/60 text-hds-navy dark:text-blue-200 border-blue-300 dark:border-blue-800'
-                    : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
-                title="Giới hạn câu trả lời trong các tài liệu đã chọn"
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span className="hidden lg:inline">
-                  {selectedSourceIds.length > 0
-                    ? `Nguồn đã chọn (${selectedSourceIds.length})`
-                    : 'Chọn nguồn'}
-                </span>
-              </button>
-            )}
-
-            {canUpload && (
-              <button
-                id="chat-upload-btn"
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={!canUpload || uploading}
-                className="flex items-center gap-1.5 bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 font-semibold text-xs px-3 py-1.5 rounded-xl border border-blue-200 dark:border-slate-700 hover:bg-blue-100 dark:hover:bg-slate-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                title="Đính kèm file cho bot đọc — mọi định dạng, không vào kho tri thức"
-              >
-                {uploading ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Paperclip className="w-3.5 h-3.5" />
-                )}
-                <span className="hidden lg:inline">Đính kèm file</span>
-              </button>
-            )}
-          </div>
-        </div>
-
         {/* Dải báo lỗi */}
         {errorMessage && (
           <div className="bg-red-50 dark:bg-red-950/50 border-b border-red-200 dark:border-red-900 px-4 py-2 text-xs text-red-800 dark:text-red-200 flex items-start justify-between gap-3 shrink-0">
@@ -808,7 +734,7 @@ export const ChatLayout: React.FC = () => {
         )}
 
         {hanVuViec && hanVuViec.urgent > 0 && !anHanVuViec && (
-          <div className="shrink-0 mx-3 sm:mx-4 mt-2 flex items-start gap-2 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+          <div className="shrink-0 flex items-start gap-2 border-b border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-4 lg:px-6 py-2 text-xs text-amber-900 dark:text-amber-200">
             <AlarmClock className="w-4 h-4 shrink-0 mt-px" />
             <div className="flex-1 min-w-0">
               <span className="font-bold">
@@ -859,9 +785,43 @@ export const ChatLayout: React.FC = () => {
         <div
           ref={scrollBoxRef}
           onScroll={handleScrollBox}
-          className="flex-1 overflow-y-auto min-h-0"
+          className="flex-1 overflow-y-auto min-h-0 pb-8"
         >
-          {hasConversation ? (
+          {chuaHoi ? (
+            <div className="min-h-full flex flex-col items-center justify-center px-4 py-8">
+              <div className="w-full max-w-3xl">
+                <h2 className="text-2xl sm:text-[1.75rem] font-semibold tracking-tight text-hds-navy dark:text-white text-balance">
+                  Hôm nay cần tra cứu gì?
+                </h2>
+                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                  {canUpload ? WELCOME_DINH_KEM : WELCOME_KHONG_DINH_KEM}
+                </p>
+                <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
+                  {goiY.map((g) => {
+                    const Icon = g.icon;
+                    return (
+                      <button
+                        key={g.ten}
+                        type="button"
+                        onClick={() => dienCau(g.cau)}
+                        className="group flex items-start gap-3 text-left p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-800 hover:bg-blue-50/60 dark:hover:bg-slate-800/60 transition-colors"
+                      >
+                        <Icon className="w-4.5 h-4.5 mt-0.5 shrink-0 text-hds-blue dark:text-blue-300" strokeWidth={1.75} />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            {g.ten}
+                          </span>
+                          <span className="block mt-0.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                            {g.cau}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          ) : (
             messages.map((msg) => (
               <ChatMessageItem
                 key={msg.id}
@@ -877,30 +837,16 @@ export const ChatLayout: React.FC = () => {
                 removeNote={removeNote}
               />
             ))
-          ) : (
-            <div className="h-full flex flex-col items-center justify-center p-8 text-center">
-              <Sparkles className="w-12 h-12 text-hds-navy dark:text-blue-400 mb-3 opacity-40" />
-              <h3 className="font-bold text-slate-700 dark:text-slate-200 text-base">
-                Trợ lý AI Pháp lý HDS
-              </h3>
-              <p className="text-xs max-w-sm mt-1 text-slate-500 dark:text-slate-400">
-                {canUpload
-                  ? 'Đặt câu hỏi pháp lý hoặc kéo thả tài liệu vào đây để tra cứu điều khoản, hợp đồng và tiền lệ tư vấn của HDS.'
-                  : 'Đặt câu hỏi pháp lý để tra cứu điều khoản, hợp đồng và tiền lệ tư vấn của HDS.'}
-              </p>
-            </div>
           )}
 
           {isChatStreaming && !messages.some((message) => message.isStreaming) && (
-            <div className="py-5 px-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <div className="py-5 px-4 sm:px-6">
               <div className="max-w-3xl mx-auto flex items-start gap-3.5">
                 {/* Avatar trợ lý — giống hệt tin nhắn thật để nhìn ra ngay là bot đang soạn */}
-                <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-sm bg-hds-navy text-hds-gold border border-hds-gold/40">
-                  <Bot className="w-4 h-4" />
-                </div>
+                <DauTroLy />
                 <div className="min-w-0 pt-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                    <span className="font-semibold text-sm text-slate-900 dark:text-slate-100">
                       Trợ lý AI HDS
                     </span>
                     <span className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
@@ -922,7 +868,7 @@ export const ChatLayout: React.FC = () => {
         </div>
 
         {/* Ô nhập */}
-        <div className="p-3 sm:p-4 border-t border-slate-200 dark:border-slate-800 shrink-0">
+        <div className="relative px-3 sm:px-4 pb-3 pt-1 shrink-0 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-gradient-to-t before:from-white dark:before:from-slate-900 before:to-transparent">
           <form onSubmit={handleSendMessage} className="max-w-3xl mx-auto space-y-2">
             {/* File đang đính kèm — hiện ngay trên ô gõ như Claude/ChatGPT */}
             {attachments.length > 0 && (
@@ -990,7 +936,10 @@ export const ChatLayout: React.FC = () => {
               </div>
             )}
 
-            <div className="flex items-end gap-2 border border-slate-300 dark:border-slate-700 rounded-2xl p-2 shadow-sm bg-slate-50/60 dark:bg-slate-800/50 focus-within:border-hds-blue focus-within:ring-2 focus-within:ring-hds-blue/30 transition-colors">
+            {/* Một khung duy nhất: ô gõ ở trên, mọi thứ ảnh hưởng tới câu trả lời (đính kèm,
+                nguồn, bộ mẫu, phương pháp, model) ở hàng dưới. Trước 24/11/2026 chúng nằm rải ở
+                thanh trên, trong ô gõ và dưới ô gõ, nút đính kèm có tới hai cái. */}
+            <div className="relative rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/60 shadow-md focus-within:border-hds-blue focus-within:ring-2 focus-within:ring-hds-blue/20 transition-colors">
               <textarea
                 id="chat-input-textarea"
                 ref={textareaRef}
@@ -1002,25 +951,23 @@ export const ChatLayout: React.FC = () => {
                 disabled={isChatStreaming}
                 placeholder="Nhập câu hỏi pháp lý… (Enter để gửi, Shift+Enter để xuống dòng)"
                 aria-label="Câu hỏi gửi tới trợ lý AI"
-                className="flex-1 px-2 py-1.5 bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none resize-none min-w-0"
+                className="block w-full px-4 pt-3 pb-1 bg-transparent text-sm leading-relaxed text-slate-900 dark:text-slate-100 focus:outline-none resize-none min-w-0"
               />
 
-              <div className="flex items-center gap-1 shrink-0 pb-0.5">
+              <div className="flex flex-wrap items-center gap-x-0.5 gap-y-1 px-2 pb-2">
                 {canUpload && (
                   <>
                     <button
+                      id="chat-upload-btn"
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      disabled={!canUpload || uploading}
-                      className="p-2 text-slate-500 dark:text-slate-400 hover:text-hds-navy dark:hover:text-blue-400 hover:bg-slate-200/70 dark:hover:bg-slate-700 rounded-xl transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-                      title="Đính kèm file cho bot đọc (kéo thả hoặc dán cũng được)"
+                      disabled={uploading}
+                      className="nut nut-nhat"
+                      title="Đính kèm file cho bot đọc (kéo thả hoặc dán cũng được) — không vào kho tri thức"
                       aria-label="Đính kèm file"
                     >
-                      {uploading ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Paperclip className="w-4 h-4" />
-                      )}
+                      {uploading ? <Loader2 className="animate-spin" /> : <Paperclip />}
+                      <span className="hidden sm:inline">Đính kèm</span>
                     </button>
                     <input
                       ref={fileInputRef}
@@ -1033,50 +980,68 @@ export const ChatLayout: React.FC = () => {
                   </>
                 )}
 
-                {/* Đang trả lời thì chính chỗ này là nút DỪNG — không bắt
-                    người dùng ngồi chờ hết một câu họ không cần nữa, và cũng
-                    là lối thoát khi máy chạy quá lâu. */}
-                {isChatStreaming ? (
+                {!isClient && (
                   <button
-                    id="stop-chat-btn"
                     type="button"
-                    onClick={handleStop}
-                    className="p-2.5 rounded-xl transition-colors bg-hds-red text-white hover:bg-red-700"
-                    title="Dừng câu trả lời đang chạy"
-                    aria-label="Dừng câu trả lời"
+                    onClick={openSourcePicker}
+                    disabled={isChatStreaming}
+                    className={`nut nut-nhat ${selectedSourceIds.length > 0 ? 'nut-dang-chon' : ''}`}
+                    title="Giới hạn câu trả lời trong các tài liệu đã chọn"
+                    aria-label={
+                      selectedSourceIds.length > 0 ? `Đã chọn ${selectedSourceIds.length} nguồn` : 'Chọn nguồn'
+                    }
                   >
-                    <Square className="w-4 h-4 fill-current" />
-                  </button>
-                ) : (
-                  <button
-                    id="send-chat-btn"
-                    type="submit"
-                    disabled={!inputQuestion.trim() || uploading}
-                    className="p-2.5 rounded-xl transition-colors bg-hds-navy text-hds-gold hover:bg-hds-navy-light disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 disabled:cursor-not-allowed"
-                    title="Gửi câu hỏi"
-                    aria-label="Gửi câu hỏi"
-                  >
-                    <Send className="w-4 h-4" />
+                    <BookOpen />
+                    <span className="hidden sm:inline">
+                      {selectedSourceIds.length > 0 ? `${selectedSourceIds.length} nguồn` : 'Chọn nguồn'}
+                    </span>
+                    {selectedSourceIds.length > 0 && <span className="sm:hidden">{selectedSourceIds.length}</span>}
                   </button>
                 )}
-              </div>
-            </div>
 
-            <div className="flex items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 px-1">
-              <span className="flex items-center gap-2 min-w-0">
-                {/* Bộ chọn model — chỉ nhân viên nội bộ, khi máy chủ có model */}
-                {!isClient && (genModels.length > 0 || cloudModels.length > 0) && (
-                  <span className="flex items-center gap-1 shrink-0">
-                    <Cpu className="w-3.5 h-3.5 text-hds-navy dark:text-blue-400" />
+                {!isClient && (
+                  <BoMauPicker
+                    selected={selectedBoMau}
+                    selectedFileIds={boMauFileIds}
+                    onSelect={setSelectedBoMau}
+                    onFileIdsChange={setBoMauFileIds}
+                    onFillNow={handleFillBoMau}
+                    disabled={isChatStreaming || uploading}
+                  />
+                )}
+
+                {/* Mẫu phương pháp phân tích */}
+                {!isClient && methodTemplates.length > 0 && (
+                  <label
+                    htmlFor="use-method-checkbox"
+                    className={`nut nut-nhat select-none ${useMethod ? 'nut-dang-chon' : ''}`}
+                    title={methodTemplates.map((m) => m.case_type).join(' • ')}
+                  >
+                    <input
+                      id="use-method-checkbox"
+                      type="checkbox"
+                      checked={useMethod}
+                      onChange={(e) => setUseMethod(e.target.checked)}
+                      className="accent-hds-navy cursor-pointer"
+                      aria-label="Mẫu phương pháp"
+                    />
+                    <span className="hidden md:inline">Mẫu phương pháp</span>
+                    <span className="md:hidden">Phương pháp</span>
+                  </label>
+                )}
+
+                <span className="flex items-center gap-1 ml-auto">
+                  {/* Bộ chọn model — chỉ nhân viên nội bộ, khi máy chủ có model */}
+                  {!isClient && (genModels.length > 0 || cloudModels.length > 0) && (
                     <select
                       value={selectedModel}
                       onChange={(e) => setSelectedModel(e.target.value)}
                       onFocus={refreshModels}
                       aria-label="Chọn mô hình AI"
                       title="Tự động: câu dữ liệu xác định không gọi model; tra cứu tài liệu dùng model chất lượng mặc định"
-                      className="bg-transparent text-slate-500 dark:text-slate-400 font-semibold border border-slate-200 dark:border-slate-700 rounded-lg px-1.5 py-0.5 focus:ring-2 focus:ring-hds-blue focus:outline-none cursor-pointer max-w-[190px]"
+                      className="h-8 max-w-[7.5rem] sm:max-w-[10rem] px-1.5 [field-sizing:content] rounded-lg bg-transparent dark:[color-scheme:dark] text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                     >
-                      <option value="auto">⚡ Tự động</option>
+                      <option value="auto">Tự động</option>
                       {/* Dấu ● = model đang nằm sẵn trong bộ nhớ, trả lời được
                           ngay. Dấu ○ = phải nạp vài GB từ ổ cứng trước đã. */}
                       {genModels.map((m) => (
@@ -1098,30 +1063,54 @@ export const ChatLayout: React.FC = () => {
                         </optgroup>
                       )}
                     </select>
-                  </span>
-                )}
-                <span className="flex items-center gap-1.5 min-w-0">
-                  <span className="shrink-0">Chế độ:</span>
-                  {attachments.length > 0 ? (
-                    <span className="text-blue-700 dark:text-blue-300 font-semibold bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded border border-blue-200 dark:border-blue-800 truncate">
-                      {isClient
-                        ? `Đọc ${attachments.length} file đính kèm`
-                        : `Đọc ${attachments.length} file đính kèm + kho nội bộ`}
-                    </span>
+                  )}
+
+                  {/* Đang trả lời thì chính chỗ này là nút DỪNG — không bắt
+                      người dùng ngồi chờ hết một câu họ không cần nữa, và cũng
+                      là lối thoát khi máy chạy quá lâu. */}
+                  {isChatStreaming ? (
+                    <button
+                      id="stop-chat-btn"
+                      type="button"
+                      onClick={handleStop}
+                      className="w-9 h-9 grid place-items-center rounded-xl transition-colors bg-hds-red text-white hover:bg-red-700"
+                      title="Dừng câu trả lời đang chạy"
+                      aria-label="Dừng câu trả lời"
+                    >
+                      <Square className="w-4 h-4 fill-current" />
+                    </button>
                   ) : (
-                    <span className="truncate">
-                      {isClient ? 'Cổng khách hàng' : 'Tra cứu kho nội bộ'}
-                    </span>
+                    <button
+                      id="send-chat-btn"
+                      type="submit"
+                      disabled={!inputQuestion.trim() || uploading}
+                      className="w-9 h-9 grid place-items-center rounded-xl transition-colors bg-hds-navy text-white hover:bg-hds-navy-light dark:bg-blue-600 dark:hover:bg-blue-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 disabled:cursor-not-allowed"
+                      title="Gửi câu hỏi"
+                      aria-label="Gửi câu hỏi"
+                    >
+                      <Send className="w-4 h-4" />
+                    </button>
                   )}
                 </span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 px-1">
+              <span className="truncate">
+                {isClient ? 'Cổng khách hàng' : 'Tra cứu kho nội bộ'}
+                {attachments.length > 0 && ` + ${attachments.length} file đính kèm`}
+                {/* Hạn mức câu hỏi — chỉ tài khoản khách hàng */}
+                {isClient && quota && ` · đã dùng ${quota.used}/${quota.limit} lượt tháng này`}
               </span>
               <span className="hidden sm:inline shrink-0" title="Dấu bản build đang chạy — so với bản vừa deploy để biết trình duyệt có còn giữ bản cũ">
-                HDS Law Firm — Nền tảng AI Pháp lý · <span className="font-mono">{BUILD_ID}</span>
+                Bản <span className="font-mono">{BUILD_ID}</span>
               </span>
             </div>
           </form>
         </div>
       </main>
+
+      {ghiChuMo && <GhiChuPanel />}
 
       {showSourcePicker && (
         <div
@@ -1202,7 +1191,7 @@ export const ChatLayout: React.FC = () => {
                         <span
                           className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
                             checked
-                              ? 'bg-hds-navy border-hds-navy text-hds-gold'
+                              ? 'bg-hds-navy border-hds-navy text-white'
                               : 'border-slate-300 dark:border-slate-600'
                           }`}
                         >
@@ -1237,7 +1226,7 @@ export const ChatLayout: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowSourcePicker(false)}
-                className="px-4 py-2 rounded-xl bg-hds-navy text-hds-gold text-xs font-bold"
+                className="px-4 py-2 rounded-xl bg-hds-navy text-white text-xs font-bold"
               >
                 Dùng {selectedSourceIds.length || 'toàn bộ'} nguồn
               </button>

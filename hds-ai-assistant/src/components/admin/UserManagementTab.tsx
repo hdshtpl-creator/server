@@ -349,22 +349,19 @@ export const UserManagementTab: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Tiêu đề khu vực */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="dau-trang">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-            Tài khoản, phòng ban và phân quyền
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p>
             Tạo tài khoản cho nhân viên và khách, gán vai và phòng ban, cấp quyền duyệt / xoá
             tài liệu / xem công nợ, bật tắt chức năng, khoá tài khoản và đặt lại mật khẩu
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p>
             Người có quyền xoá tài liệu cần kèm quyền duyệt mới thấy cây Kho tài liệu để gỡ.
           </p>
         </div>
         <button
           onClick={fetchAll}
-          className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl transition-colors shrink-0"
+          className="nut nut-phu"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Tải lại</span>
@@ -440,7 +437,7 @@ export const UserManagementTab: React.FC = () => {
               <label htmlFor="new-user-client" className="font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between gap-2">
                 <span>Khách hàng liên kết</span>
                 {isClientRoleSelected && (
-                  <span className="text-xs text-hds-red dark:text-red-400 font-bold uppercase">
+                  <span className="text-xs text-hds-red dark:text-red-400 font-semibold">
                     Bắt buộc
                   </span>
                 )}
@@ -509,7 +506,7 @@ export const UserManagementTab: React.FC = () => {
                           className="rounded accent-hds-navy"
                         />
                         <span className="flex items-center gap-1">
-                          <Crown className="w-3 h-3 text-hds-gold shrink-0" />
+                          <Crown className="w-3 h-3 text-hds-blue dark:text-blue-300 shrink-0" />
                           {d.name}
                         </span>
                       </label>
@@ -639,7 +636,7 @@ export const UserManagementTab: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <UserPlus className="w-4 h-4 text-hds-gold" />
+                  <UserPlus className="w-4 h-4" />
                   <span>Tạo tài khoản</span>
                 </>
               )}
@@ -729,7 +726,7 @@ export const UserManagementTab: React.FC = () => {
                         </span>
                       )}
                       {u.has_api_key && (
-                        <span className="flex items-center gap-1 text-xs text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-indigo-800 font-semibold">
+                        <span className="flex items-center gap-1 text-xs text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950 px-1.5 py-0.5 rounded border border-blue-200 dark:border-blue-800 font-semibold">
                           <KeyRound className="w-3 h-3 shrink-0" />
                           Có khoá API
                           {u.api_key_at && <span className="font-mono">({u.api_key_at})</span>}
@@ -760,7 +757,7 @@ export const UserManagementTab: React.FC = () => {
                         ngay, không phải vào màn hình khác. */}
                     {tinhNang.length > 0 && u.features && (
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs uppercase font-bold text-slate-500 dark:text-slate-400 mr-0.5">
+                        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-0.5">
                           Chức năng
                         </span>
                         {tinhNang.map((tn) => {
@@ -774,8 +771,8 @@ export const UserManagementTab: React.FC = () => {
                               title={`${tn.ten} — ${tn.mo_ta}`}
                               className={`px-2 py-0.5 rounded-full border text-xs font-semibold transition-colors disabled:opacity-50 ${
                                 bat
-                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
-                                  : 'bg-slate-100 text-slate-600 border-slate-300 line-through dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                                  ? 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/40 dark:text-blue-200 dark:border-blue-900'
+                                  : 'bg-white text-slate-500 border-slate-200 line-through dark:bg-slate-900 dark:text-slate-400 dark:border-slate-700'
                               }`}
                             >
                               {tn.ten}
@@ -794,7 +791,7 @@ export const UserManagementTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setEditingId(editingId === u.id ? null : u.id)}
-                        className={`px-2.5 py-1.5 rounded-xl font-bold text-xs border inline-flex items-center gap-1 transition-colors ${
+                        className={`px-2.5 py-1.5 rounded-xl font-semibold text-xs border inline-flex items-center gap-1 transition-colors ${
                           editingId === u.id
                             ? 'bg-hds-navy text-white border-hds-navy'
                             : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
@@ -808,7 +805,7 @@ export const UserManagementTab: React.FC = () => {
                         type="button"
                         disabled={actionBusyId === u.id}
                         onClick={() => handleResetPassword(u)}
-                        className="px-2.5 py-1.5 rounded-xl font-bold text-xs border bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+                        className="px-2.5 py-1.5 rounded-xl font-semibold text-xs border bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 inline-flex items-center gap-1 transition-colors disabled:opacity-50"
                         title="Cấp mật khẩu tạm mới cho người quên mật khẩu"
                       >
                         <KeyRound className="w-3.5 h-3.5" />
@@ -818,7 +815,7 @@ export const UserManagementTab: React.FC = () => {
                         type="button"
                         disabled={actionBusyId === u.id || currentUser?.id === u.id}
                         onClick={() => handleToggleActive(u)}
-                        className={`px-2.5 py-1.5 rounded-xl font-bold text-xs border inline-flex items-center gap-1 transition-colors disabled:opacity-50 ${
+                        className={`px-2.5 py-1.5 rounded-xl font-semibold text-xs border inline-flex items-center gap-1 transition-colors disabled:opacity-50 ${
                           u.active === false
                             ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100'
                             : 'bg-white dark:bg-slate-800 text-hds-red dark:text-red-400 border-red-200 dark:border-red-900 hover:bg-red-50 dark:hover:bg-red-950/40'
@@ -844,10 +841,10 @@ export const UserManagementTab: React.FC = () => {
 
                     <button
                       onClick={() => handleToggleReviewPermission(u.id, u.can_review)}
-                      className={`px-3 py-1.5 rounded-xl font-bold text-xs border flex items-center gap-1.5 justify-between transition-colors ${
+                      className={`px-3 py-1.5 rounded-xl font-semibold text-xs border flex items-center gap-2 transition-colors ${
                         u.can_review
-                          ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100'
-                          : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
+                          ? 'bg-blue-50 dark:bg-blue-950 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-900 hover:bg-blue-100 dark:hover:bg-blue-900'
+                          : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
                       title="Bấm để cấp hoặc thu quyền duyệt"
                       aria-pressed={u.can_review}
@@ -870,7 +867,7 @@ export const UserManagementTab: React.FC = () => {
                         hiện trạng thái, không bấm được. */}
                     {u.role === 'admin' ? (
                       <span
-                        className="px-3 py-1.5 rounded-xl font-bold text-xs border flex items-center gap-1.5 bg-rose-50 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-900"
+                        className="px-3 py-1.5 rounded-xl font-bold text-xs border flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                         title="Vai quản trị luôn được gỡ tài liệu khỏi kho"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -881,10 +878,10 @@ export const UserManagementTab: React.FC = () => {
                         onClick={() =>
                           handleToggleDeletePermission(u.id, Boolean(u.can_delete_docs))
                         }
-                        className={`px-3 py-1.5 rounded-xl font-bold text-xs border flex items-center gap-1.5 justify-between transition-colors ${
+                        className={`px-3 py-1.5 rounded-xl font-semibold text-xs border flex items-center gap-2 transition-colors ${
                           u.can_delete_docs
-                            ? 'bg-rose-50 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900'
-                            : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
+                            ? 'bg-blue-50 dark:bg-blue-950 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-900 hover:bg-blue-100 dark:hover:bg-blue-900'
+                            : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                         }`}
                         title="Bấm để cấp hoặc thu quyền gỡ tài liệu khỏi kho (bot xoá luôn phần đã học). Cần kèm quyền duyệt mới thấy cây Kho tài liệu."
                         aria-pressed={Boolean(u.can_delete_docs)}
@@ -906,10 +903,10 @@ export const UserManagementTab: React.FC = () => {
                           u.has_api_key ? handleRevokeApiKey(u.id) : handleIssueApiKey(u)
                         }
                         disabled={keyBusyId === u.id}
-                        className={`px-3 py-1.5 rounded-xl font-bold text-xs border flex items-center gap-1.5 justify-between transition-colors disabled:opacity-50 ${
+                        className={`px-3 py-1.5 rounded-xl font-semibold text-xs border flex items-center gap-2 transition-colors disabled:opacity-50 ${
                           u.has_api_key
-                            ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800 hover:bg-indigo-100'
-                            : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
+                            ? 'bg-blue-50 dark:bg-blue-950 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-900 hover:bg-blue-100 dark:hover:bg-blue-900'
+                            : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                         }`}
                         title={
                           u.has_api_key
@@ -933,10 +930,10 @@ export const UserManagementTab: React.FC = () => {
                         onClick={() =>
                           handleToggleFinancePermission(u.id, Boolean(u.can_view_finance))
                         }
-                        className={`px-3 py-1.5 rounded-xl font-bold text-xs border flex items-center gap-1.5 justify-between transition-colors ${
+                        className={`px-3 py-1.5 rounded-xl font-semibold text-xs border flex items-center gap-2 transition-colors ${
                           u.can_view_finance
-                            ? 'bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-100'
-                            : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
+                            ? 'bg-blue-50 dark:bg-blue-950 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-900 hover:bg-blue-100 dark:hover:bg-blue-900'
+                            : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                         }`}
                         title="Quyền đọc tài liệu công nợ, tài chính của khách"
                         aria-pressed={Boolean(u.can_view_finance)}

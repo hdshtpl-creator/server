@@ -59,7 +59,7 @@ export const BanMoiBanner: React.FC = () => {
       <button
         type="button"
         onClick={() => window.location.reload()}
-        className="inline-flex items-center gap-1.5 bg-hds-navy text-hds-gold px-3 py-1 rounded-lg hover:bg-hds-navy-light transition-colors"
+        className="inline-flex items-center gap-1.5 bg-hds-navy text-white px-3 py-1 rounded-lg hover:bg-hds-navy-light transition-colors"
       >
         <RefreshCw className="w-3.5 h-3.5" />
         Tải lại ngay

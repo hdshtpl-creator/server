@@ -48,7 +48,7 @@ const StatCard: React.FC<StatCardProps> = ({ label, value, hint, icon: Icon, ton
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
           {label}
         </span>
         <span className={`p-2 rounded-xl shrink-0 ${tone.icon}`}>
@@ -56,7 +56,7 @@ const StatCard: React.FC<StatCardProps> = ({ label, value, hint, icon: Icon, ton
         </span>
       </div>
       <div className="mt-3">
-        <div className={`text-2xl font-black ${isMissing ? 'text-slate-500 dark:text-slate-400' : tone.value}`}>
+        <div className={`text-2xl font-bold ${isMissing ? 'text-slate-500 dark:text-slate-400' : tone.value}`}>
           {isMissing ? '—' : value.toLocaleString('vi-VN')}
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
@@ -68,15 +68,10 @@ const StatCard: React.FC<StatCardProps> = ({ label, value, hint, icon: Icon, ton
   );
 };
 
+// Số thường một màu; chỉ việc cần làm (vàng) và cảnh báo (đỏ) mới khác màu.
 const TONES = {
-  navy: { icon: 'bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300', value: 'text-slate-900 dark:text-slate-100' },
-  green: { icon: 'bg-emerald-50 dark:bg-emerald-950 text-hds-green dark:text-emerald-400', value: 'text-slate-900 dark:text-slate-100' },
-  amber: { icon: 'bg-amber-50 dark:bg-amber-950 text-amber-600 dark:text-amber-400', value: 'text-slate-900 dark:text-slate-100' },
-  indigo: { icon: 'bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400', value: 'text-slate-900 dark:text-slate-100' },
-  rose: { icon: 'bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-400', value: 'text-slate-900 dark:text-slate-100' },
-  cyan: { icon: 'bg-cyan-50 dark:bg-cyan-950 text-cyan-600 dark:text-cyan-400', value: 'text-slate-900 dark:text-slate-100' },
-  purple: { icon: 'bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-400', value: 'text-slate-900 dark:text-slate-100' },
-  teal: { icon: 'bg-teal-50 dark:bg-teal-950 text-teal-600 dark:text-teal-400', value: 'text-slate-900 dark:text-slate-100' },
+  thuong: { icon: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300', value: 'text-slate-900 dark:text-slate-100' },
+  canLam: { icon: 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400', value: 'text-slate-900 dark:text-slate-100' },
 };
 
 export const OverviewTab: React.FC = () => {
@@ -139,18 +134,15 @@ export const OverviewTab: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Tiêu đề khu vực */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="dau-trang">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-            Tổng quan hệ thống HDS AI
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p>
             Thống kê tài liệu, trạng thái kiểm duyệt, hồ sơ khách hàng và vụ việc đang mở
           </p>
         </div>
         <button
           onClick={fetchStats}
-          className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl transition-colors shrink-0"
+          className="nut nut-phu"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Cập nhật số liệu</span>
@@ -174,11 +166,11 @@ export const OverviewTab: React.FC = () => {
               <AlertTriangle className="w-6 h-6" />
             </span>
             <div>
-              <h4 className="font-extrabold text-sm uppercase tracking-wide">
+              <h4 className="font-bold text-sm">
                 Cảnh báo an toàn dữ liệu
               </h4>
               <p className="text-xs text-red-50 mt-0.5 leading-relaxed">
-                Có <span className="font-black text-sm">{missingOwner}</span> tài liệu ở mức "Hồ sơ
+                Có <span className="font-bold text-sm">{missingOwner}</span> tài liệu ở mức "Hồ sơ
                 khách hàng" nhưng chưa gán chủ sở hữu. Con số này phải luôn bằng 0.
               </p>
             </div>
@@ -200,21 +192,21 @@ export const OverviewTab: React.FC = () => {
           value={stats.tai_lieu}
           hint="Tổng số văn bản trong hệ thống"
           icon={FileText}
-          tone={TONES.navy}
+          tone={TONES.thuong}
         />
         <StatCard
           label="Đã duyệt nhãn"
           value={stats.da_duyet_nhan}
           hint="Đã gán nhãn phân quyền chuẩn"
           icon={CheckCircle2}
-          tone={TONES.green}
+          tone={TONES.thuong}
         />
         <StatCard
           label="Chờ duyệt nhãn"
           value={stats.cho_duyet_nhan}
           hint="Hàng chờ kiểm duyệt"
           icon={Clock}
-          tone={TONES.amber}
+          tone={TONES.canLam}
           onClick={() => setAdminTab('review')}
         />
 
@@ -228,7 +220,7 @@ export const OverviewTab: React.FC = () => {
         >
           <div className="flex items-center justify-between gap-2">
             <span
-              className={`text-xs font-semibold uppercase tracking-wider ${
+              className={`text-xs font-semibold ${
                 missingOwner > 0 ? 'text-hds-red dark:text-red-400' : 'text-slate-500 dark:text-slate-400'
               }`}
             >
@@ -238,7 +230,7 @@ export const OverviewTab: React.FC = () => {
               className={`p-2 rounded-xl shrink-0 ${
                 missingOwner > 0
                   ? 'bg-red-50 dark:bg-red-950 text-hds-red dark:text-red-400'
-                  : 'bg-red-50 dark:bg-red-950 text-hds-red dark:text-red-400'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
               }`}
             >
               <AlertTriangle className="w-5 h-5" />
@@ -246,7 +238,7 @@ export const OverviewTab: React.FC = () => {
           </div>
           <div className="mt-3">
             <div
-              className={`font-black ${
+              className={`font-bold ${
                 missingOwner > 0 ? 'text-2xl text-hds-red dark:text-red-400' : 'text-2xl text-slate-900 dark:text-slate-100'
               }`}
             >
@@ -271,7 +263,7 @@ export const OverviewTab: React.FC = () => {
           value={stats.so_khach}
           hint="Hồ sơ khách hàng 360°"
           icon={Users2}
-          tone={TONES.indigo}
+          tone={TONES.thuong}
           onClick={() => setAdminTab('clients_360')}
         />
         <StatCard
@@ -279,7 +271,7 @@ export const OverviewTab: React.FC = () => {
           value={stats.vu_viec_dang_mo}
           hint="Hồ sơ chưa hoàn thành"
           icon={Briefcase}
-          tone={TONES.rose}
+          tone={TONES.thuong}
           onClick={() => setAdminTab('clients_360')}
         />
         <StatCard
@@ -287,21 +279,21 @@ export const OverviewTab: React.FC = () => {
           value={stats.so_bo_phan}
           hint="Cấu trúc bộ phận nội bộ"
           icon={Building}
-          tone={TONES.cyan}
+          tone={TONES.thuong}
         />
         <StatCard
           label="Số đoạn trích"
           value={stats.so_doan}
           hint="Đoạn văn bản trợ lý dùng để tra cứu"
           icon={Layers}
-          tone={TONES.purple}
+          tone={TONES.thuong}
         />
         <StatCard
           label="Câu trả lời bị báo cáo"
           value={stats.hoi_thoai_cho_duyet}
           hint="Người dùng báo chưa ổn — cần sửa và dạy lại"
           icon={MessageSquareWarning}
-          tone={TONES.rose}
+          tone={TONES.canLam}
           onClick={() => setAdminTab('learn')}
         />
         <StatCard
@@ -309,14 +301,14 @@ export const OverviewTab: React.FC = () => {
           value={stats.da_hoc}
           hint="Câu trả lời đã nạp thành tri thức"
           icon={GraduationCap}
-          tone={TONES.teal}
+          tone={TONES.thuong}
         />
         <StatCard
           label="Skill (mẫu phương pháp)"
           value={stats.so_mau_phuong_phap}
           hint="Quy trình xử lý vụ việc"
           icon={Boxes}
-          tone={TONES.amber}
+          tone={TONES.thuong}
           onClick={() => setAdminTab('methods')}
         />
       </div>

@@ -1,25 +1,10 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
-import { ChangePasswordModal } from './auth/ChangePasswordModal';
 import { ROLE_META } from '../constants';
 import { dungMenu, maTrang, timTrang } from './nav/navData';
 import { BUILD_ID } from '../banMoi';
 import * as api from '../api';
-import {
-  Settings,
-  Server,
-  ChevronDown,
-  Info,
-  Sliders,
-  CheckCircle2,
-  Sun,
-  Moon,
-  LogOut,
-  KeyRound,
-  Menu,
-  X,
-  UserCircle2,
-} from 'lucide-react';
+import { Server, Info, Sliders, CheckCircle2, StickyNote, Sun, Moon, Menu, X } from 'lucide-react';
 
 const MOCK_MODE_ALLOWED = import.meta.env.DEV || import.meta.env.VITE_ENABLE_MOCK_MODE === 'true';
 
@@ -36,34 +21,14 @@ export const Header: React.FC<{ menuMo: boolean; onMoMenu: () => void }> = ({ me
     isDarkMode,
     toggleDarkMode,
     showToast,
-    logout,
+    activeConversation,
+    notes,
+    ghiChuMo,
+    setGhiChuMo,
   } = useApp();
 
   const [showConfigModal, setShowConfigModal] = useState(false);
-  const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [showUserMenu, setShowUserMenu] = useState(false);
   const [tempUrl, setTempUrl] = useState(apiBaseUrl);
-
-  const userMenuRef = useRef<HTMLDivElement>(null);
-
-  // Đóng menu người dùng khi bấm ra ngoài hoặc nhấn Esc
-  useEffect(() => {
-    if (!showUserMenu) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
-        setShowUserMenu(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowUserMenu(false);
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [showUserMenu]);
 
   useEffect(() => {
     setTempUrl(apiBaseUrl);
@@ -103,170 +68,82 @@ export const Header: React.FC<{ menuMo: boolean; onMoMenu: () => void }> = ({ me
     () => timTrang(dungMenu(currentUser, null), maTrang(activeView, adminTab)),
     [currentUser, activeView, adminTab]
   );
-  const tenTrang = trang?.muc.label || (activeView === 'admin' ? 'Quản trị' : 'Hội thoại AI');
-  const duongTrang = trang?.path.join(' › ') || '';
+  // Hội thoại AI: tên trang chính là tên cuộc trò chuyện đang mở (trước 24/11/2026 khung chat
+  // có riêng một thanh thứ hai chỉ để ghi tên này).
+  const muc = trang?.muc.label || (activeView === 'admin' ? 'Quản trị' : 'Hội thoại AI');
+  const laChat = activeView === 'chat';
+  const tenTrang = laChat ? activeConversation?.title || 'Cuộc trò chuyện mới' : muc;
+  // Trong khu Trợ lý không ghi "Trợ lý /": menu trái đã cho biết đang ở khu nào.
+  const duongTrang = laChat ? muc : (trang?.path || []).filter((x) => x !== 'Trợ lý').join(' / ');
 
   return (
     <>
-      <header className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 h-16">
-        <div className="px-3 sm:px-4 lg:px-6 h-full flex items-center gap-3">
-          {/* Mở menu trái — chỉ màn hẹp; máy tính thì menu luôn hiện */}
-          <button
-            id="nav-mo-menu"
-            onClick={onMoMenu}
-            className="xl:hidden w-10 h-10 -ml-1.5 grid place-items-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            aria-label="Mở menu"
-            aria-expanded={menuMo}
-            aria-controls="hds-menu-trai"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
+      <header className="shrink-0 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-3 sm:px-4 lg:px-6 flex items-center gap-3">
+        {/* Mở menu trái — chỉ màn hẹp; máy tính thì menu luôn hiện */}
+        <button
+          id="nav-mo-menu"
+          onClick={onMoMenu}
+          className="xl:hidden w-10 h-10 -ml-1.5 grid place-items-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          aria-label="Mở menu"
+          aria-expanded={menuMo}
+          aria-controls="hds-menu-trai"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
 
-          {/* Tên trang đang xem */}
-          <div className="min-w-0 flex-1">
-            {duongTrang && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate leading-tight">
-                {duongTrang}
-              </p>
-            )}
-            <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate leading-tight">
-              {tenTrang}
-            </h1>
-          </div>
+        {/* Tên trang đang xem, một dòng. Các trang KHÔNG lặp lại tên này trong nội dung. */}
+        <div className="min-w-0 flex-1 flex items-baseline gap-1">
+          {duongTrang && (
+            <p className="hidden md:block shrink-0 text-sm text-slate-500 dark:text-slate-400">
+              {duongTrang} <span aria-hidden="true">/</span>
+            </p>
+          )}
+          <h1 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white truncate">
+            {tenTrang}
+          </h1>
+        </div>
 
-          {/* Công cụ bên phải */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Trạng thái kết nối backend */}
-            {canConfig && (
+        <div className="flex items-center gap-1 shrink-0">
+          {/* Hộp cấu hình kết nối — chỉ bản phát triển / bản demo */}
+          {canConfig && (
             <button
               id="api-config-btn"
               onClick={() => setShowConfigModal(true)}
-              className={`hidden sm:flex text-xs px-2.5 py-1.5 rounded-lg border font-medium items-center gap-1.5 transition-colors ${
-                isMockMode
-                  ? 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800'
-                  : 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800'
-              }`}
+              className={`nut nut-nhat ${isMockMode ? 'text-amber-700 dark:text-amber-300' : ''}`}
               title="Cấu hình kết nối máy chủ"
             >
-              <Server className="w-3.5 h-3.5" />
-              <span className="hidden 2xl:inline">
-                {isMockMode ? 'Dữ liệu giả lập' : 'Kết nối'}
-              </span>
-              <Settings className="w-3 h-3 opacity-70" />
+              <Server />
+              <span className="hidden md:inline">{isMockMode ? 'Dữ liệu giả lập' : 'Kết nối'}</span>
             </button>
-            )}
+          )}
 
-            {/* Sáng / tối */}
+          {activeView === 'chat' && (
             <button
-              id="theme-toggle-btn"
-              onClick={toggleDarkMode}
-              className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              title={isDarkMode ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
-              aria-label={isDarkMode ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
+              id="ghi-chu-btn"
+              type="button"
+              onClick={() => setGhiChuMo(!ghiChuMo)}
+              aria-pressed={ghiChuMo}
+              className="nut nut-nhat"
+              title={ghiChuMo ? 'Đóng ghi chú của tôi' : 'Mở ghi chú của tôi'}
+              aria-label={`Ghi chú của tôi (${notes.length})`}
             >
-              {isDarkMode ? (
-                <Sun className="w-4 h-4 text-hds-gold" />
-              ) : (
-                <Moon className="w-4 h-4 text-slate-600" />
-              )}
+              <StickyNote />
+              <span className="hidden sm:inline">Ghi chú</span>
+              {notes.length > 0 && <span className="tabular-nums opacity-70">{notes.length}</span>}
             </button>
+          )}
 
-            {/* Menu tài khoản */}
-            <div className="relative" ref={userMenuRef}>
-              <button
-                onClick={() => setShowUserMenu((v) => !v)}
-                className="flex items-center gap-2 pl-2 pr-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                aria-haspopup="menu"
-                aria-expanded={showUserMenu}
-              >
-                <UserCircle2 className="w-5 h-5 text-hds-navy dark:text-blue-300 shrink-0" />
-                <span className="hidden xl:flex flex-col items-start leading-tight max-w-[11rem]">
-                  <span className="text-xs font-semibold truncate w-full text-left">
-                    {currentUser?.full_name || 'Người dùng'}
-                  </span>
-                  <span className="text-xs text-slate-500 dark:text-slate-400 truncate w-full text-left">
-                    {/* Tài khoản khách: hiện TÊN HỒ SƠ KHÁCH thay cho tên vai
-                        — người dùng (và người ngồi cạnh) thấy ngay đang mở
-                        cổng của khách nào. */}
-                    {currentUser?.client_name || role?.label || currentUser?.role}
-                  </span>
-                </span>
-                <ChevronDown className="hidden sm:block w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-              </button>
-
-              {showUserMenu && (
-                <div
-                  role="menu"
-                  className="absolute right-0 mt-2 w-72 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden animate-pop-in"
-                >
-                  <div className="p-4 border-b border-slate-100 dark:border-slate-800">
-                    <p className="font-bold text-sm truncate">
-                      {currentUser?.full_name || 'Người dùng'}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                      {currentUser?.email || `Mã tài khoản: ${currentUser?.id ?? '—'}`}
-                    </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
-                          role?.badge || 'bg-slate-100 text-slate-700 border-slate-300'
-                        }`}
-                      >
-                        {role?.label || currentUser?.role}
-                      </span>
-                      {currentUser?.can_review && (
-                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full border bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800">
-                          Có quyền duyệt
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <button
-                    role="menuitem"
-                    onClick={() => {
-                      setShowUserMenu(false);
-                      setShowPasswordModal(true);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                  >
-                    <KeyRound className="w-4 h-4 text-hds-blue" />
-                    <span>Đổi mật khẩu</span>
-                  </button>
-
-                  {canConfig && (
-                  <button
-                    role="menuitem"
-                    onClick={() => {
-                      setShowUserMenu(false);
-                      setShowConfigModal(true);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors sm:hidden"
-                  >
-                    <Server className="w-4 h-4 text-hds-blue" />
-                    <span>Cấu hình kết nối</span>
-                  </button>
-                  )}
-
-                  <button
-                    role="menuitem"
-                    onClick={() => {
-                      setShowUserMenu(false);
-                      logout();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-hds-red dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 border-t border-slate-100 dark:border-slate-800 transition-colors"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    <span className="font-semibold">Đăng xuất</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+          <button
+            id="theme-toggle-btn"
+            onClick={toggleDarkMode}
+            className="nut nut-nhat"
+            title={isDarkMode ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
+            aria-label={isDarkMode ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
+          >
+            {isDarkMode ? <Sun /> : <Moon />}
+          </button>
         </div>
       </header>
-
-      <ChangePasswordModal isOpen={showPasswordModal} onClose={() => setShowPasswordModal(false)} />
 
       {/* Cấu hình kết nối backend */}
       {showConfigModal && (
@@ -284,7 +161,7 @@ export const Header: React.FC<{ menuMo: boolean; onMoMenu: () => void }> = ({ me
           >
             <div className="flex items-start justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 bg-hds-soft dark:bg-hds-navy text-hds-navy dark:text-blue-200 rounded-lg">
+                <div className="p-2 bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-200 rounded-lg">
                   <Sliders className="w-5 h-5" />
                 </div>
                 <div>

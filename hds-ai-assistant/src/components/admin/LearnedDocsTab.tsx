@@ -71,12 +71,9 @@ export const LearnedDocsTab: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Tiêu đề khu vực */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="dau-trang">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-            Kho tri thức tài liệu đã học
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p>
             Toàn bộ văn bản đã được duyệt nhãn và nạp vào bộ nhớ trích dẫn của AI
           </p>
         </div>
@@ -85,14 +82,14 @@ export const LearnedDocsTab: React.FC = () => {
               Khung chat chỉ đính kèm cho bot đọc, không học gì cả. */}
           <button
             onClick={() => setUploadOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-hds-navy hover:bg-hds-navy-light text-white font-semibold text-xs rounded-xl transition-colors shrink-0"
+            className="nut nut-chinh"
           >
             <Upload className="w-3.5 h-3.5" />
             <span>Nạp tài liệu vào kho</span>
           </button>
           <button
             onClick={() => fetchLearnedDocs()}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl transition-colors shrink-0"
+            className="nut nut-phu"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Tải lại dữ liệu</span>
@@ -182,7 +179,7 @@ export const LearnedDocsTab: React.FC = () => {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs min-w-[1020px]">
-              <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider">
+              <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold">
                 <tr>
                   <th scope="col" className="p-4">Tên tài liệu</th>
                   <th scope="col" className="p-4">Loại</th>
@@ -216,7 +213,7 @@ export const LearnedDocsTab: React.FC = () => {
                                 </span>
                               )}
                               {doc.trang_thai_hieu_luc && doc.trang_thai_hieu_luc !== 'chua_ro' && (
-                                <span className={`text-xs font-bold uppercase px-1.5 py-0.5 rounded ${HIEU_LUC_BADGE_CLASS[doc.trang_thai_hieu_luc] || ''}`}>
+                                <span className={`text-xs font-semibold px-1.5 py-0.5 rounded ${HIEU_LUC_BADGE_CLASS[doc.trang_thai_hieu_luc] || ''}`}>
                                   {HIEU_LUC_LABELS[doc.trang_thai_hieu_luc] || doc.trang_thai_hieu_luc}
                                 </span>
                               )}
@@ -226,7 +223,7 @@ export const LearnedDocsTab: React.FC = () => {
                             ID: {doc.id}
                           </span>
                           {doc.client_name && (
-                            <span className="text-xs bg-purple-50 dark:bg-purple-950 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded font-semibold inline-flex items-center gap-1">
+                            <span className="text-xs bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded font-semibold inline-flex items-center gap-1">
                               <Building2 className="w-3 h-3" />
                               {doc.client_name}
                             </span>

@@ -246,7 +246,7 @@ export const UploadToKnowledgeModal: React.FC<UploadToKnowledgeModalProps> = ({
               <div>
                 <label className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   <span>Khách hàng sở hữu</span>
-                  <span className="text-xs text-hds-red dark:text-red-400 font-bold uppercase">
+                  <span className="text-xs text-hds-red dark:text-red-400 font-semibold">
                     Bắt buộc
                   </span>
                 </label>

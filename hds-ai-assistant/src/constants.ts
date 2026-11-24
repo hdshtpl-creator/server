@@ -67,7 +67,7 @@ export const HIEU_LUC_BADGE_CLASS: Record<string, string> = {
   con_hieu_luc: 'bg-emerald-100 text-emerald-700',
   het_hieu_luc_mot_phan: 'bg-amber-100 text-amber-800',
   het_hieu_luc: 'bg-red-100 text-red-700',
-  chua_ro: 'bg-gray-100 text-gray-500',
+  chua_ro: 'bg-slate-100 text-slate-500',
 };
 
 /* --------------------------------------------------------------
@@ -106,7 +106,7 @@ export const ACCESS_LEVEL_BADGES: Record<string, { label: string; badge: string 
   client: {
     label: 'Hồ sơ khách',
     badge:
-      'bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-950 dark:text-purple-300 dark:border-purple-800',
+      'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800',
   },
 };
 
@@ -117,12 +117,12 @@ export const SOURCE_KIND_BADGES: Record<string, { label: string; badge: string }
   local: {
     label: 'Kho máy chủ',
     badge:
-      'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800',
+      'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
   },
   drive: {
     label: 'Drive (cũ)',
     badge:
-      'bg-sky-100 text-sky-800 border-sky-300 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-800',
+      'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
   },
   manual: {
     label: 'Nhập tay',
@@ -132,12 +132,12 @@ export const SOURCE_KIND_BADGES: Record<string, { label: string; badge: string }
   chat: {
     label: 'Từ hội thoại',
     badge:
-      'bg-indigo-100 text-indigo-800 border-indigo-300 dark:bg-indigo-950 dark:text-indigo-300 dark:border-indigo-800',
+      'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
   },
   web: {
     label: 'Tải lên web',
     badge:
-      'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800',
+      'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
   },
 };
 
@@ -170,54 +170,56 @@ export const MATTER_STATUS_BADGES: Record<string, { label: string; badge: string
 /* --------------------------------------------------------------
    Vai người dùng — schema.sql: users.role CHECK (...)
 -------------------------------------------------------------- */
+// Màu theo NHÓM chứ không mỗi vai một màu (24/11/2026): quản trị navy, ban quản trị xanh,
+// nhân viên xám, khách vàng — liếc danh sách là thấy ngay tài khoản người ngoài.
 export const ROLE_META: Record<UserRole, { label: string; short: string; badge: string }> = {
   admin: {
     label: 'Quản trị hệ thống',
     short: 'Admin',
     badge:
-      'bg-red-100 text-red-800 border-red-300 dark:bg-red-950 dark:text-red-300 dark:border-red-800',
+      'bg-hds-navy text-white border-hds-navy dark:bg-blue-900 dark:text-blue-100 dark:border-blue-800',
   },
   ban_qt: {
     label: 'Ban Quản trị',
     short: 'Ban QT',
     badge:
-      'bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-950 dark:text-purple-300 dark:border-purple-800',
+      'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-800',
   },
   truong_bph: {
     label: 'Trưởng bộ phận',
     short: 'Trưởng BPh',
     badge:
-      'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800',
+      'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
   },
   chuyen_vien: {
     label: 'Chuyên viên',
     short: 'Chuyên viên',
     badge:
-      'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-800',
+      'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
   },
   tro_ly: {
     label: 'Trợ lý',
     short: 'Trợ lý',
     badge:
-      'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800',
+      'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
   },
   client_free: {
     label: 'Khách — gói Free',
     short: 'Khách Free',
     badge:
-      'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+      'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800',
   },
   client_plus: {
     label: 'Khách — gói Plus',
     short: 'Khách Plus',
     badge:
-      'bg-indigo-100 text-indigo-800 border-indigo-300 dark:bg-indigo-950 dark:text-indigo-300 dark:border-indigo-800',
+      'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800',
   },
   client_pro: {
     label: 'Khách — gói Pro',
     short: 'Khách Pro',
     badge:
-      'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800',
+      'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800',
   },
 };
 

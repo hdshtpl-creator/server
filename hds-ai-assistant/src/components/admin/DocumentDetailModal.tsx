@@ -88,7 +88,7 @@ const VersionHistory: React.FC<{ docId: number; title: string; showToast: (m: st
               <select value={den ?? ''} onChange={(e) => setDen(Number(e.target.value))} className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs">
                 {items.map((v) => <option key={v.version_no} value={v.version_no}>v{v.version_no}</option>)}
               </select>
-              <button type="button" onClick={compare} disabled={busy || tu === den} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-hds-navy text-hds-gold text-xs font-bold disabled:opacity-50">
+              <button type="button" onClick={compare} disabled={busy || tu === den} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-hds-navy text-white text-xs font-bold disabled:opacity-50">
                 {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <GitCompare className="w-3 h-3" />} So sánh
               </button>
               {ketQua && (
@@ -146,12 +146,12 @@ const RelationRow: React.FC<{
           <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">(chưa có trong kho)</span>
         )}
         {rel.trang_thai_hieu_luc && rel.trang_thai_hieu_luc !== 'chua_ro' && (
-          <span className={`ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold uppercase ${HIEU_LUC_BADGE_CLASS[rel.trang_thai_hieu_luc] || ''}`}>
+          <span className={`ml-1.5 px-1.5 py-0.5 rounded text-xs font-semibold ${HIEU_LUC_BADGE_CLASS[rel.trang_thai_hieu_luc] || ''}`}>
             {HIEU_LUC_LABELS[rel.trang_thai_hieu_luc] || rel.trang_thai_hieu_luc}
           </span>
         )}
         {rel.nguon === 'manual' && (
-          <span className="ml-1.5 text-xs text-purple-600 dark:text-purple-400 font-semibold">thêm tay</span>
+          <span className="ml-1.5 text-xs text-blue-600 dark:text-blue-400 font-semibold">thêm tay</span>
         )}
         {rel.ghi_chu && (
           <span className="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">{rel.ghi_chu}</span>
@@ -307,18 +307,18 @@ export const DocumentDetailModal: React.FC<Props> = ({ docId, canReview, onClose
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {detail.so_hieu && (
                 <div>
-                  <span className="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Số hiệu</span>
+                  <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400">Số hiệu</span>
                   <span className="font-semibold text-slate-800 dark:text-slate-100">{detail.so_hieu}</span>
                 </div>
               )}
               {detail.loai_van_ban && (
                 <div>
-                  <span className="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Loại văn bản</span>
+                  <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400">Loại văn bản</span>
                   <span className="font-semibold text-slate-800 dark:text-slate-100">{detail.loai_van_ban}</span>
                 </div>
               )}
               <div>
-                <span className="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Hiệu lực</span>
+                <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400">Hiệu lực</span>
                 {canReview ? (
                   <select
                     value={detail.trang_thai_hieu_luc || 'chua_ro'}
@@ -338,7 +338,7 @@ export const DocumentDetailModal: React.FC<Props> = ({ docId, canReview, onClose
               </div>
               {detail.ngay_ban_hanh && (
                 <div>
-                  <span className="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400">
+                  <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400">
                     <Calendar className="inline w-3 h-3 mr-0.5 -mt-0.5" />Ngày ban hành
                   </span>
                   <span className="font-mono text-slate-700 dark:text-slate-300">{detail.ngay_ban_hanh}</span>
@@ -346,20 +346,20 @@ export const DocumentDetailModal: React.FC<Props> = ({ docId, canReview, onClose
               )}
               {detail.ngay_hieu_luc && (
                 <div>
-                  <span className="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400">
+                  <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400">
                     <Calendar className="inline w-3 h-3 mr-0.5 -mt-0.5" />Ngày hiệu lực
                   </span>
                   <span className="font-mono text-slate-700 dark:text-slate-300">{detail.ngay_hieu_luc}</span>
                 </div>
               )}
               <div>
-                <span className="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Số đoạn đã học</span>
+                <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400">Số đoạn đã học</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-100">{detail.so_doan}</span>
               </div>
             </div>
 
             {detail.summary && (
-              <p className="text-slate-600 dark:text-slate-400 leading-relaxed border-l-2 border-hds-gold pl-2">
+              <p className="text-slate-600 dark:text-slate-400 leading-relaxed border-l-2 border-slate-300 dark:border-slate-600 pl-2">
                 {detail.summary}
               </p>
             )}
@@ -406,7 +406,7 @@ export const DocumentDetailModal: React.FC<Props> = ({ docId, canReview, onClose
                 <>
                   {detail.quan_he_nguoc.length > 0 && (
                     <div className="mb-2">
-                      <span className="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">
+                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                         Văn bản khác nói về tài liệu này
                       </span>
                       <ul>
@@ -420,7 +420,7 @@ export const DocumentDetailModal: React.FC<Props> = ({ docId, canReview, onClose
                   )}
                   {detail.quan_he_xuoi.length > 0 && (
                     <div>
-                      <span className="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">
+                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                         Tài liệu này dẫn tới
                       </span>
                       <ul>

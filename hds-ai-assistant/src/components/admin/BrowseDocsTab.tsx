@@ -77,19 +77,16 @@ export const BrowseDocsTab: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Tiêu đề khu vực */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="dau-trang">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-            Tra cứu danh mục tài liệu
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p>
             Danh sách mở cho toàn bộ nhân viên nội bộ. Hồ sơ ngoài phòng ban của bạn sẽ tự động bị
             che tên và khoá mở.
           </p>
         </div>
         <button
           onClick={() => fetchBrowseDocs()}
-          className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl transition-colors shrink-0"
+          className="nut nut-phu"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Làm mới</span>
@@ -152,7 +149,7 @@ export const BrowseDocsTab: React.FC = () => {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs min-w-[820px]">
-              <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider">
+              <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold">
                 <tr>
                   <th scope="col" className="p-4">Tên tài liệu</th>
                   <th scope="col" className="p-4">Loại</th>
@@ -181,7 +178,7 @@ export const BrowseDocsTab: React.FC = () => {
                                   </span>
                                 )}
                                 {doc.trang_thai_hieu_luc && doc.trang_thai_hieu_luc !== 'chua_ro' && (
-                                  <span className={`text-xs font-bold uppercase px-1.5 py-0.5 rounded ${HIEU_LUC_BADGE_CLASS[doc.trang_thai_hieu_luc] || ''}`}>
+                                  <span className={`text-xs font-semibold px-1.5 py-0.5 rounded ${HIEU_LUC_BADGE_CLASS[doc.trang_thai_hieu_luc] || ''}`}>
                                     {HIEU_LUC_LABELS[doc.trang_thai_hieu_luc] || doc.trang_thai_hieu_luc}
                                   </span>
                                 )}
@@ -196,7 +193,7 @@ export const BrowseDocsTab: React.FC = () => {
                         </div>
                       ) : (
                         <div className="flex items-start gap-2 text-slate-500 dark:text-slate-400">
-                          <Lock className="w-4 h-4 text-hds-gold shrink-0 mt-0.5" />
+                          <Lock className="w-4 h-4 text-hds-blue dark:text-blue-300 shrink-0 mt-0.5" />
                           <span className="bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 font-mono text-xs break-words">
                             {doc.title}
                           </span>
@@ -234,7 +231,7 @@ export const BrowseDocsTab: React.FC = () => {
                         <span className="inline-flex items-center gap-1.5">
                         <button
                           onClick={() => setDetailId(doc.id)}
-                          className="px-3 py-1.5 bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 font-bold rounded-lg text-xs inline-flex items-center gap-1 whitespace-nowrap border border-blue-200 dark:border-slate-700 transition-colors"
+                          className="nut nut-phu"
                           title="Metadata đầy đủ + văn bản liên quan"
                         >
                           <Info className="w-3.5 h-3.5" />
@@ -242,7 +239,7 @@ export const BrowseDocsTab: React.FC = () => {
                         </button>
                         <button
                           onClick={() => handlePreview(doc.id)}
-                          className="px-3 py-1.5 bg-hds-soft dark:bg-slate-800 text-hds-navy dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 font-bold rounded-lg text-xs inline-flex items-center gap-1 whitespace-nowrap border border-blue-200 dark:border-slate-700 transition-colors"
+                          className="nut nut-phu"
                           title="Mở bản gốc ngay trong trình duyệt"
                         >
                           <Eye className="w-3 h-3" />
@@ -251,7 +248,7 @@ export const BrowseDocsTab: React.FC = () => {
                         <button
                           onClick={() => handleDownload(doc.id, doc.title)}
                           disabled={downloadingId === doc.id}
-                          className="px-3 py-1.5 bg-hds-navy hover:bg-hds-navy-light text-white font-bold rounded-lg text-xs inline-flex items-center gap-1 whitespace-nowrap shadow-sm disabled:opacity-50 transition-colors"
+                          className="nut nut-phu"
                           title="Tải bản gốc về máy"
                         >
                           {downloadingId === doc.id ? (

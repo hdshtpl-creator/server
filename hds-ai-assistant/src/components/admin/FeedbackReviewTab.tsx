@@ -99,19 +99,16 @@ export const FeedbackReviewTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="dau-trang">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-            Duyệt báo cáo chất lượng
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p>
             Người dùng báo cáo câu trả lời của AI. Sửa lại nếu cần rồi nạp vào bộ nhớ để bot trả lời
             tốt hơn lần sau.
           </p>
         </div>
         <button
           onClick={load}
-          className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl transition-colors shrink-0"
+          className="nut nut-phu"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Tải lại</span>
@@ -183,7 +180,7 @@ export const FeedbackReviewTab: React.FC = () => {
 
                 <div className="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3 border border-slate-200 dark:border-slate-700 space-y-1">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-hds-navy dark:text-blue-300">
-                    <HelpCircle className="w-3.5 h-3.5 text-hds-gold" />
+                    <HelpCircle className="w-3.5 h-3.5 text-hds-blue dark:text-blue-300" />
                     <span>Câu hỏi</span>
                   </div>
                   <p className="text-xs text-slate-700 dark:text-slate-300 pl-5 leading-relaxed">

@@ -84,7 +84,7 @@ export const LichChayCard: React.FC = () => {
       <div className="flex items-start justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
         <div>
           <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <AlarmClock className="w-4 h-4 text-hds-gold" />
+            <AlarmClock className="w-4 h-4 text-hds-blue dark:text-blue-300" />
             Lịch chạy tự động
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-3xl leading-relaxed">
@@ -149,7 +149,7 @@ export const LichChayCard: React.FC = () => {
                     <button
                       onClick={() => cai(l)}
                       disabled={busy === l.ma}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-hds-navy text-hds-gold hover:opacity-90 disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-hds-navy text-white hover:opacity-90 disabled:opacity-60"
                     >
                       {busy === l.ma ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wrench className="w-3.5 h-3.5" />}
                       Cài lại

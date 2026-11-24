@@ -6,7 +6,6 @@ import type { ChatMessage, ChatTimings } from '../../types';
 import type { useApp } from '../../context/AppContext';
 import * as api from '../../api';
 import {
-  User,
   Bot,
   FileText,
   Sliders,
@@ -111,6 +110,18 @@ interface ChatMessageItemProps {
   saveNote: AppApi['saveNote'];
   removeNote: AppApi['removeNote'];
 }
+
+/** Dấu của trợ lý cạnh mỗi câu trả lời. */
+export const DauTroLy: React.FC<{ loi?: boolean }> = ({ loi }) => (
+  <div
+    className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+      loi ? 'bg-hds-red text-white' : 'bg-hds-navy text-hds-gold dark:bg-slate-800'
+    }`}
+    aria-hidden="true"
+  >
+    {loi ? <AlertTriangle className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
+  </div>
+);
 
 const ChatMessageItemImpl: React.FC<ChatMessageItemProps> = ({
   message,
@@ -301,11 +312,7 @@ const ChatMessageItemImpl: React.FC<ChatMessageItemProps> = ({
     }
   };
 
-  const rowBg = isError
-    ? 'bg-red-50/70 dark:bg-red-950/30'
-    : isUser
-    ? 'bg-slate-50/80 dark:bg-slate-800/40'
-    : 'bg-white dark:bg-slate-900';
+  const rowBg = isError ? 'bg-red-50/70 dark:bg-red-950/30' : '';
 
   // Tin nhắn NGƯỜI DÙNG: bong bóng căn PHẢI như ứng dụng nhắn tin
   if (isUser) {
@@ -315,12 +322,9 @@ const ChatMessageItemImpl: React.FC<ChatMessageItemProps> = ({
         className="py-3 px-4 sm:px-6 rounded-lg transition-shadow"
       >
         <div className="max-w-3xl mx-auto flex justify-end">
-          <div className="flex items-end gap-2.5 flex-row-reverse max-w-[85%]">
-            <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-sm bg-slate-700 dark:bg-slate-600 text-white">
-              <User className="w-4 h-4" />
-            </div>
+          <div className="max-w-[85%]">
             <div className="min-w-0">
-              <div className="bg-hds-navy text-white rounded-2xl rounded-br-sm px-4 py-2.5 shadow-sm">
+              <div className="bg-blue-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-2xl rounded-br-sm px-4 py-2.5">
                 <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">
                   {message.text}
                 </p>
@@ -345,18 +349,10 @@ const ChatMessageItemImpl: React.FC<ChatMessageItemProps> = ({
   return (
     <div
       id={message.serverMessageId ? `chatmsg-${message.serverMessageId}` : undefined}
-      className={`group py-5 px-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 rounded-lg transition-shadow ${rowBg}`}
+      className={`group py-5 px-4 sm:px-6 rounded-lg transition-shadow ${rowBg}`}
     >
       <div className="max-w-3xl mx-auto flex items-start gap-3.5">
-        <div
-          className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${
-            isError
-              ? 'bg-hds-red text-white'
-              : 'bg-hds-navy text-hds-gold border border-hds-gold/40'
-          }`}
-        >
-          {isError ? <AlertTriangle className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
-        </div>
+        <DauTroLy loi={isError} />
 
         <div className="flex-1 space-y-2 min-w-0">
           <div className="flex items-center justify-between gap-3 text-xs">
@@ -478,7 +474,7 @@ const ChatMessageItemImpl: React.FC<ChatMessageItemProps> = ({
                   người dùng biết vì sao câu trả lời chưa "chốt". */}
               {message.isStreaming && message.text && message.statusLabel && (
                 <div className="mt-2 flex items-center gap-2 text-xs italic text-slate-500 dark:text-slate-400">
-                  <span className="w-1.5 h-1.5 rounded-full bg-hds-gold animate-pulse" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
                   {message.statusLabel}
                 </div>
               )}
@@ -504,14 +500,12 @@ const ChatMessageItemImpl: React.FC<ChatMessageItemProps> = ({
                     type="button"
                     onClick={() => void downloadFill(src)}
                     disabled={fillBusyToken !== null}
-                    className={`self-start inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-60 transition-colors max-w-full ${
-                      laZip
-                        ? 'bg-hds-gold text-hds-navy hover:bg-hds-gold-light'
-                        : 'bg-hds-navy text-hds-gold hover:bg-hds-navy-light'
+                    className={`self-start max-w-full nut ${
+                      laZip || fillSources.length === 1 ? 'nut-chinh' : 'nut-phu'
                     }`}
                   >
                     {fillBusyToken === token ? (
-                      <span className="w-3.5 h-3.5 shrink-0 rounded-full border-2 border-hds-gold border-t-transparent animate-spin" />
+                      <span className="w-3.5 h-3.5 shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin" />
                     ) : (
                       <Download className="w-3.5 h-3.5 shrink-0" />
                     )}

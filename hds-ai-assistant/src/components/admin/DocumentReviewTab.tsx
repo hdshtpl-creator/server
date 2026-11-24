@@ -281,12 +281,9 @@ export const DocumentReviewTab: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Tiêu đề khu vực */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="dau-trang">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-            Kiểm duyệt và gán nhãn tài liệu
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p>
             Xác định loại văn bản, mức truy cập bảo mật và khách hàng sở hữu trước khi nạp vào AI
             {boLoc && (
               <> · hàng chờ <strong className="text-slate-700 dark:text-slate-300">{boLoc.tong.toLocaleString('vi-VN')}</strong> tài liệu
@@ -299,7 +296,7 @@ export const DocumentReviewTab: React.FC = () => {
         </div>
         <button
           onClick={taiDanhSach}
-          className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl transition-colors shrink-0"
+          className="nut nut-phu"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Làm mới danh sách</span>
@@ -622,7 +619,7 @@ export const DocumentReviewTab: React.FC = () => {
                     >
                       <span>Khách hàng sở hữu</span>
                       {needsClient && (
-                        <span className="text-xs text-hds-red dark:text-red-400 font-bold uppercase">
+                        <span className="text-xs text-hds-red dark:text-red-400 font-semibold">
                           Bắt buộc
                         </span>
                       )}
@@ -739,7 +736,7 @@ export const DocumentReviewTab: React.FC = () => {
                       </>
                     ) : (
                       <>
-                        <CheckCircle2 className="w-4 h-4 text-hds-gold" />
+                        <CheckCircle2 className="w-4 h-4" />
                         <span>Duyệt và nạp vào AI</span>
                       </>
                     )}

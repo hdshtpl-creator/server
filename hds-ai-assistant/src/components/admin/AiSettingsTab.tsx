@@ -235,7 +235,7 @@ const ModelSection: React.FC = () => {
                           ? 'text-hds-red dark:text-red-400'
                           : (bench.uoc_tinh_giay_toi_da ?? bench.uoc_tinh_giay) > 45
                             ? 'text-amber-700 dark:text-amber-400'
-                            : 'text-hds-green dark:text-green-400'
+                            : 'text-hds-green dark:text-emerald-400'
                       }`}
                     >
                       <span>Ước tính một câu hỏi đầy đủ ngữ cảnh</span>
@@ -771,16 +771,15 @@ export const AiSettingsTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="dau-trang">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Cài đặt AI</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p>
             Phong cách trả lời của bot, tham số sinh câu trả lời và bản đồ thư mục kho
           </p>
         </div>
         <button
           onClick={load}
-          className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl transition-colors shrink-0"
+          className="nut nut-phu"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Tải lại</span>
@@ -795,10 +794,10 @@ export const AiSettingsTab: React.FC = () => {
         </p>
       </div>
 
-      {/* Mục lục: trang này rất dài, dính dưới thanh trên cùng khi cuộn */}
+      {/* Mục lục: trang này rất dài, dính trên cùng phần cuộn */}
       <nav
         aria-label="Các mục cài đặt"
-        className="sticky top-16 z-30 flex gap-1 overflow-x-auto no-scrollbar mep-mo sm:flex-wrap sm:overflow-visible bg-white dark:bg-slate-900 p-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm"
+        className="sticky top-2 z-30 flex gap-1 overflow-x-auto no-scrollbar mep-mo sm:flex-wrap sm:overflow-visible bg-white dark:bg-slate-900 p-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm"
       >
         {mucLuc.map(([id, nhan]) => (
           <button
@@ -813,18 +812,18 @@ export const AiSettingsTab: React.FC = () => {
       </nav>
 
       {/* Bật/tắt các việc định kỳ của máy chủ (cron) */}
-      <div id="cd-lich-chay" className="scroll-mt-36">
+      <div id="cd-lich-chay" className="scroll-mt-20">
         <LichChayCard />
       </div>
 
       {/* Chọn model AI đang chạy trên máy chủ */}
-      <div id="cd-model" className="scroll-mt-36">
+      <div id="cd-model" className="scroll-mt-20">
         <ModelSection />
       </div>
 
       {/* ChatGPT làm việc song song — chỉ hiện khi backend đã có các khoá ai_* */}
       {editableKeys.includes('ai_soat_che_do') && (
-        <div id="cd-ai-ngoai" className="scroll-mt-36">
+        <div id="cd-ai-ngoai" className="scroll-mt-20">
           <AiNgoaiCard
             values={values}
             dirty={dirty}
@@ -836,9 +835,9 @@ export const AiSettingsTab: React.FC = () => {
       )}
 
       {/* Phong cách tư vấn */}
-      <section id="cd-phong-cach" className="scroll-mt-36 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+      <section id="cd-phong-cach" className="scroll-mt-20 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
         <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-          <Sparkles className="w-4 h-4 text-hds-gold" />
+          <Sparkles className="w-4 h-4 text-hds-blue dark:text-blue-300" />
           <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">Phong cách tư vấn &amp; rà soát</h3>
         </div>
 
@@ -888,7 +887,7 @@ export const AiSettingsTab: React.FC = () => {
       </section>
 
       {/* Tham số */}
-      <section id="cd-tham-so" className="scroll-mt-36 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+      <section id="cd-tham-so" className="scroll-mt-20 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
         <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 pb-2 border-b border-slate-100 dark:border-slate-800">
           Tham số sinh câu trả lời
         </h3>
@@ -991,10 +990,10 @@ export const AiSettingsTab: React.FC = () => {
 
       {/* Bảng giá dịch vụ công khai — khung chat website đọc khi khách hỏi giá */}
       {coBangGia && (
-        <section id="cd-bang-gia" className="scroll-mt-36 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
+        <section id="cd-bang-gia" className="scroll-mt-20 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
-              <Tags className="w-4 h-4 text-hds-gold" />
+              <Tags className="w-4 h-4 text-hds-blue dark:text-blue-300" />
               <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
                 Bảng giá dịch vụ công khai (kênh website)
               </h3>
@@ -1050,7 +1049,7 @@ export const AiSettingsTab: React.FC = () => {
       )}
 
       {/* Bản đồ thư mục kho tài liệu */}
-      <div id="cd-ban-do" className="scroll-mt-36">
+      <div id="cd-ban-do" className="scroll-mt-20">
       <JsonSection
         settingKey="drive_map"
         title="Bản đồ thư mục kho → nhãn tài liệu"
@@ -1073,7 +1072,7 @@ export const AiSettingsTab: React.FC = () => {
       </div>
 
       {/* Nguồn văn bản trên mạng — bộ quét định kỳ tải file mới về kho */}
-      <div id="cd-nguon" className="scroll-mt-36">
+      <div id="cd-nguon" className="scroll-mt-20">
       <JsonSection
         settingKey="web_sources"
         title="Nguồn văn bản trên mạng (bộ quét định kỳ)"

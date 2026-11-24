@@ -4,7 +4,6 @@ import { useApp } from '../../context/AppContext';
 import * as api from '../../api';
 import type { BoMau, BoMauListResponse, Department } from '../../types';
 import {
-  Layers,
   Plus,
   RefreshCw,
   Upload,
@@ -200,13 +199,9 @@ export const BoMauTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="dau-trang">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Layers className="w-5 h-5 text-hds-gold" />
-            Bộ mẫu hồ sơ
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p>
             Nhóm các file Word (.docx) mẫu đi cùng nhau — hợp đồng, phụ lục, biên bản… Trong chat,
             chọn bộ (hoặc gọi tên bộ) là AI điền thông tin khách vào từng file. Đang có{' '}
             <b>{items.length}/{data?.max_bo ?? 100}</b> bộ.
@@ -214,7 +209,7 @@ export const BoMauTab: React.FC = () => {
         </div>
         <button
           onClick={() => void fetchAll()}
-          className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl transition-colors shrink-0"
+          className="nut nut-phu"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Cập nhật</span>
@@ -273,7 +268,7 @@ export const BoMauTab: React.FC = () => {
                   multiple
                   accept=".docx"
                   onChange={(e) => setFileMoi(Array.from(e.target.files || []))}
-                  className="w-full text-xs file:mr-2 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-hds-navy file:text-hds-gold file:font-bold file:cursor-pointer"
+                  className="w-full text-xs file:mr-2 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-hds-navy file:text-white file:font-bold file:cursor-pointer"
                 />
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   {fileMoi.length
@@ -302,7 +297,7 @@ export const BoMauTab: React.FC = () => {
               <button
                 type="submit"
                 disabled={creating || items.length >= (data?.max_bo ?? 100)}
-                className="w-full flex items-center justify-center gap-2 bg-hds-navy text-hds-gold font-bold py-2.5 rounded-xl hover:bg-hds-navy-light transition-colors disabled:opacity-50"
+                className="w-full flex items-center justify-center gap-2 bg-hds-navy text-white font-bold py-2.5 rounded-xl hover:bg-hds-navy-light transition-colors disabled:opacity-50"
               >
                 {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
                 Tạo bộ
@@ -384,7 +379,7 @@ export const BoMauTab: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setDienBo(bo)}
-                          className="px-2.5 py-1.5 rounded-lg bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-1.5"
+                          className="px-2.5 py-1.5 rounded-lg bg-hds-navy text-white text-xs font-bold flex items-center gap-1.5"
                           title="Tải tờ khai, điền rồi tải lên — máy điền vào từng file của bộ"
                         >
                           <Sparkles className="w-3.5 h-3.5" /> Điền bộ
@@ -458,7 +453,7 @@ export const BoMauTab: React.FC = () => {
                             type="button"
                             onClick={() => fileInputs.current[bo.id]?.click()}
                             disabled={uploadingId === bo.id || bo.so_file >= (data?.max_file_moi_bo ?? 100)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-hds-navy text-hds-gold text-xs font-bold hover:bg-hds-navy-light disabled:opacity-50 transition-colors"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-hds-navy text-white text-xs font-bold hover:bg-hds-navy-light disabled:opacity-50 transition-colors"
                           >
                             {uploadingId === bo.id ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />

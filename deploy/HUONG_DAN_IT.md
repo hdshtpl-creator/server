@@ -859,7 +859,7 @@ hồ sơ, và cũng từ chối gắn hồ sơ khách cho tài khoản nội b�
 | Chỗ | Hiện gì |
 |---|---|
 | Danh sách người dùng | Dòng tên khách + mã khách ngay dưới email |
-| Chính người khách khi đăng nhập | Tên hồ sơ khách in ở góc phải trên, thay cho tên vai |
+| Chính người khách khi đăng nhập | Tên hồ sơ khách in ở chân menu trái, thay cho tên vai |
 | Nhật ký hệ thống | Dòng *Khách: …* dưới email người thao tác |
 
 **Ô tick "Chức năng được dùng"** có 5 mục: hỏi đáp, đính kèm tệp, xem và tải

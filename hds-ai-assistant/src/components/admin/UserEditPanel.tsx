@@ -135,7 +135,7 @@ export const UserEditPanel: React.FC<Props> = ({
             className="font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between"
           >
             <span>Khách hàng liên kết</span>
-            <span className="text-xs text-hds-red dark:text-red-400 font-bold uppercase">
+            <span className="text-xs text-hds-red dark:text-red-400 font-semibold">
               Bắt buộc
             </span>
           </label>
@@ -202,7 +202,7 @@ export const UserEditPanel: React.FC<Props> = ({
                       className="rounded accent-hds-navy"
                     />
                     <span className="flex items-center gap-1">
-                      <Crown className="w-3 h-3 text-hds-gold shrink-0" />
+                      <Crown className="w-3 h-3 text-hds-blue dark:text-blue-300 shrink-0" />
                       {d.name}
                     </span>
                   </label>

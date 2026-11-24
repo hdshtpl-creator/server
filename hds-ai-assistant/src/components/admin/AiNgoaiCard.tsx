@@ -322,7 +322,7 @@ export const AiNgoaiCard: React.FC<Props> = ({ values, dirty, patch, save, savin
 
       {NHOM.map((nhom) => (
         <div key={nhom.tieu_de} className="space-y-3">
-          <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400">
             {nhom.tieu_de}
           </h4>
           {nhom.fields.map((f) => (

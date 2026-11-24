@@ -195,7 +195,7 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
                   type="button"
                   onClick={() => void luuTen()}
                   disabled={busy}
-                  className="p-1.5 rounded-lg bg-hds-navy text-hds-gold disabled:opacity-50"
+                  className="p-1.5 rounded-lg bg-hds-navy text-white disabled:opacity-50"
                   aria-label="Lưu tên"
                 >
                   <Check className="w-3.5 h-3.5" />
@@ -315,7 +315,7 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
                         <button
                           type="button"
                           onClick={() => void tai(f.token, f.ten_ket_qua || f.ten_file, f.so_trong)}
-                          className="px-2 py-1 rounded-lg bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-1"
+                          className="px-2 py-1 rounded-lg bg-hds-navy text-white text-xs font-bold flex items-center gap-1"
                         >
                           <Download className="w-3 h-3" /> Tải
                         </button>
@@ -372,7 +372,7 @@ export const HoSoDaLuuModal: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => onDienLai(ho.bo_id as number)}
-                className="px-3 py-2 rounded-xl bg-hds-navy text-hds-gold text-xs font-bold flex items-center gap-1.5"
+                className="px-3 py-2 rounded-xl bg-hds-navy text-white text-xs font-bold flex items-center gap-1.5"
               >
                 <Sparkles className="w-3.5 h-3.5" /> Điền lại bộ này
               </button>

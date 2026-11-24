@@ -65,7 +65,7 @@ const O_SO: React.FC<{
       <Icon className="w-3.5 h-3.5" />
     </span>
     <div>
-      <div className="text-sm font-black leading-none text-slate-900 dark:text-slate-100">{so}</div>
+      <div className="text-sm font-bold leading-none text-slate-900 dark:text-slate-100">{so}</div>
       <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{nhan}</div>
     </div>
   </div>
@@ -132,7 +132,7 @@ export const TienDoHocCard: React.FC<{ onMoKho?: () => void }> = ({ onMoKho }) =
       <div className="p-5 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Activity className="w-5 h-5 text-hds-gold" />
+            <Activity className="w-5 h-5 text-hds-blue dark:text-blue-300" />
             Đang học tài liệu
             {dangChay ? (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
@@ -161,7 +161,7 @@ export const TienDoHocCard: React.FC<{ onMoKho?: () => void }> = ({ onMoKho }) =
           <button
             type="button"
             onClick={() => void nap()}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold"
+            className="nut nut-phu"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${dangNap ? 'animate-spin' : ''}`} /> Làm mới
           </button>
@@ -169,7 +169,7 @@ export const TienDoHocCard: React.FC<{ onMoKho?: () => void }> = ({ onMoKho }) =
             type="button"
             onClick={() => void quetNgay()}
             disabled={bamQuet || dangChay}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-hds-navy text-hds-gold text-xs font-bold disabled:opacity-50"
+            className="nut nut-chinh"
             title={dangChay ? 'Đang có lượt quét chạy' : 'Quét kho và học file mới ngay'}
           >
             {bamQuet ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ScanSearch className="w-3.5 h-3.5" />}
@@ -201,7 +201,7 @@ export const TienDoHocCard: React.FC<{ onMoKho?: () => void }> = ({ onMoKho }) =
                 nhan="học 1 giờ qua"
                 so={nhip?.gio_1 || 0}
                 icon={Clock}
-                tone="bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+                tone="bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200"
               />
               <O_SO
                 nhan="học hôm nay"
@@ -226,11 +226,11 @@ export const TienDoHocCard: React.FC<{ onMoKho?: () => void }> = ({ onMoKho }) =
             </p>
 
             {dangChay && logTail.length > 0 && (
-              <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-950/90 p-3 overflow-x-auto">
-                <p className="text-xs font-semibold text-slate-400 mb-1">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3 overflow-x-auto">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
                   Bộ quét đang làm gì (nhật ký máy chủ)
                 </p>
-                <pre className="text-xs leading-relaxed text-emerald-300 whitespace-pre-wrap break-words">
+                <pre className="text-xs leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words">
                   {logTail.join('\n')}
                 </pre>
               </div>
@@ -259,7 +259,7 @@ export const TienDoHocCard: React.FC<{ onMoKho?: () => void }> = ({ onMoKho }) =
               <button
                 type="button"
                 onClick={onMoKho}
-                className="w-full text-left p-2.5 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/30 text-xs text-rose-800 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-950/60"
+                className="w-full text-left p-2.5 rounded-xl border border-red-200 dark:border-red-900 bg-red-50/70 dark:bg-red-950/30 text-xs text-red-800 dark:text-red-200 hover:bg-red-100 dark:hover:bg-red-950/60"
               >
                 <AlertTriangle className="w-3.5 h-3.5 inline mr-1" />
                 <b>{tong?.loi}</b> tệp chưa học được (hỏng, thiếu quyền đọc, định dạng lạ) —

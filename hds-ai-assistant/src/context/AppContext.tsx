@@ -9,6 +9,7 @@ import type {
   ServerMessage,
 } from '../types';
 import * as api from '../api';
+import { denTinNhan } from '../utils/chung';
 import { ketThucPhien } from '../utils/phien';
 
 const MOCK_MODE_ALLOWED = import.meta.env.DEV || import.meta.env.VITE_ENABLE_MOCK_MODE === 'true';
@@ -79,8 +80,9 @@ interface AppContextType {
   // Giao diện
   isDarkMode: boolean;
   toggleDarkMode: () => void;
-  isSidebarOpen: boolean;
-  setSidebarOpen: (open: boolean) => void;
+  /** Bảng ghi chú bên phải khung chat đang mở. Nhớ theo trình duyệt. */
+  ghiChuMo: boolean;
+  setGhiChuMo: (mo: boolean) => void;
 
   // Hội thoại — NHIỀU cuộc trò chuyện như ChatGPT/Claude
   activeConvId: string;
@@ -184,7 +186,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isDarkMode, setIsDarkMode] = useState<boolean>(
     () => localStorage.getItem('hds_theme') === 'dark'
   );
-  const [isSidebarOpen, setSidebarOpen] = useState<boolean>(false);
+  const [ghiChuMo, setGhiChuMoState] = useState<boolean>(
+    () =>
+      // Màn hẹp thì bảng phủ kín khung chat: không tự mở lại lúc tải trang.
+      localStorage.getItem('hds_ghi_chu_mo') === '1' && window.matchMedia('(min-width: 1280px)').matches
+  );
+  const setGhiChuMo = useCallback((mo: boolean) => {
+    localStorage.setItem('hds_ghi_chu_mo', mo ? '1' : '0');
+    setGhiChuMoState(mo);
+  }, []);
 
   const [conversation, setConversation] = useState<Conversation>(freshConversation);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
@@ -389,7 +399,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const newConversation = useCallback(() => {
     setConversation(freshConversation());
-    setSidebarOpen(false);
   }, []);
 
   const selectConversation = useCallback(
@@ -429,18 +438,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           });
           return prev;
         });
-        setSidebarOpen(false);
-        if (jumpToMessageId) {
-          // Đợi khung chat dựng xong rồi cuộn tới đúng đoạn
-          setTimeout(() => {
-            const el = document.getElementById(`chatmsg-${jumpToMessageId}`);
-            if (el) {
-              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              el.classList.add('ring-2', 'ring-hds-gold');
-              setTimeout(() => el.classList.remove('ring-2', 'ring-hds-gold'), 1600);
-            }
-          }, 250);
-        }
+        // Đợi khung chat dựng xong rồi cuộn tới đúng đoạn
+        if (jumpToMessageId) setTimeout(() => denTinNhan(jumpToMessageId), 250);
       } finally {
         if (luot === luotMoHoiThoai.current) setIsHistoryLoading(false);
       }
@@ -607,8 +606,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setIsMockMode: handleSetIsMockMode,
         isDarkMode,
         toggleDarkMode,
-        isSidebarOpen,
-        setSidebarOpen,
+        ghiChuMo,
+        setGhiChuMo,
         activeConvId: conversation.id,
         activeConversation,
         isHistoryLoading,
@@ -651,8 +650,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       handleSetIsMockMode,
       isDarkMode,
       toggleDarkMode,
-      isSidebarOpen,
-      setSidebarOpen,
+      ghiChuMo,
+      setGhiChuMo,
       conversation,
       activeConversation,
       isHistoryLoading,

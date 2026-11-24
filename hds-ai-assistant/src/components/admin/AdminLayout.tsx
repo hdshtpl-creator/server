@@ -29,7 +29,7 @@ export const AdminLayout: React.FC = () => {
   const isBanQt = isAdmin || currentUser?.role === 'ban_qt';
 
   return (
-    <div className="flex-1 bg-hds-soft dark:bg-slate-950 p-4 sm:p-6 lg:p-8">
+    <div className="flex-1 bg-hds-soft dark:bg-slate-950 px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
       <div className="max-w-7xl mx-auto space-y-6">
         {!currentUser?.can_review && currentUser?.role !== 'admin' && (
           <div className="p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 rounded-2xl text-amber-900 dark:text-amber-200 flex items-start gap-3 text-xs shadow-sm">
