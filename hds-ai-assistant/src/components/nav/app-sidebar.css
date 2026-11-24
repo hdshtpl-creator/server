@@ -422,7 +422,10 @@ button.hsb-ws-btn:hover,
   color: var(--s-out);
 }
 
-/* ---------- Vỏ ngoài: cột cố định trên máy tính, ngăn kéo trên màn hẹp ---------- */
+/* ---------- Vỏ ngoài: cột cố định từ 1280px, hẹp hơn là ngăn kéo ----------
+   Không hạ xuống 1024: cột hội thoại đã hiện cố định từ 1024px, thêm menu 256px thì khung chat
+   còn 480px và nút "Đính kèm file" bị cắt ở 1024–1100px (đo 24/11/2026). Ngưỡng này phải khớp
+   MAN_HEP trong AppSidebar.tsx và xl:hidden của nút ☰ trong Header.tsx. */
 .hsb-wrap {
   position: sticky;
   top: 0;
@@ -435,7 +438,7 @@ button.hsb-ws-btn:hover,
 .hsb-scrim {
   display: none;
 }
-@media (max-width: 1023.98px) {
+@media (max-width: 1279.98px) {
   .hsb-wrap {
     position: fixed;
     inset: 0 auto 0 0;

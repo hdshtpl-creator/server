@@ -4,7 +4,7 @@
 //  · nhóm đầu không tên có "Tìm nhanh" (Ctrl/⌘ + K), sau đó các nhóm có tên, mục cha gập được;
 //  · "Cài đặt" + "Đăng xuất" ghim dưới cùng, dùng chung mọi khu.
 // Danh sách mục: navData.ts (một nguồn). CSS: app-sidebar.css (lớp .hsb-*).
-// Màn hẹp (< 1024px): ngăn kéo trượt từ trái, mở bằng nút ☰ trên thanh trên cùng.
+// Màn hẹp (< 1280px): ngăn kéo trượt từ trái, mở bằng nút ☰ trên thanh trên cùng.
 import React, { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Check, ChevronRight, ChevronsUpDown, LogOut, Search, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -16,6 +16,9 @@ import type { Stats } from '../../types';
 import { QuickFind } from './QuickFind';
 import { areaOf, dungMenu, leafSum, maTrang, tipsOf, trail, type NavArea, type NavItem } from './navData';
 import './app-sidebar.css';
+
+/** Dưới mức này menu là ngăn kéo — khớp @media trong app-sidebar.css và xl:hidden ở Header. */
+const MAN_HEP = '(max-width: 1279.98px)';
 
 const KHOA_MO = 'hds_nav_mo'; // mục cha người dùng đã bấm mở
 const KHOA_GAP = 'hds_nav_gap'; // mục cha chứa trang đang xem mà người dùng đã gập
@@ -341,9 +344,9 @@ export const AppSidebar: React.FC<{ open: boolean; onClose: () => void }> = ({ o
 
   // Màn hẹp: menu là ngăn kéo. Đóng thì đặt inert (Tab không lọt vào menu đang ẩn), Esc để đóng,
   // khoá cuộn trang phía sau; mở thì đưa con trỏ vào nút đóng, đóng thì trả về nút ☰.
-  const [hep, setHep] = useState(() => window.matchMedia('(max-width: 1023.98px)').matches);
+  const [hep, setHep] = useState(() => window.matchMedia(MAN_HEP).matches);
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 1023.98px)');
+    const mq = window.matchMedia(MAN_HEP);
     const on = () => setHep(mq.matches);
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);

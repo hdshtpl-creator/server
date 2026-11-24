@@ -97,7 +97,7 @@ export const Header: React.FC<{ menuMo: boolean; onMoMenu: () => void }> = ({ me
           <button
             id="nav-mo-menu"
             onClick={onMoMenu}
-            className="lg:hidden w-10 h-10 -ml-1.5 grid place-items-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="xl:hidden w-10 h-10 -ml-1.5 grid place-items-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             aria-label="Mở menu"
             aria-expanded={menuMo}
             aria-controls="hds-menu-trai"
