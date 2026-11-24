@@ -250,6 +250,16 @@ export const coTinhNang = (
 export const canAccessAdmin = (user?: { role?: string; can_review?: boolean } | null): boolean =>
   Boolean(user && (user.role === 'admin' || user.role === 'ban_qt' || user.can_review));
 
+/** GET /leads mở cho admin, Ban QT và trưởng bộ phận có quyền kiểm duyệt.
+ *  Dùng chung cho menu trái và màn Quản trị (chuyển từ AdminLayout, 24/11/2026). */
+export const canSeeLeads = (user?: { role?: string; can_review?: boolean } | null): boolean =>
+  Boolean(
+    user &&
+      (user.role === 'admin' ||
+        user.role === 'ban_qt' ||
+        (user.role === 'truong_bph' && user.can_review))
+  );
+
 /**
  * Danh sách đuôi file cho ô đính kèm khi CHƯA hỏi được máy chủ.
  *

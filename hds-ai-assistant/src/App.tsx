@@ -8,6 +8,7 @@ import { ChatLayout } from './components/chat/ChatLayout';
 import { AdminLayout } from './components/admin/AdminLayout';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { ChangePasswordModal } from './components/auth/ChangePasswordModal';
+import { AppSidebar } from './components/nav/AppSidebar';
 import { canAccessAdmin, coTinhNang } from './constants';
 import { Loader2 } from 'lucide-react';
 
@@ -25,6 +26,8 @@ const LegalCheckWorkspace = React.lazy(() =>
 
 const MainContent: React.FC = () => {
   const { activeView, isAuthenticated, isBootstrapping, currentUser } = useApp();
+  const [menuMo, setMenuMo] = React.useState(false);
+  const dongMenu = React.useCallback(() => setMenuMo(false), []);
 
   // Đang khôi phục phiên từ token đã lưu — tránh chớp màn hình đăng nhập khi F5
   if (isBootstrapping) {
@@ -68,37 +71,42 @@ const MainContent: React.FC = () => {
   const showDrafts = activeView === 'drafts' && coTinhNang(currentUser, 'soan_thao');
   const showLegal = activeView === 'legal' && coTinhNang(currentUser, 'kiem_tra');
 
+  // Menu trái (24/11/2026) thay 4 tab giữa thanh trên + dải tab Quản trị. Trên máy tính
+  // là cột cố định; màn hẹp là ngăn kéo, mở bằng nút ☰ trên thanh trên cùng.
   return (
-    <div className="min-h-screen bg-hds-soft dark:bg-slate-950 flex flex-col text-slate-900 dark:text-slate-100 font-sans antialiased">
-      {/* Deploy bản mới mà tab này còn chạy bản cũ → dải vàng mời tải lại */}
-      <BanMoiBanner />
-      <Header />
-      <div className="flex-1 flex flex-col min-h-0">
-        {showAdmin ? (
-          <AdminLayout />
-        ) : showLegal ? (
-          <React.Suspense
-            fallback={
-              <div className="flex-1 flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-                <Loader2 className="w-5 h-5 animate-spin" /> Đang mở khu kiểm tra pháp lý…
-              </div>
-            }
-          >
-            <LegalCheckWorkspace />
-          </React.Suspense>
-        ) : showDrafts ? (
-          <React.Suspense
-            fallback={
-              <div className="flex-1 flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-                <Loader2 className="w-5 h-5 animate-spin" /> Đang mở khu soạn tài liệu…
-              </div>
-            }
-          >
-            <DraftsWorkspace />
-          </React.Suspense>
-        ) : (
-          <ChatLayout />
-        )}
+    <div className="min-h-screen bg-hds-soft dark:bg-slate-950 flex text-slate-900 dark:text-slate-100 font-sans antialiased">
+      <AppSidebar open={menuMo} onClose={dongMenu} />
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Deploy bản mới mà tab này còn chạy bản cũ → dải vàng mời tải lại */}
+        <BanMoiBanner />
+        <Header menuMo={menuMo} onMoMenu={() => setMenuMo(true)} />
+        <div className="flex-1 flex flex-col min-h-0">
+          {showAdmin ? (
+            <AdminLayout />
+          ) : showLegal ? (
+            <React.Suspense
+              fallback={
+                <div className="flex-1 flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                  <Loader2 className="w-5 h-5 animate-spin" /> Đang mở khu kiểm tra pháp lý…
+                </div>
+              }
+            >
+              <LegalCheckWorkspace />
+            </React.Suspense>
+          ) : showDrafts ? (
+            <React.Suspense
+              fallback={
+                <div className="flex-1 flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                  <Loader2 className="w-5 h-5 animate-spin" /> Đang mở khu soạn tài liệu…
+                </div>
+              }
+            >
+              <DraftsWorkspace />
+            </React.Suspense>
+          ) : (
+            <ChatLayout />
+          )}
+        </div>
       </div>
       <ToastContainer />
     </div>

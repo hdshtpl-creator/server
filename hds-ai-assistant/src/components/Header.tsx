@@ -1,11 +1,10 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { ChangePasswordModal } from './auth/ChangePasswordModal';
-import { ROLE_META, canAccessAdmin, coTinhNang } from '../constants';
+import { ROLE_META } from '../constants';
+import { dungMenu, maTrang, timTrang } from './nav/navData';
 import { BUILD_ID } from '../banMoi';
 import {
-  MessageSquare,
-  ShieldCheck,
   Settings,
   Server,
   ChevronDown,
@@ -19,15 +18,13 @@ import {
   Menu,
   X,
   UserCircle2,
-  FilePenLine,
-  Scale,
 } from 'lucide-react';
 
-export const Header: React.FC = () => {
+export const Header: React.FC<{ menuMo: boolean; onMoMenu: () => void }> = ({ menuMo, onMoMenu }) => {
   const {
     currentUser,
     activeView,
-    setActiveView,
+    adminTab,
     apiBaseUrl,
     setApiBaseUrl,
     isMockMode,
@@ -36,8 +33,6 @@ export const Header: React.FC = () => {
     toggleDarkMode,
     showToast,
     logout,
-    isSidebarOpen,
-    setSidebarOpen,
   } = useApp();
 
   const [showConfigModal, setShowConfigModal] = useState(false);
@@ -82,103 +77,45 @@ export const Header: React.FC = () => {
   };
 
   const role = ROLE_META[currentUser?.role as keyof typeof ROLE_META];
-  const showAdminTab = canAccessAdmin(currentUser);
   // Đổi địa chỉ máy chủ là việc của quản trị; nhân viên không cần thấy nút này.
   const canConfig = currentUser?.role === 'admin' || isMockMode;
-  // Hai tab, hai chức năng riêng — khớp cổng hiển thị ở App.tsx
-  // (màn 'legal' cần 'kiem_tra', màn 'drafts' cần 'soan_thao').
-  const showLegalTab = coTinhNang(currentUser, 'kiem_tra');
-  const showDraftsTab = coTinhNang(currentUser, 'soan_thao');
 
-  const tabClass = (active: boolean) =>
-    `flex items-center gap-2 px-2 sm:px-4 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
-      active
-        ? 'bg-hds-gold text-hds-navy font-semibold shadow-sm'
-        : 'text-blue-100 hover:text-white hover:bg-white/10'
-    }`;
+  // Điều hướng đã chuyển sang menu trái (24/11/2026); thanh trên chỉ còn tên trang
+  // đang xem — lấy từ cùng danh sách mục của menu (navData) để không lệch tên.
+  const trang = useMemo(
+    () => timTrang(dungMenu(currentUser, null), maTrang(activeView, adminTab)),
+    [currentUser, activeView, adminTab]
+  );
+  const tenTrang = trang?.muc.label || (activeView === 'admin' ? 'Quản trị' : 'Hội thoại AI');
+  const duongTrang = trang?.path.join(' › ') || '';
 
   return (
     <>
-      <header className="bg-hds-navy text-white shadow-md sticky top-0 z-40">
-        <div className="mx-auto max-w-[1600px] px-3 sm:px-4 lg:px-6 h-16 flex items-center gap-3">
-          {/* Nút mở danh sách hội thoại — chỉ hiện ở màn hình hẹp, trong màn Chat */}
-          {activeView === 'chat' && (
-            <button
-              onClick={() => setSidebarOpen(!isSidebarOpen)}
-              className="lg:hidden p-2 -ml-1 rounded-lg text-blue-100 hover:bg-white/10 transition-colors"
-              aria-label={isSidebarOpen ? 'Đóng danh sách hội thoại' : 'Mở danh sách hội thoại'}
-              aria-expanded={isSidebarOpen}
-            >
-              {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-          )}
+      <header className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 h-16">
+        <div className="px-3 sm:px-4 lg:px-6 h-full flex items-center gap-3">
+          {/* Mở menu trái — chỉ màn hẹp; máy tính thì menu luôn hiện */}
+          <button
+            id="nav-mo-menu"
+            onClick={onMoMenu}
+            className="lg:hidden w-10 h-10 -ml-1.5 grid place-items-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            aria-label="Mở menu"
+            aria-expanded={menuMo}
+            aria-controls="hds-menu-trai"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
 
-          {/* Thương hiệu */}
-          <div className="flex items-center gap-3 shrink-0" title={`Bản giao diện ${BUILD_ID}`}>
-            <div className="bg-white rounded px-2 py-1 flex items-center gap-1.5 shadow-sm border border-hds-gold/70">
-              <span className="text-hds-navy text-lg font-black tracking-tight leading-none">
-                HDS
-              </span>
-              <span className="hidden sm:inline text-[10px] uppercase tracking-widest bg-hds-navy text-white px-1.5 py-0.5 rounded font-bold leading-none">
-                AI
-              </span>
-            </div>
-            <div className="hidden xl:block border-l border-white/20 pl-3">
-              <h1 className="text-sm font-semibold tracking-wide">CÔNG TY LUẬT HDS</h1>
-              <p className="text-xs text-blue-200">
-                Nhanh nhờ công nghệ — Vững nhờ luật sư
+          {/* Tên trang đang xem */}
+          <div className="min-w-0 flex-1">
+            {duongTrang && (
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate leading-tight">
+                {duongTrang}
               </p>
-            </div>
+            )}
+            <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate leading-tight">
+              {tenTrang}
+            </h1>
           </div>
-
-          {/* Điều hướng chính */}
-          <nav className="flex items-center gap-1 bg-hds-navy-dark/70 p-1 rounded-xl border border-white/10 mx-auto">
-            <button
-              id="nav-chat-btn"
-              onClick={() => setActiveView('chat')}
-              className={tabClass(activeView === 'chat')}
-              aria-current={activeView === 'chat' ? 'page' : undefined}
-            >
-              <MessageSquare className="w-4 h-4" />
-              <span className="hidden lg:inline">Hội thoại AI</span>
-            </button>
-
-            {showLegalTab && (
-              <button
-                id="nav-legal-btn"
-                onClick={() => setActiveView('legal')}
-                className={tabClass(activeView === 'legal')}
-                aria-current={activeView === 'legal' ? 'page' : undefined}
-              >
-                <Scale className="w-4 h-4" />
-                <span className="hidden lg:inline">Kiểm tra pháp lý &amp; mẫu</span>
-              </button>
-            )}
-
-            {showDraftsTab && (
-              <button
-                id="nav-drafts-btn"
-                onClick={() => setActiveView('drafts')}
-                className={tabClass(activeView === 'drafts')}
-                aria-current={activeView === 'drafts' ? 'page' : undefined}
-              >
-                <FilePenLine className="w-4 h-4" />
-                <span className="hidden lg:inline">Soạn tài liệu</span>
-              </button>
-            )}
-
-            {showAdminTab && (
-              <button
-                id="nav-admin-btn"
-                onClick={() => setActiveView('admin')}
-                className={tabClass(activeView === 'admin')}
-                aria-current={activeView === 'admin' ? 'page' : undefined}
-              >
-                <ShieldCheck className="w-4 h-4" />
-                <span className="hidden lg:inline">Quản trị</span>
-              </button>
-            )}
-          </nav>
 
           {/* Công cụ bên phải */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -189,8 +126,8 @@ export const Header: React.FC = () => {
               onClick={() => setShowConfigModal(true)}
               className={`hidden sm:flex text-xs px-2.5 py-1.5 rounded-lg border font-medium items-center gap-1.5 transition-colors ${
                 isMockMode
-                  ? 'bg-hds-gold/20 text-amber-100 border-hds-gold/50 hover:bg-hds-gold/30'
-                  : 'bg-emerald-500/20 text-emerald-100 border-emerald-400/40 hover:bg-emerald-500/30'
+                  ? 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800'
+                  : 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800'
               }`}
               title="Cấu hình kết nối máy chủ"
             >
@@ -206,14 +143,14 @@ export const Header: React.FC = () => {
             <button
               id="theme-toggle-btn"
               onClick={toggleDarkMode}
-              className="p-2 rounded-lg bg-white/10 border border-white/15 hover:bg-white/20 transition-colors"
+              className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               title={isDarkMode ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
               aria-label={isDarkMode ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
             >
               {isDarkMode ? (
                 <Sun className="w-4 h-4 text-hds-gold" />
               ) : (
-                <Moon className="w-4 h-4 text-blue-100" />
+                <Moon className="w-4 h-4 text-slate-600" />
               )}
             </button>
 
@@ -221,23 +158,23 @@ export const Header: React.FC = () => {
             <div className="relative" ref={userMenuRef}>
               <button
                 onClick={() => setShowUserMenu((v) => !v)}
-                className="flex items-center gap-2 pl-2 pr-1.5 py-1.5 rounded-lg bg-white/10 border border-white/15 hover:bg-white/20 transition-colors"
+                className="flex items-center gap-2 pl-2 pr-1.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 aria-haspopup="menu"
                 aria-expanded={showUserMenu}
               >
-                <UserCircle2 className="w-5 h-5 text-hds-gold shrink-0" />
+                <UserCircle2 className="w-5 h-5 text-hds-navy dark:text-blue-300 shrink-0" />
                 <span className="hidden xl:flex flex-col items-start leading-tight max-w-[11rem]">
                   <span className="text-xs font-semibold truncate w-full text-left">
                     {currentUser?.full_name || 'Người dùng'}
                   </span>
-                  <span className="text-xs text-blue-200 truncate w-full text-left">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 truncate w-full text-left">
                     {/* Tài khoản khách: hiện TÊN HỒ SƠ KHÁCH thay cho tên vai
                         — người dùng (và người ngồi cạnh) thấy ngay đang mở
                         cổng của khách nào. */}
                     {currentUser?.client_name || role?.label || currentUser?.role}
                   </span>
                 </span>
-                <ChevronDown className="hidden sm:block w-3.5 h-3.5 text-blue-200" />
+                <ChevronDown className="hidden sm:block w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
               </button>
 
               {showUserMenu && (

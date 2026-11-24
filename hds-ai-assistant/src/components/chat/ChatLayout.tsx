@@ -24,6 +24,7 @@ import {
   Check,
   Search,
   AlarmClock,
+  PanelLeft,
 } from 'lucide-react';
 
 const nowLabel = () =>
@@ -62,6 +63,8 @@ export const ChatLayout: React.FC = () => {
     showToast,
     setActiveView,
     setAdminTab,
+    isSidebarOpen,
+    setSidebarOpen,
   } = useApp();
 
   const [inputQuestion, setInputQuestion] = useState('');
@@ -628,6 +631,17 @@ export const ChatLayout: React.FC = () => {
         {/* Thanh công cụ trên cùng */}
         <div className="border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
+            {/* Danh sách hội thoại trên màn hẹp. Trước 24/11/2026 nút này nằm ở thanh
+                trên cùng; chỗ đó nay là nút ☰ mở menu trái nên chuyển vào đây. */}
+            <button
+              onClick={() => setSidebarOpen(!isSidebarOpen)}
+              className="lg:hidden w-9 h-9 -ml-1 grid place-items-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+              aria-label={isSidebarOpen ? 'Đóng danh sách hội thoại' : 'Mở danh sách hội thoại'}
+              aria-expanded={isSidebarOpen}
+              title="Danh sách hội thoại"
+            >
+              <PanelLeft className="w-5 h-5" />
+            </button>
             <h2 className="font-bold text-sm text-slate-800 dark:text-slate-100 truncate">
               {activeConversation?.title || 'Cuộc trò chuyện'}
             </h2>
