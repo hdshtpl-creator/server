@@ -2,63 +2,64 @@ import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import * as api from '../../api';
 import type { MethodTemplate } from '../../types';
-import { Plus, Boxes, RefreshCw, CheckCircle2, ListOrdered, Loader2 } from 'lucide-react';
+import { xacNhan } from '../common/XacNhan';
+import { SkillEditorModal, noiDungSkill } from '../common/SkillEditorModal';
+import { Plus, RefreshCw, Pencil, Power, PowerOff, Sparkles } from 'lucide-react';
 
-/** Backend lưu `steps` ở cột TEXT; chế độ giả lập có thể trả mảng. Chuẩn hoá cả hai. */
-const toStepList = (steps: MethodTemplate['steps']): string[] => {
-  const raw = Array.isArray(steps) ? steps : String(steps || '').split('\n');
-  return raw.map((s) => s.trim()).filter(Boolean);
-};
+/** Dài hơn thì gập lại, có nút xem hết. */
+const GAP_TREN_DONG = 8;
 
+/**
+ * Quản trị → Skill: các quy trình HDS tự soạn để AI làm theo. Cùng một danh sách dùng
+ * cho hai nơi — nút "Chọn skill" ở Kiểm tra pháp lý (áp đúng skill được chọn) và ô
+ * tích "Mẫu phương pháp" ở Hội thoại AI (hệ thống tự tìm mẫu gần câu hỏi).
+ */
 export const MethodTemplatesTab: React.FC = () => {
-  const { showToast } = useApp();
+  const { showToast, currentUser } = useApp();
+  // Ban QT vào được Quản trị nhưng không có quyền duyệt thì máy chủ trả 403 —
+  // ẩn nút thay vì để bấm rồi mới báo lỗi.
+  const duocSua = currentUser?.role === 'admin' || Boolean(currentUser?.can_review);
   const [methods, setMethods] = useState<MethodTemplate[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-
-  const [caseType, setCaseType] = useState('');
-  const [stepsText, setStepsText] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [moRong, setMoRong] = useState<number[]>([]);
+  const [dangDoi, setDangDoi] = useState<number | null>(null);
+  /** undefined = đóng; null = thêm mới. */
+  const [dangSoan, setDangSoan] = useState<MethodTemplate | null | undefined>(undefined);
 
   const fetchMethods = async () => {
-    setIsLoading(true);
     try {
       const data = await api.getMethods();
       setMethods(Array.isArray(data) ? data : []);
     } catch (err: any) {
-      showToast(err?.message || 'Lỗi khi tải danh sách mẫu phương pháp', 'error');
+      showToast(err?.message || 'Lỗi khi tải danh sách skill', 'error');
     } finally {
       setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchMethods();
+    void fetchMethods();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleCreateMethod = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!caseType.trim() || !stepsText.trim()) {
-      showToast('Vui lòng nhập tên loại vụ việc và các bước thực hiện.', 'error');
+  const batTat = async (m: MethodTemplate) => {
+    if (
+      m.approved &&
+      !(await xacNhan(
+        `Gỡ skill «${m.case_type}»?\n\nNhân viên sẽ không chọn được skill này nữa. Bật lại được bất cứ lúc nào.`,
+        { nutXacNhan: 'Gỡ' }
+      ))
+    )
       return;
-    }
-
-    setIsSubmitting(true);
+    setDangDoi(m.id);
     try {
-      await api.createMethod({
-        case_type: caseType.trim(),
-        steps: stepsText.split('\n').map((s) => s.trim()).filter(Boolean),
-      });
-
-      showToast(`Đã thêm mẫu phương pháp cho "${caseType.trim()}".`, 'success');
-      setCaseType('');
-      setStepsText('');
-      // POST /methods chỉ trả {ok, method_id} nên phải tải lại danh sách
+      await api.updateMethod(m.id, { approved: !m.approved });
+      showToast(m.approved ? `Đã gỡ «${m.case_type}».` : `Đã bật lại «${m.case_type}».`, 'success');
       await fetchMethods();
     } catch (err: any) {
-      showToast(err?.message || 'Lỗi khi tạo mẫu phương pháp', 'error');
+      showToast(err?.message || 'Không đổi được trạng thái skill.', 'error');
     } finally {
-      setIsSubmitting(false);
+      setDangDoi(null);
     }
   };
 
@@ -66,167 +67,141 @@ export const MethodTemplatesTab: React.FC = () => {
     return (
       <div className="flex items-center justify-center p-12 text-slate-500 dark:text-slate-400 gap-2 text-sm">
         <RefreshCw className="w-5 h-5 animate-spin text-hds-navy dark:text-blue-400" />
-        <span>Đang tải danh mục mẫu phương pháp…</span>
+        <span>Đang tải danh sách skill…</span>
       </div>
     );
   }
 
-  return (
-    <div className="space-y-6">
-      {/* Tiêu đề khu vực */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-            Mẫu phương pháp phân tích pháp lý
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Dạy AI quy trình xử lý chuẩn cho từng dạng vụ việc, áp dụng khi bật "Mẫu phương pháp"
-            trong hội thoại
-          </p>
-        </div>
-        <button
-          onClick={fetchMethods}
-          className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl transition-colors shrink-0"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          <span>Cập nhật</span>
-        </button>
-      </div>
+  const dangBat = methods.filter((m) => m.approved);
+  const daGo = methods.filter((m) => !m.approved);
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Biểu mẫu thêm mới */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4 lg:col-span-1 h-fit">
-          <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <span className="p-2 bg-amber-50 dark:bg-amber-950 text-amber-600 dark:text-amber-400 rounded-xl">
-              <Plus className="w-5 h-5" />
+  const the = (m: MethodTemplate) => {
+    const noiDung = noiDungSkill(m);
+    const dong = noiDung.split('\n');
+    const dai = dong.length > GAP_TREN_DONG;
+    const mo = moRong.includes(m.id);
+    return (
+      <div
+        key={m.id}
+        className={`bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3 ${
+          m.approved ? '' : 'opacity-75'
+        }`}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="p-2 bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-400 rounded-xl font-bold text-xs shrink-0">
+              #{m.id}
             </span>
-            <div>
-              <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                Thêm mẫu phương pháp
-              </h3>
-            </div>
+            <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 break-words min-w-0">
+              {m.case_type}
+            </h4>
           </div>
-
-          <form onSubmit={handleCreateMethod} className="space-y-3.5 text-xs">
-            <div>
-              <label
-                htmlFor="method-case-type"
-                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+          {duocSua && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setDangSoan(m)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
-                Tên loại vụ việc
-              </label>
-              <input
-                id="method-case-type"
-                type="text"
-                value={caseType}
-                onChange={(e) => setCaseType(e.target.value)}
-                placeholder="Ví dụ: Rà soát hợp đồng M&A"
-                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl focus:ring-2 focus:ring-hds-blue focus:outline-none transition-colors"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="method-steps"
-                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                <Pencil className="w-3.5 h-3.5" /> Sửa
+              </button>
+              <button
+                type="button"
+                onClick={() => void batTat(m)}
+                disabled={dangDoi === m.id}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold disabled:opacity-50 ${
+                  m.approved
+                    ? 'border-red-200 dark:border-red-900 text-hds-red dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/50'
+                    : 'border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50'
+                }`}
               >
-                Các bước thực hiện — mỗi dòng một bước
-              </label>
-              <textarea
-                id="method-steps"
-                rows={7}
-                value={stepsText}
-                onChange={(e) => setStepsText(e.target.value)}
-                placeholder={
-                  'Bước 1: Kiểm tra tư cách pháp lý các bên…\nBước 2: Rà soát danh mục nghĩa vụ…\nBước 3: Đánh giá điều khoản bồi thường…'
-                }
-                className="w-full p-3 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl focus:ring-2 focus:ring-hds-blue focus:outline-none leading-relaxed resize-y transition-colors"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full py-2.5 rounded-xl font-bold text-white shadow-sm flex items-center justify-center gap-2 bg-hds-navy hover:bg-hds-navy-light disabled:bg-slate-300 dark:disabled:bg-slate-700 disabled:cursor-not-allowed transition-colors"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Đang thêm…</span>
-                </>
-              ) : (
-                <>
-                  <Plus className="w-4 h-4 text-hds-gold" />
-                  <span>Thêm mẫu phương pháp</span>
-                </>
-              )}
-            </button>
-          </form>
-        </div>
-
-        {/* Danh sách hiện có */}
-        <div className="lg:col-span-2 space-y-4">
-          <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200 flex items-center gap-2">
-            <Boxes className="w-4 h-4 text-hds-gold" />
-            <span>Mẫu quy trình đang áp dụng ({methods.length})</span>
-          </h3>
-
-          {methods.length === 0 ? (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl p-8 text-center border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-sm">
-              Chưa có mẫu phương pháp nào. Hãy thêm mẫu đầu tiên ở khung bên trái.
-            </div>
-          ) : (
-            <div className="space-y-3.5">
-              {methods.map((method) => {
-                const steps = toStepList(method.steps);
-
-                return (
-                  <div
-                    key={method.id}
-                    className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:border-slate-300 dark:hover:border-slate-700 transition-colors space-y-3"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="p-2 bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-400 rounded-xl font-bold text-xs shrink-0">
-                          #{method.id}
-                        </span>
-                        <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 break-words">
-                          {method.case_type}
-                        </h4>
-                      </div>
-
-                      {method.approved && (
-                        <span className="bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-xs font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1 shrink-0">
-                          <CheckCircle2 className="w-3 h-3" />
-                          Đã duyệt
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                        <ListOrdered className="w-3.5 h-3.5" />
-                        <span>Các bước quy trình</span>
-                      </div>
-
-                      <ol className="space-y-1 pl-1">
-                        {steps.map((step, idx) => (
-                          <li
-                            key={idx}
-                            className="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 p-2 rounded-lg border border-slate-100 dark:border-slate-700 leading-relaxed"
-                          >
-                            {step}
-                          </li>
-                        ))}
-                      </ol>
-                    </div>
-                  </div>
-                );
-              })}
+                {m.approved ? <PowerOff className="w-3.5 h-3.5" /> : <Power className="w-3.5 h-3.5" />}
+                {m.approved ? 'Gỡ' : 'Bật lại'}
+              </button>
             </div>
           )}
         </div>
+        <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap break-words">
+          {dai && !mo ? dong.slice(0, GAP_TREN_DONG).join('\n') : noiDung}
+        </p>
+        {dai && (
+          <button
+            type="button"
+            onClick={() => setMoRong((prev) => (mo ? prev.filter((x) => x !== m.id) : [...prev, m.id]))}
+            className="text-xs font-semibold text-hds-navy dark:text-blue-300 hover:underline"
+          >
+            {mo ? 'Thu gọn' : `Xem hết (${dong.length} dòng)`}
+          </button>
+        )}
       </div>
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+            Skill (mẫu phương pháp)
+          </h2>
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+            Dạy AI cách làm từng loại việc. Nhân viên chọn ở nút "Chọn skill" dưới khung Kiểm tra
+            pháp lý; trong Hội thoại AI, tích "Mẫu phương pháp" để hệ thống tự tìm skill gần câu hỏi.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => void fetchMethods()}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl transition-colors"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Cập nhật</span>
+          </button>
+          {duocSua && (
+            <button
+              type="button"
+              onClick={() => setDangSoan(null)}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-hds-navy hover:bg-hds-navy-light text-white font-bold text-xs rounded-xl transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5 text-hds-gold" />
+              <span>Thêm skill</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      <section className="space-y-3.5">
+        <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200 flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-hds-gold" />
+          <span>Đang dùng ({dangBat.length})</span>
+        </h3>
+        {dangBat.length === 0 ? (
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-8 text-center border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 text-sm">
+            Chưa có skill nào.{duocSua ? ' Bấm "Thêm skill" để viết quy trình đầu tiên.' : ''}
+          </div>
+        ) : (
+          dangBat.map(the)
+        )}
+      </section>
+
+      {daGo.length > 0 && (
+        <section className="space-y-3.5">
+          <h3 className="font-bold text-sm text-slate-600 dark:text-slate-400">Đã gỡ ({daGo.length})</h3>
+          {daGo.map(the)}
+        </section>
+      )}
+
+      {dangSoan !== undefined && (
+        <SkillEditorModal
+          skill={dangSoan}
+          onClose={() => setDangSoan(undefined)}
+          onSaved={() => {
+            setDangSoan(undefined);
+            void fetchMethods();
+          }}
+        />
+      )}
     </div>
   );
 };

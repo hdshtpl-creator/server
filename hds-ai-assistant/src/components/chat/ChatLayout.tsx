@@ -274,7 +274,9 @@ export const ChatLayout: React.FC = () => {
     if (isClient) return;
     api
       .getMethods()
-      .then((templates) => setMethodTemplates(Array.isArray(templates) ? templates : []))
+      // Danh sách kèm cả skill đã gỡ (trang Quản trị cần để bật lại).
+      .then((templates) =>
+        setMethodTemplates(Array.isArray(templates) ? templates.filter((m) => m.approved) : []))
       .catch(() => setMethodTemplates([]));
     // Danh sách model để chọn ngay ô chat (chỉ nhân viên nội bộ)
     refreshModels();

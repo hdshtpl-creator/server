@@ -581,6 +581,16 @@ export async function mockChatStream(payload, onEvent) {
   }
   const conv = convObj.id;
 
+  // Như máy chủ thật: skill đã gỡ thì báo lỗi, không trả lời như chưa từng chọn.
+  const skill = payload.skill_id
+    ? mockState.methods.find((m) => m.id === payload.skill_id && m.approved)
+    : null;
+  if (payload.skill_id && !skill) {
+    throw new Error(
+      'Skill đã chọn không còn dùng được (đã bị gỡ). Chọn skill khác hoặc bỏ chọn rồi gửi lại.'
+    );
+  }
+
   onEvent?.({ type: 'start', conversation_id: conv });
   await wait(1200); // giai đoạn model đọc ngữ cảnh — im lặng, chưa có chữ nào
 
@@ -596,7 +606,7 @@ export async function mockChatStream(payload, onEvent) {
       { n: 4, kind: 'attachment', attachment_name: 'HĐ mua bán căn hộ 005_2024.pdf', title: '[File: HĐ mua bán căn hộ 005_2024.pdf]', page_number: 3, score: 1, quote: 'Điều 7. Phạt vi phạm: Bên nào vi phạm nghĩa vụ thanh toán hoặc bàn giao phải chịu phạt 0,05%/ngày trên số tiền chậm…' },
       { n: 5, kind: 'attachment', attachment_name: 'HĐ mua bán căn hộ 005_2024.pdf', title: '[File: HĐ mua bán căn hộ 005_2024.pdf]', page_number: 5, score: 1, quote: 'Điều 12. Giải quyết tranh chấp: hai bên thương lượng, không được thì đưa ra Toà án có thẩm quyền…' },
     ],
-    used_method: null,
+    used_method: skill ? skill.case_type : null,
   });
 
   await wait(900); // mô phỏng giai đoạn đọc tài liệu — hiện chỉ báo "đang đọc…"
@@ -647,7 +657,8 @@ export async function mockChatStream(payload, onEvent) {
   const now = new Date().toISOString().replace('T', ' ').slice(0, 16);
   convObj.messages.push(
     { id: ++mockState.nextMessageId, role: 'user', content: payload.question, created_at: now },
-    { id: done.message_id, role: 'assistant', content: text, created_at: now }
+    { id: done.message_id, role: 'assistant', content: text, created_at: now,
+      skill_ten: skill ? skill.case_type : null }
   );
   convObj.updated_at = now;
   onEvent?.(done);
@@ -1182,7 +1193,18 @@ Với câu hỏi "${question}":
     return { ok: true, method_id: newMethod.id };
   }
 
-  if (endpoint === '/methods') return [...mockState.methods];
+  const suaMethod = /^\/methods\/(\d+)$/.exec(endpoint);
+  if (suaMethod && method === 'PUT') {
+    const m = mockState.methods.find((x) => x.id === Number(suaMethod[1]));
+    if (!m) throw new Error('Không thấy skill này');
+    if (body.case_type !== undefined) m.case_type = body.case_type;
+    if (body.steps !== undefined) m.steps = body.steps;
+    if (body.approved !== undefined) m.approved = Boolean(body.approved);
+    mockState.stats.so_mau_phuong_phap = mockState.methods.filter((x) => x.approved).length;
+    return { ok: true, method_id: m.id };
+  }
+
+  if (endpoint === '/methods') return mockState.methods.map((m) => ({ ...m })).reverse();
 
   // ---------- Tài liệu ----------
   if (endpoint.startsWith('/documents/browse')) {

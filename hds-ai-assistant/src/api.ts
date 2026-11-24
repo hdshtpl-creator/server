@@ -98,6 +98,8 @@ export const chatStream = ApiJs.chatStream as (
      *  thu hẹp về vài file trong bộ. */
     bo_mau_id?: number | null;
     bo_mau_file_ids?: number[];
+    /** Skill chọn tay: AI làm theo đúng quy trình này (chỉ nhân viên). */
+    skill_id?: number | null;
     /** Nút "Dừng" của giao diện. Huỷ signal là đóng kết nối, và chính việc
      *  đóng kết nối báo cho máy chủ ngừng sinh chữ (xem rag.answer_stream). */
     signal?: AbortSignal;
@@ -438,6 +440,16 @@ export const createMethod = ApiJs.createMethod as (data: {
   case_type: string;
   steps: string | string[];
 }) => Promise<{ ok?: boolean; method_id?: number } & Partial<MethodTemplate>>;
+
+export const updateMethod = ApiJs.updateMethod as (
+  id: number,
+  data: { case_type?: string; steps?: string; approved?: boolean }
+) => Promise<{ ok?: boolean; method_id?: number }>;
+
+/** Đọc tệp skill (.md/.txt/.docx) để điền vào ô soạn — chưa lưu. */
+export const readSkillFile = ApiJs.readSkillFile as (
+  file: File
+) => Promise<{ ten: string; noi_dung: string; qua_dai: boolean; gioi_han: number }>;
 
 export const getUsers = ApiJs.getUsers as () => Promise<User[]>;
 

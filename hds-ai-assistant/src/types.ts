@@ -273,6 +273,8 @@ export interface ChatMessage {
   /** Tên các file đính kèm mà lượt hỏi này đọc được. */
   used_temp_files?: string[];
   used_method?: boolean;
+  /** Tên skill mà MÁY CHỦ đã áp cho câu trả lời này (chỉ tin nhắn trợ lý). */
+  used_skill?: string | null;
   isError?: boolean;
   /** Mã tin nhắn do backend cấp — cần để gửi báo cáo chất lượng. */
   serverMessageId?: number;
@@ -716,6 +718,8 @@ export interface ServerMessage {
   answer_mode?: string;
   ai_soat?: AiSoatKetQua | null;
   ai_khac?: AiKhacKetQua | null;
+  /** Câu trả lời làm theo skill nào; null = không dùng skill. */
+  skill_ten?: string | null;
 }
 
 /** Ghi chú cá nhân trong khung chat. */

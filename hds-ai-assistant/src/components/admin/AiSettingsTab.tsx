@@ -322,6 +322,12 @@ const PROMPT_FIELDS: FieldDef[] = [
     kind: 'textarea',
   },
   {
+    key: 'prompt_skill',
+    label: 'Khung nền — khi gửi câu hỏi kèm Skill',
+    hint: 'Quy tắc chung cho mọi skill (lấy số liệu từ hồ sơ, dẫn căn cứ). Bố cục bài làm do từng skill quy định — đừng thêm bố cục vào đây.',
+    kind: 'textarea',
+  },
+  {
     key: 'prompt_du_bao_tranh_tung',
     label: 'Khung trả lời — nút Dự báo tranh tụng',
     hint: 'Tab Kiểm tra pháp lý → Dự báo tranh tụng. Bố cục: vụ việc → vấn đề cốt lõi → đối chiếu bản án/án lệ tương tự → dự báo 3 mức (không đưa % giả tạo) → rủi ro, việc nên làm.',

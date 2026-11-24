@@ -361,7 +361,7 @@ export async function changePassword({ old_password, new_password }) {
  */
 export async function chatStream(
   { question, conversation_id, use_temp, use_method, model, source_document_ids,
-    mode, template_doc_id, make_files, bo_mau_id, bo_mau_file_ids, signal },
+    mode, template_doc_id, make_files, bo_mau_id, bo_mau_file_ids, skill_id, signal },
   onEvent
 ) {
   const payload = {
@@ -383,6 +383,8 @@ export async function chatStream(
     bo_mau_file_ids: Array.isArray(bo_mau_file_ids) && bo_mau_file_ids.length
       ? bo_mau_file_ids.map(toIntOrNull).filter((id) => id !== null)
       : undefined,
+    // Skill chọn tay — máy chủ trả 404 nếu skill đã bị gỡ (không âm thầm bỏ qua).
+    skill_id: toIntOrNull(skill_id) ?? undefined,
   };
 
   // `signal` không đi vào thân yêu cầu (payload gửi lên máy chủ) — chỉ chuyền
@@ -962,6 +964,37 @@ export async function createMethod({ case_type, steps }) {
     method: 'POST',
     body: JSON.stringify({ case_type, steps: stepsText }),
   });
+}
+
+// PUT /methods/{id} — sửa nội dung và/hoặc gỡ–bật lại (approved)
+export async function updateMethod(id, { case_type, steps, approved } = {}) {
+  return request(`/methods/${toIntOrNull(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ case_type, steps, approved }),
+  });
+}
+
+// POST /methods/doc-tep — đọc tệp skill để điền vào ô soạn, KHÔNG lưu
+export async function readSkillFile(file) {
+  await choMock();
+  if (useMockBackend) {
+    const noi_dung = (await file.text()).trim();
+    return { ten: file.name.replace(/\.[^.]+$/, ''), noi_dung, qua_dai: noi_dung.length > 12000, gioi_han: 12000 };
+  }
+  const form = new FormData();
+  form.append('file', file);
+  let res;
+  try {
+    res = await fetch(`${apiBaseUrl}/methods/doc-tep`, {
+      method: 'POST',
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+      body: form,
+    });
+  } catch {
+    throw new Error('Không kết nối được máy chủ khi tải tệp lên.');
+  }
+  if (!res.ok) throw new Error(loiPhanHoi(await res.text().catch(() => ''), res.status));
+  return res.json();
 }
 
 // ==================== 6. TÀI LIỆU ====================

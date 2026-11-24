@@ -229,6 +229,15 @@ Ba nút nằm cạnh **Rà soát rủi ro**. Đính kèm hồ sơ (hoặc gõ m�
 
 Đây là **bản hỗ trợ tham khảo** — AI không đưa tỉ lệ % thắng kiện và không bịa số bản án; kho chưa có bản án tương tự thì nó nói rõ. Kết luận cuối cùng do luật sư phụ trách quyết định. Ba nút dùng chung quyền *Kiểm tra pháp lý* của tài khoản. Admin sửa câu chữ khung trả lời ở *Cài đặt AI* (khoá `prompt_du_bao_tranh_tung`, `prompt_chuan_bi_phien_toa`, `prompt_dich_ban_dia_hoa`).
 
+### 4.7 Chọn skill — AI làm theo quy trình của HDS *(mới 24/11/2026)*
+
+Skill là một quy trình HDS tự viết: làm việc gì, theo thứ tự nào, trả ra cái gì. Bấm **Chọn skill** ngay dưới ô chat, chọn một skill, đính kèm hồ sơ rồi gửi — không cần gõ thêm. Nút chuyển sang màu vàng kèm tên skill; skill áp cho **mọi lượt gửi sau đó** tới khi bạn bấm ✕. Câu trả lời mang nhãn **Làm theo skill: …**.
+
+- **Áp cho:** câu gửi, Tạo bộ file, Đối chiếu với mẫu, Dự báo tranh tụng, Chuẩn bị phiên toà, Dịch & bản địa hoá. **Không áp cho** Tạo file mẫu và Rà soát rủi ro.
+- **Thêm skill** (admin hoặc người có quyền duyệt): bấm **Chọn skill → Thêm skill**, gõ nội dung hoặc **Đọc từ tệp** .md / .txt / .docx, xem lại rồi Lưu. Sửa, gỡ, bật lại ở *Quản trị → Tri thức → Mẫu → Skill (mẫu phương pháp)*.
+- **Viết skill:** mỗi bước một dòng, nói rõ kết quả cần trả (bảng mấy cột, thư, danh sách việc…). Nêu đích danh văn bản cần đối chiếu (tên + số hiệu) thì máy tự kéo văn bản đó vào nguồn; kho chưa có thì câu trả lời báo ngay dòng đầu. Đừng ghi tên, số liệu của một khách cụ thể.
+- **Đọc kết quả:** với skill, máy **không lược** các đoạn thiếu [Nguồn n] như câu hỏi thường (thư, danh sách việc vốn không có nguồn) mà ghi cảnh báo ⚠ ở cuối — đoạn nào không có [Nguồn n] thì tự kiểm tra trước khi dùng.
+
 ## 5. TAB SOẠN TÀI LIỆU
 
 Dùng cho văn bản dài, nhiều phiên bản, cần duyệt trước khi phát hành (thư tư vấn, báo cáo vụ việc).
@@ -342,7 +351,7 @@ Hiện với admin, Ban QT và người được cấp **quyền duyệt**. Chia
 | **Tra cứu tài liệu** | Tìm trong toàn kho; tài liệu ngoài quyền bị che tên. |
 | **Duyệt nhãn tài liệu** | **Hàng chờ quan trọng nhất.** Mỗi thẻ ghi rõ **tệp nằm ở đâu trong kho** (ngăn / thư mục / tên tệp), cỡ tệp, số đoạn, ngày nạp. Gán loại + mức truy cập + khách sở hữu rồi **Duyệt và nạp vào AI**. Có **bộ lọc** (ngăn, loại, nguồn, trạng thái đọc, thứ tự), **Duyệt nhanh** cả lô đã chọn, và nút **Đối chiếu bản gốc ↔ AI đọc** mở khung hai cột để soát/sửa nội dung *trước khi* duyệt. |
 | **Kho tài liệu đã học** | Toàn bộ tài liệu đang dùng + thẻ **Quét kho tài liệu trên máy chủ** (quét lần cuối, mới học / cập nhật / **chưa học được**). |
-| **Mẫu phương pháp** | Dạy AI quy trình xử lý chuẩn theo loại vụ việc. |
+| **Skill (mẫu phương pháp)** | Dạy AI quy trình xử lý chuẩn theo loại vụ việc; thêm, sửa, gỡ, bật lại. Nhân viên chọn ở nút **Chọn skill** (mục 4.7) hoặc tích **Mẫu phương pháp** trong Hội thoại AI để máy tự tìm. |
 | **Bộ mẫu hồ sơ** | Nhóm các file Word (.docx) mẫu đi cùng nhau. Tạo bộ → tải file mẫu vào bộ (đặt chỗ trống dạng `{{TÊN_Ô}}` trong Word để điền chính xác) → nút **Điền bộ** để điền cả bộ từ một tờ khai (mục 5.1). Bộ nằm NGOÀI kho tri thức: không học, không duyệt nhãn. |
 
 > **Duyệt nhãn là việc bảo mật, không phải thủ tục.** Gán nhầm khách sở hữu = lộ dữ liệu chéo giữa hai khách hàng. Với hồ sơ khách, kiểm tra kỹ trước khi bấm duyệt.

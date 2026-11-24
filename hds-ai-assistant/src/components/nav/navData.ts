@@ -166,9 +166,11 @@ const KHU: KhuGoc[] = [
             label: 'Mẫu',
             icon: Boxes,
             color: 'violet',
-            hint: 'Mẫu phương pháp trả lời và bộ .docx mẫu để AI điền.',
+            hint: 'Skill (cách làm việc) và bộ .docx mẫu để AI điền.',
             children: [
-              { id: 'admin:methods', label: 'Mẫu phương pháp', icon: Boxes, color: 'violet' },
+              // Nhãn cũ "Mẫu phương pháp" giữ trong ngoặc: tài liệu hướng dẫn và ô
+              // tích trong Hội thoại AI vẫn gọi tên đó.
+              { id: 'admin:methods', label: 'Skill (mẫu phương pháp)', icon: Boxes, color: 'violet' },
               // Bộ .docx mẫu đi cùng nhau (hợp đồng + phụ lục + biên bản…) — AI điền cả bộ.
               { id: 'admin:bo_mau', label: 'Bộ mẫu hồ sơ', icon: Layers, color: 'teal' },
             ],

@@ -101,7 +101,9 @@ hồ sơ 360° và cho Lớp 3 sau này (thời hiệu, timeline, án lệ).
 - **Vào kho:** Quản trị → Tổng quan → Kho tài liệu → *Tải lên vào đây* (`POST /kho/tai-len`, học ngay theo nhãn
   thư mục), hoặc thả tệp vào thư mục kho trên máy chủ — bộ quét `app.local_learn` học mỗi 3 phút.
 - **Học câu trả lời hay:** dashboard → Duyệt hội thoại → "Đạt".
-- **Học cách phân tích:** dashboard → Mẫu phương pháp. Hỏi kèm `use_method:true`.
+- **Học cách phân tích:** dashboard → Skill (mẫu phương pháp). Hỏi kèm `skill_id` để áp
+  đúng một skill (nút "Chọn skill" ở Kiểm tra pháp lý), hoặc `use_method:true` để hệ thống
+  tự tìm skill gần câu hỏi. Xem `app/ky_nang.py`.
 
 Kho tài liệu nằm trên đĩa máy chủ (`data/raw/` hoặc `DATA_LIB`; Google Drive bỏ từ 27/08/2026 — cây
 thư mục ở [`../deploy/CAU_TRUC_KHO.md`](../deploy/CAU_TRUC_KHO.md)). Bộ quét nhận PDF, DOCX, DOC, TXT, MD,

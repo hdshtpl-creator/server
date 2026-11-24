@@ -10,6 +10,7 @@ import {
   Bot,
   FileText,
   Sliders,
+  Sparkles,
   Clock,
   AlertTriangle,
   ThumbsUp,
@@ -383,8 +384,14 @@ const ChatMessageItemImpl: React.FC<ChatMessageItemProps> = ({
 
           {showTiming && message.timings && <TimingPanel t={message.timings} />}
 
-          {(message.used_method || usedFiles.length > 0) && (
+          {(message.used_method || message.used_skill || usedFiles.length > 0) && (
             <div className="flex flex-wrap gap-1.5 text-xs font-medium">
+              {message.used_skill && (
+                <span className="bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800 px-2 py-0.5 rounded-md flex items-center gap-1 max-w-full">
+                  <Sparkles className="w-3 h-3 shrink-0" />
+                  <span className="truncate">Làm theo skill: {message.used_skill}</span>
+                </span>
+              )}
               {message.used_method && (
                 <span className="bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800 px-2 py-0.5 rounded-md flex items-center gap-1">
                   <Sliders className="w-3 h-3" />

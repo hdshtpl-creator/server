@@ -464,6 +464,9 @@ class ChatIn(BaseModel):
     # thu hẹp về vài file trong bộ (mặc định cả bộ).
     bo_mau_id: int | None = None
     bo_mau_file_ids: list[int] | None = None
+    # SKILL chọn tay dưới khung Kiểm tra pháp lý (24/11/2026): AI làm theo ĐÚNG
+    # quy trình này — khác use_method là hệ thống tự đoán mẫu gần câu hỏi.
+    skill_id: int | None = None
 
 
 # Ba chế độ cuối (03/10/2026) là công cụ hợp đồng mục 14, 18, 17: dự báo kết
@@ -492,6 +495,22 @@ def _chat_bo_mau(body: ChatIn, internal: bool) -> tuple[int | None, list[int] | 
             seen.add(value)
             ids.append(value)
     return bo_id, (ids or None)
+
+
+def _chat_skill(body: ChatIn, internal: bool) -> dict | None:
+    """Skill của lượt hỏi, đọc TRƯỚC khi mở SSE: skill đã gỡ phải ra mã lỗi thật.
+    Bỏ qua trong im lặng thì người dùng tưởng AI đã làm theo. Vai khách: None."""
+    skill_id = getattr(body, "skill_id", None)
+    if skill_id is None or not internal:
+        return None
+    if isinstance(skill_id, bool) or not isinstance(skill_id, int) or skill_id <= 0:
+        raise HTTPException(422, "skill_id phải là số nguyên dương")
+    from app import ky_nang
+    skill = ky_nang.lay(skill_id)
+    if not skill:
+        raise HTTPException(404, "Skill đã chọn không còn dùng được (đã bị gỡ). "
+                                 "Chọn skill khác hoặc bỏ chọn rồi gửi lại.")
+    return skill
 
 
 def _chat_mode(body: ChatIn, internal: bool) -> str | None:
@@ -670,6 +689,7 @@ def chat_internal(body: ChatIn, user=Depends(current_user)):
     if chat_mode:
         _can_tinh_nang(user, "kiem_tra")
     bo_mau_id, bo_mau_file_ids = _chat_bo_mau(body, internal=True)
+    skill = _chat_skill(body, internal=True)
     conv = _resolve_conv(user, body, "internal")
     res = rag.answer(question, "internal", user_id=user["id"], conversation_id=conv,
                      use_temp=body.use_temp, use_method=body.use_method,
@@ -680,6 +700,7 @@ def chat_internal(body: ChatIn, user=Depends(current_user)):
                      template_doc_id=_chat_template_id(body, internal=True),
                      make_files=_chat_make_files(body, internal=True),
                      bo_mau_id=bo_mau_id, bo_mau_file_ids=bo_mau_file_ids,
+                     skill=skill,
                      # role + dept_codes: kênh internal không dùng cho tier,
                      # nhưng luồng điền mẫu cần chúng để soi ma trận access_rules.
                      role=user["role"], dept_codes=user["dept_codes"])
@@ -791,6 +812,7 @@ def chat_stream(body: ChatIn, user=Depends(current_user)):
     template_doc_id = _chat_template_id(body, internal=not is_client)
     make_files = _chat_make_files(body, internal=not is_client)
     bo_mau_id, bo_mau_file_ids = _chat_bo_mau(body, internal=not is_client)
+    skill = _chat_skill(body, internal=not is_client)
 
     quota_ev = None
     if is_client:
@@ -865,7 +887,7 @@ def chat_stream(body: ChatIn, user=Depends(current_user)):
                         mode=chat_mode, template_doc_id=template_doc_id,
                         make_files=make_files, on_status=on_status,
                         cancel=cancel, bo_mau_id=bo_mau_id,
-                        bo_mau_file_ids=bo_mau_file_ids):
+                        bo_mau_file_ids=bo_mau_file_ids, skill=skill):
                     q.put(("event", ev))
             except Exception as e:  # noqa: BLE001 - báo lỗi qua dòng, không để luồng chết câm
                 log.exception("chat/stream lỗi (user %s)", user.get("id"))
@@ -1034,7 +1056,8 @@ def chat_history(user=Depends(current_user), conversation_id: int | None = None,
     with db.session(role="internal", admin=True) as conn:
         with conn.cursor() as cur:
             cur.execute("""SELECT id, role, content, created_at, sources, evidence,
-                                  answer_mode, grounding_status, ai_soat, ai_khac
+                                  answer_mode, grounding_status, ai_soat, ai_khac,
+                                  tham_so->>'skill_ten'
                              FROM messages
                             WHERE conversation_id=%s ORDER BY id DESC LIMIT %s""",
                         (conv, limit))
@@ -1046,7 +1069,9 @@ def chat_history(user=Depends(current_user), conversation_id: int | None = None,
              # Kết quả ChatGPT soát / câu trả lời khác đã có — mở lại hội
              # thoại là thấy lại, không phải gọi (và trả tiền) lần nữa.
              "ai_soat": _message_evidence(r[8]) or None,
-             "ai_khac": _message_evidence(r[9]) or None}
+             "ai_khac": _message_evidence(r[9]) or None,
+             # Câu trả lời làm theo skill nào (None: không dùng skill).
+             "skill_ten": r[10]}
             for r in reversed(rows)]
     return {"conversation_id": conv, "messages": msgs}
 
@@ -2205,36 +2230,80 @@ def learn_review(message_id: int, body: LearnIn, user=Depends(current_user)):
     return {"ok": True, "action": body.action, "document_id": doc_id}
 
 
-# ---------- 5. MẪU PHƯƠNG PHÁP (dạy AI cách phân tích) ----------
+# ---------- 5. SKILL / MẪU PHƯƠNG PHÁP (dạy AI cách làm) ----------
 class MethodIn(BaseModel):
     case_type: str
     steps: str
 
 
+class MethodUpdate(BaseModel):
+    case_type: str | None = None
+    steps: str | None = None
+    approved: bool | None = None      # false = gỡ (bật lại được)
+
+
 @app.get("/methods")
 def methods_list(user=Depends(current_user)):
     require(user, INTERNAL_ROLES)
-    with db.session(role="internal", admin=True) as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT id,case_type,steps,approved FROM analysis_methods ORDER BY id DESC")
-            rows = cur.fetchall()
-    return [{"id": r[0], "case_type": r[1], "steps": r[2], "approved": r[3]} for r in rows]
+    from app import ky_nang
+    return ky_nang.danh_sach()
 
 
 @app.post("/methods")
 def methods_add(body: MethodIn, user=Depends(current_user)):
-    """Dạy AI một quy trình phân tích. Chỉ người có quyền duyệt mới tạo (và tự duyệt)."""
+    """Dạy AI một quy trình làm việc. Chỉ người có quyền duyệt mới tạo (và tự duyệt)."""
     require_reviewer(user)
-    from app.models import embed
-    vec = embed(f"{body.case_type}. {body.steps}")
-    with db.session(role="internal", admin=True) as conn:
-        with conn.cursor() as cur:
-            cur.execute("""INSERT INTO analysis_methods (case_type,steps,created_by,approved,embedding)
-                           VALUES (%s,%s,%s,true,%s) RETURNING id""",
-                        (body.case_type, body.steps, user["id"], json.dumps(vec)))
-            mid = cur.fetchone()[0]
-        db.audit(conn, user["id"], "add_method", "analysis_methods", mid, {"case_type": body.case_type})
+    from app import ky_nang
+    try:
+        mid = ky_nang.tao(body.case_type, body.steps, user["id"])
+    except ky_nang.LoiKyNang as e:
+        raise HTTPException(400, str(e))
     return {"ok": True, "method_id": mid}
+
+
+@app.put("/methods/{method_id}")
+def methods_update(method_id: int, body: MethodUpdate, user=Depends(current_user)):
+    """Sửa tên/nội dung hoặc gỡ–bật lại một skill. Có hiệu lực từ câu hỏi kế tiếp."""
+    require_reviewer(user)
+    from app import ky_nang
+    try:
+        co = ky_nang.sua(method_id, user["id"], ten=body.case_type,
+                         noi_dung=body.steps, bat=body.approved)
+    except ky_nang.LoiKyNang as e:
+        raise HTTPException(400, str(e))
+    if not co:
+        raise HTTPException(404, "Không thấy skill này")
+    return {"ok": True, "method_id": method_id}
+
+
+@app.post("/methods/doc-tep")
+async def methods_read_file(file: UploadFile = File(...), user=Depends(current_user)):
+    """Đọc tệp skill (.md/.txt/.docx) để điền vào ô soạn. KHÔNG lưu — người có
+    quyền duyệt xem lại chữ rồi mới bấm lưu (skill là chỉ dẫn cho AI)."""
+    require_reviewer(user)
+    import tempfile
+    from app import ky_nang
+    from fastapi.concurrency import run_in_threadpool
+    safe = _safe_filename(file.filename)
+    gioi_han = 5 * 1024 * 1024
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=Path(safe).suffix.lower(),
+                                         delete=False) as tmp:
+            tmp_path = Path(tmp.name)
+            size = 0
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                if size > gioi_han:
+                    raise HTTPException(413, "Tệp skill tối đa 5 MB")
+                tmp.write(chunk)
+        return await run_in_threadpool(ky_nang.doc_tep, tmp_path, safe)
+    except ky_nang.LoiKyNang as e:
+        raise HTTPException(400, str(e))
+    finally:
+        await file.close()
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
 
 
 # ---------- 6. QUẢN LÝ NGƯỜI DÙNG ----------

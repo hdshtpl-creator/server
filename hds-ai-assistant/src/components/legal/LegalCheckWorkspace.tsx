@@ -7,6 +7,7 @@ import type {
   ChatMessage,
   ChatStreamMode,
   ConversationSummary,
+  MethodTemplate,
   RaSoatKetQua,
   RaSoatLoai,
   TempAttachment,
@@ -15,6 +16,7 @@ import type {
 import { ATTACH_ACCEPT_FALLBACK } from '../../constants';
 import { ChatMessageItem } from '../chat/ChatMessageItem';
 import { BoMauPicker } from '../chat/BoMauPicker';
+import { SkillPicker } from '../chat/SkillPicker';
 import {
   Scale,
   Paperclip,
@@ -285,8 +287,11 @@ const sessionCache: {
    *  component bị tháo hẳn, ref rỗng lại — khi đó nút Dừng hiện ra mà bấm
    *  không ăn gì, ô nhập khoá cứng. */
   stopper: AbortController | null;
+  /** Skill đang chọn — giữ qua chuyển tab: sang Quản trị sửa skill rồi quay lại
+   *  mà mất lựa chọn thì lượt kế tiếp lặng lẽ chạy không có skill. */
+  skill: MethodTemplate | null;
 } = { userId: null, messages: [], serverConvId: null, attachments: [], busy: false,
-      sync: null, epoch: 0, stopper: null };
+      sync: null, epoch: 0, stopper: null, skill: null };
 
 // Đăng xuất: cắt lượt đang chạy NGAY (11/11/2026). Chốt đổi userId ở trên chỉ
 // chạy khi tab này được dựng lại — tức là sau khi người sau đã vào; trong lúc
@@ -299,6 +304,7 @@ khiKetThucPhien(() => {
   sessionCache.serverConvId = null;
   sessionCache.attachments = [];
   sessionCache.busy = false;
+  sessionCache.skill = null;
 });
 
 export const LegalCheckWorkspace: React.FC = () => {
@@ -313,6 +319,7 @@ export const LegalCheckWorkspace: React.FC = () => {
     sessionCache.serverConvId = null;
     sessionCache.attachments = [];
     sessionCache.busy = false;
+    sessionCache.skill = null;
     sessionCache.epoch += 1; // vô hiệu mọi lượt stream còn chạy của người trước
     sessionCache.stopper?.abort();   // và cắt hẳn nó, đừng để chạy cho không
     sessionCache.stopper = null;
@@ -356,6 +363,12 @@ export const LegalCheckWorkspace: React.FC = () => {
   // (hồ sơ đính kèm + hội thoại) vào từng file .docx của bộ. Rỗng = cả bộ.
   const [selectedBoMau, setSelectedBoMau] = useState<BoMau | null>(null);
   const [boMauFileIds, setBoMauFileIds] = useState<number[]>([]);
+  // Skill (24/11/2026): quy trình HDS tự soạn, áp cho mọi lượt gửi tới khi bỏ chọn.
+  const [selectedSkill, setSelectedSkill] = useState<MethodTemplate | null>(sessionCache.skill);
+  const chonSkill = (s: MethodTemplate | null) => {
+    sessionCache.skill = s;
+    setSelectedSkill(s);
+  };
   const [raSoatOpen, setRaSoatOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -476,6 +489,7 @@ export const LegalCheckWorkspace: React.FC = () => {
       sources: m.evidence ?? m.sources,
       grounding_status: m.grounding_status,
       answer_mode: m.answer_mode,
+      used_skill: m.skill_ten ?? null,
       ai_soat: m.ai_soat ?? null,
       ai_khac: m.ai_khac ?? null,
     }));
@@ -655,6 +669,9 @@ export const LegalCheckWorkspace: React.FC = () => {
           bo_mau_id: selectedBoMau?.id ?? undefined,
           bo_mau_file_ids:
             selectedBoMau && boMauFileIds.length > 0 ? boMauFileIds : undefined,
+          // "Tạo file mẫu" chỉ thay chủ thể vào đúng file gốc — không có chỗ cho
+          // skill, nên không gửi để máy chủ khỏi ghi là đã làm theo.
+          skill_id: templateDocId && !checkTemplate && !makeFiles ? undefined : selectedSkill?.id,
           signal: stopper.signal,
         },
         (evt) => {
@@ -686,6 +703,7 @@ export const LegalCheckWorkspace: React.FC = () => {
               sources: evt.sources,
               grounding_status: evt.grounding_status,
               answer_mode: evt.answer_mode,
+              used_skill: evt.used_method ?? null,
             }));
             return;
           }
@@ -774,9 +792,15 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
     rememberBusy(false);
   };
 
+  // Đã chọn skill và có hồ sơ thì không bắt gõ thêm: skill đã nói phải làm gì.
+  const cauTheoSkill =
+    selectedSkill && attachments.some((a) => a.status !== 'uploading')
+      ? `Áp dụng skill «${selectedSkill.case_type}» cho hồ sơ đính kèm.`
+      : '';
+
   const handleAsk = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const q = input.trim();
+    const q = input.trim() || cauTheoSkill;
     if (!q || busy || uploading) return;
     void send(q);
   };
@@ -948,7 +972,8 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
               <li>3. Chọn mẫu ở nút "Chọn file mẫu" rồi bấm "Tạo file mẫu" — AI thay chủ thể vào đúng file gốc.</li>
               <li>4. Hoặc bấm "Tạo bộ file" — AI tự lên danh sách văn bản (nghiệm thu, đề nghị thanh toán các đợt…) và soạn từng file từ hồ sơ.</li>
               <li>5. Chọn "Bộ mẫu" (nhóm .docx tải lên ở Quản trị → Bộ mẫu hồ sơ) rồi "Điền bộ này" — AI điền thông tin khách vào từng file của bộ.</li>
-              <li>6. Vụ tranh chấp / hợp đồng nước ngoài: "Dự báo tranh tụng", "Chuẩn bị phiên toà" hoặc "Dịch &amp; bản địa hoá" — đính kèm hồ sơ hoặc mô tả vụ việc trước.</li>
+              <li>6. Muốn AI làm đúng quy trình của mình: bấm "Chọn skill", chọn skill đã soạn rồi gửi hồ sơ.</li>
+              <li>7. Vụ tranh chấp / hợp đồng nước ngoài: "Dự báo tranh tụng", "Chuẩn bị phiên toà" hoặc "Dịch &amp; bản địa hoá" — đính kèm hồ sơ hoặc mô tả vụ việc trước.</li>
             </ul>
             <p className="text-xs italic">
               File đính kèm chỉ dùng trong hội thoại này, tự xoá sau 6 giờ, không vào kho tri thức.
@@ -1050,7 +1075,11 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
               }
             }}
             rows={2}
-            placeholder="Mô tả yêu cầu: kiểm tra điểm nào, hoặc thông tin chủ thể cần điền vào mẫu…"
+            placeholder={
+              selectedSkill
+                ? 'AI sẽ làm theo skill đang chọn — đính kèm hồ sơ rồi gửi, hoặc mô tả thêm yêu cầu…'
+                : 'Mô tả yêu cầu: kiểm tra điểm nào, hoặc thông tin chủ thể cần điền vào mẫu…'
+            }
             className="flex-1 resize-none bg-transparent text-sm leading-relaxed focus:outline-none dark:text-slate-100 max-h-40"
             disabled={busy}
           />
@@ -1070,7 +1099,7 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
           ) : (
             <button
               type="submit"
-              disabled={uploading || !input.trim()}
+              disabled={uploading || !(input.trim() || cauTheoSkill)}
               className="p-2.5 rounded-xl bg-hds-navy text-hds-gold hover:bg-hds-navy-light disabled:opacity-50 transition-colors shrink-0"
               title={uploading ? 'Đang đọc file đính kèm — chờ một chút' : 'Phân tích pháp lý (Enter)'}
             >
@@ -1082,6 +1111,12 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
         {/* Menu chọn file mẫu — ngay dưới khung chat theo yêu cầu */}
         <div className="mt-2 relative">
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <SkillPicker
+              selected={selectedSkill}
+              onSelect={chonSkill}
+              disabled={busy || uploading}
+              nutClass={NUT_PHU}
+            />
             <button
               type="button"
               onClick={() => setTemplateOpen((v) => !v)}
@@ -1184,6 +1219,12 @@ _(Người dùng đã dừng câu trả lời giữa chừng.)_`
               Mẹo: đặt {'{{ten_ben_a}}'} trong file mẫu để điền chính xác tuyệt đối.
             </span>
           </div>
+          {selectedSkill && (
+            <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
+              Skill áp cho câu gửi, Tạo bộ file, Đối chiếu với mẫu, Dự báo tranh tụng, Chuẩn bị
+              phiên toà, Dịch. Không áp cho Tạo file mẫu và Rà soát rủi ro.
+            </p>
+          )}
 
           {templateOpen && (
             <div className="absolute bottom-full mb-2 left-0 w-full sm:w-[480px] max-h-72 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg z-30 p-2 animate-fade-in">

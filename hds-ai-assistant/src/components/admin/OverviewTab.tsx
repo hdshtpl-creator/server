@@ -312,7 +312,7 @@ export const OverviewTab: React.FC = () => {
           tone={TONES.teal}
         />
         <StatCard
-          label="Mẫu phương pháp"
+          label="Skill (mẫu phương pháp)"
           value={stats.so_mau_phuong_phap}
           hint="Quy trình xử lý vụ việc"
           icon={Boxes}

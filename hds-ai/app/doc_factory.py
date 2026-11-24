@@ -179,14 +179,16 @@ def user_history_text(history) -> str:
 # ---------------------------------------------------------------------------
 def build_plan_prompt(question: str, attachments, kho_template_title: str | None,
                       du_lieu_hoi_thoai: str = "", max_files: int = 0,
-                      can_cu: str = "", bo_co_san: str = ""):
+                      can_cu: str = "", bo_co_san: str = "", skill: str = ""):
     """attachments: [(filename, text, has_docx)] — has_docx = còn bản gốc làm khuôn.
 
     can_cu: trích từ KHO TÀI LIỆU ĐÃ HỌC nói bộ hồ sơ loại này gồm những giấy
     tờ gì (xem can_cu_ho_so). Thiếu nó, model kê danh mục theo trí nhớ và sót
     đúng những tờ mà quy định bắt buộc.
     bo_co_san: các BỘ MẪU sẵn có — có bộ khớp thì bảo người dùng dùng bộ, đừng
-    soạn mới từ đầu."""
+    soạn mới từ đầu.
+    skill: khối ky_nang.khoi_yeu_cau — quy trình người dùng chọn; skill nói cần
+    những file nào thì danh mục theo skill."""
     lines = []
     for fname, text, has_docx in attachments:
         tag = " (CÓ BẢN .docx GỐC — dùng được làm khuôn)" if has_docx else ""
@@ -215,6 +217,7 @@ def build_plan_prompt(question: str, attachments, kho_template_title: str | None
               "NHẤT một khối JSON, không giải thích gì bên ngoài JSON.")
     prompt = (
         f"YÊU CẦU CỦA NGƯỜI DÙNG: {question.strip()}\n\n"
+        + (skill + "\n\n" if skill else "")
         + ("\n\n".join(lines) + "\n\n" if lines else "")
         + "Nhiệm vụ: lên DANH SÁCH các văn bản cần tạo để đáp ứng đúng yêu cầu "
           "(ví dụ: mỗi đợt thanh toán một giấy đề nghị, mỗi mốc bàn giao một "
@@ -233,6 +236,8 @@ def build_plan_prompt(question: str, attachments, kho_template_title: str | None
         "phải lấy từ file đính kèm, hội thoại hoặc câu lệnh; thiếu thì ghi vào "
         "ghi_chu, không bịa.\n"
         "- Ngày tháng chưa biết thì để trống và ghi chú, không tự đặt.\n"
+        + ("- SKILL người dùng chọn có kê danh mục văn bản thì danh mục theo ĐÚNG "
+           "skill; phần skill không nói mới áp các quy tắc sau.\n" if skill else "")
         + ("- DANH MỤC FILE phải bám theo phần CĂN CỨ TỪ KHO TÀI LIỆU ở trên: "
            "giấy tờ nào căn cứ nêu tên thì giữ ĐÚNG tên gọi đó và đủ số lượng; "
            "giấy tờ bạn thêm ngoài căn cứ phải ghi rõ trong ghi_chu là do bạn "
@@ -357,7 +362,8 @@ def clean_markdown(raw_answer: str) -> str:
 
 
 def build_draft_prompt(ten_file: str, yeu_cau: str, question: str,
-                       attachments, ghi_chu_plan: str, du_lieu_hoi_thoai: str = ""):
+                       attachments, ghi_chu_plan: str, du_lieu_hoi_thoai: str = "",
+                       skill: str = ""):
     parts = []
     for fname, text, _has in attachments:
         body = (text or "").strip()[:MAX_ATTACH_PROMPT_CHARS]
@@ -372,6 +378,7 @@ def build_draft_prompt(ten_file: str, yeu_cau: str, question: str,
         f"Soạn văn bản: {ten_file}\n"
         f"Yêu cầu riêng: {yeu_cau or '(theo thông lệ loại văn bản này)'}\n"
         f"Bối cảnh từ người dùng: {question.strip()}\n\n"
+        + (skill + "\n\n" if skill else "")
         + ("\n\n".join(parts) + "\n\n" if parts else "")
         + "Quy tắc bắt buộc:\n"
         "- Đúng thể thức văn bản Việt Nam: quốc hiệu, tiêu ngữ, tên văn bản, "
@@ -437,14 +444,18 @@ def bundle_zip(entries) -> bytes:
 def handle(question, *, user_id, dept_ids=None, is_banqt=False, can_finance=False,
            conversation_id=None, template_doc_id=None, model=None, on_status=None,
            role_level=None, dept_codes=None, use_temp=True,
-           bo_mau_id=None, bo_mau_file_ids=None, history=None, summary=""):
+           bo_mau_id=None, bo_mau_file_ids=None, history=None, summary="", skill=None):
     """Tạo bộ file, trả về dict kiểu direct-answer cho rag.prepare.
 
     bo_mau_id: bộ mẫu người dùng chọn trên giao diện (hoặc None — khi đó thử
     khớp TÊN bộ trong câu lệnh). bo_mau_file_ids: thu hẹp về vài file trong bộ.
     history/summary: lịch sử hội thoại (rag.get_history/get_summary) — dữ liệu
     khách đã nói trong chat được dùng để điền.
+    skill: quy trình người dùng chọn tay (ky_nang.lay) — vào prompt kế hoạch, soạn
+    mới và điền khuôn như một phần của YÊU CẦU.
     """
+    from app import ky_nang
+    skill_text = ky_nang.khoi_yeu_cau(skill)
     from app import bo_mau as bo_mau_mod
     from app import models
     from app.drafting import render_docx
@@ -528,8 +539,10 @@ def handle(question, *, user_id, dept_ids=None, is_banqt=False, can_finance=Fals
     # việc cắt trong mục kiểm tra.
     attachments_truncated = []
     if attachments:
+        # Skill ăn vào cùng cửa sổ model với hồ sơ → trừ phần của nó ra.
         share = min(MAX_ATTACH_PROMPT_CHARS,
-                    max(2_000, ATTACH_TOTAL_BUDGET // len(attachments)))
+                    max(2_000, (ATTACH_TOTAL_BUDGET - len(skill_text))
+                        // len(attachments)))
         cut = []
         for fname, text, has_docx in attachments:
             body = text or ""
@@ -582,7 +595,7 @@ def handle(question, *, user_id, dept_ids=None, is_banqt=False, can_finance=Fals
         except Exception:  # noqa: BLE001
             pass
     trusted_fold = template_fill._fold_for_match(
-        question + " " + user_history_text(history) + " "
+        question + " " + skill_text + " " + user_history_text(history) + " "
         + " ".join(v for v in trusted_fields.values() if v))
 
     # ---- Bước 1: kế hoạch ------------------------------------------------
@@ -606,7 +619,7 @@ def handle(question, *, user_id, dept_ids=None, is_banqt=False, can_finance=Fals
         plan_prompt, plan_system = build_plan_prompt(
             question, attachments, kho_doc[0] if kho_doc else None,
             du_lieu_hoi_thoai, tran, can_cu=can_cu_text,
-            bo_co_san=mo_ta_bo_co_san(visible))
+            bo_co_san=mo_ta_bo_co_san(visible), skill=skill_text)
         raw_plan = llm_full(plan_prompt, plan_system, 0.0)
         try:
             plan_files, ghi_chu_plan = parse_plan(raw_plan, tran)
@@ -627,6 +640,8 @@ def handle(question, *, user_id, dept_ids=None, is_banqt=False, can_finance=Fals
     party_note = (f"YÊU CẦU CHUNG: {question.strip()}\n"
                   f"GHI CHÚ KẾ HOẠCH: {ghi_chu_plan[:1000]}" if ghi_chu_plan
                   else f"YÊU CẦU CHUNG: {question.strip()}")
+    if skill_text:
+        party_note += "\n\n" + skill_text
     du_lieu_dien = "\n\n".join(f"NỘI DUNG «{f}»:\n{t}" for f, t, _h in attachments)
     if du_lieu_hoi_thoai:
         du_lieu_dien += ("\n\n" if du_lieu_dien else "") + \
@@ -732,7 +747,7 @@ def handle(question, *, user_id, dept_ids=None, is_banqt=False, can_finance=Fals
                 # Soạn mới bằng Markdown → .docx
                 d_prompt, d_system = build_draft_prompt(
                     ten_file, yeu_cau, question, attachments, ghi_chu_plan,
-                    du_lieu_hoi_thoai)
+                    du_lieu_hoi_thoai, skill=skill_text)
                 raw_md = llm_full(d_prompt, d_system, 0.1)
                 md = clean_markdown(raw_md)
                 if not md:

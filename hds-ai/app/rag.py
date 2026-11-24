@@ -20,7 +20,7 @@ from datetime import date
 
 from psycopg import errors as _pg_errors
 
-from app import chat_draft, chong_chen_lenh, company_context, db, luat_nen, settings, van_ban
+from app import chat_draft, chong_chen_lenh, company_context, db, ky_nang, luat_nen, settings, van_ban
 from app.models import embed, llm
 
 # Trước 11/11/2026 rag.py không có dòng log nào: nhánh từ khoá, đọc lịch sử,
@@ -1663,6 +1663,50 @@ def find_method(case_desc, query_vector=None):
     return None
 
 
+def _doan_van_ban_skill_neu(skill, *, channel, client_id=None, dept_ids=None,
+                            is_banqt=False, can_finance=False,
+                            source_document_ids=None, toi_da=4) -> list:
+    """Đoạn của các văn bản LUẬT mà nội dung skill nêu tên, tối đa `toi_da` văn bản.
+
+    Câu tìm trong mỗi văn bản là DÒNG của skill nhắc tới nó ("Bước 2: đối chiếu Điều
+    472 BLDS 2015 về…"), không phải câu hỏi của lượt. Lượt phụ: hỏng thì bỏ qua, skill
+    vẫn chạy với các nguồn còn lại."""
+    nhac, da_thay = [], set()
+    for v in _van_ban_nhac_trong_cau_hoi(skill.get("steps") or ""):
+        khoa = (v.get("so_hieu"), v.get("loai"), v.get("ten"), v.get("nam"))
+        if khoa not in da_thay:
+            da_thay.add(khoa)
+            nhac.append(v)
+    if not nhac:
+        return []
+
+    def tim(viec):
+        id_vb, cau = viec
+        return retrieve(cau, channel, client_id, dept_ids=dept_ids, is_banqt=is_banqt,
+                        top_k=3, can_finance=can_finance, document_ids=[id_vb],
+                        max_per_document=3, lexical="or", neighbours=False)
+
+    ra, da_co, viec = [], set(), {}
+    try:
+        ke_luat = _tai_lieu_luat_trong_kho(
+            CHANNEL_LEVEL[channel], client_id=client_id, dept_ids=dept_ids,
+            is_banqt=is_banqt, can_finance=can_finance, nhac=nhac)
+        for v in nhac:
+            for id_vb in _khop_van_ban_nhac([v], ke_luat)[:1]:
+                if source_document_ids is None or id_vb in set(source_document_ids):
+                    viec.setdefault(id_vb, ky_nang.dong_nhac(skill["steps"], v["hien_thi"])
+                                    or skill["case_type"])
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            for ds in pool.map(tim, list(viec.items())[:toi_da]):
+                for c in ds:
+                    if c["chunk_id"] not in da_co:
+                        da_co.add(c["chunk_id"])
+                        ra.append(c)
+    except Exception as e:  # noqa: BLE001
+        log.warning("prepare: không lấy được văn bản skill nêu tên: %s", e)
+    return ra
+
+
 def get_history(conversation_id, channel, client_id=None, turns=None, after_id=0,
                 before_id=None):
     """Mấy lượt hỏi-đáp gần nhất trong cùng cuộc chat.
@@ -2961,7 +3005,10 @@ def build_prompt(question, chunks, temp_chunks=None, method=None,
              "hạn, ngày hết hạn, còn hiệu lực hay đã quá hạn đều lấy ngày này "
              "làm hiện tại: ngày kết thúc đã trôi qua nghĩa là ĐÃ HẾT HẠN — "
              "nói rõ cái nào còn hạn, cái nào đã hết và hết từ khi nào.\n"]
-    if method:
+    # Skill chọn tay nằm trong system prompt (ky_nang.khoi_he_thong); ở đây chỉ
+    # còn mẫu phương pháp hệ thống tự đoán.
+    skill = ky_nang.dang_chon(method)
+    if method and not skill:
         parts.append(f"QUY TRÌNH PHÂN TÍCH (loại: {method['case_type']}):\n{method['steps']}\n"
                      "Hãy phân tích theo đúng quy trình trên.\n")
     if company:
@@ -2980,6 +3027,7 @@ def build_prompt(question, chunks, temp_chunks=None, method=None,
     # giữ khung luật — đó là việc của tab Kiểm tra pháp lý.
     _qf = _fold_text(question or "")
     hoi_noi_dung_file = (any(c.get("kind") == "attachment" for c in all_ctx)
+                         and not skill      # skill tự nói phải làm gì với file
                          and not _RE_MOC_PHAP_LY.search(_qf)
                          and not _RE_HOI_PHAN_TICH.search(_qf))
     if all_ctx:
@@ -3219,14 +3267,18 @@ def build_prompt(question, chunks, temp_chunks=None, method=None,
     if phat_hien_tu_dong:
         parts.append(
             "PHÁT HIỆN TỰ ĐỘNG TỪ BỘ QUY TẮC RÀ SOÁT (đã đối chiếu con số với "
-            "ngưỡng luật định — coi là CHẮC CHẮN, phải nêu lại trong phần phân "
-            "tích, không được kết luận ngược lại nếu không có căn cứ khác):"
+            "ngưỡng luật định — coi là CHẮC CHẮN, "
+            + ("dùng ở bước của skill cần tới nó" if skill
+               else "phải nêu lại trong phần phân tích")
+            + ", không được kết luận ngược lại nếu không có căn cứ khác):"
             + chr(10) + phat_hien_tu_dong + chr(10))
     # Câu ĐÁNH GIÁ NHÃN HIỆU ("… đã đăng ký nhóm 45 có tương tự không?") có chữ
     # "đăng ký" nên khớp cả khung thủ tục; hai khung cùng có mặt thì model hay
     # chọn khung thủ tục và bỏ mất phần so phát âm / cấu trúc (kiểm thử 03/10,
     # CH-07). Khung nhãn hiệu thắng.
-    if (_yeu_cau_thu_tuc(question) and not hoi_noi_dung_file
+    # Có skill thì MỌI khung TRÌNH BÀY dưới đây đứng ngoài: skill đã quy định bài
+    # làm trông thế nào, khung thứ hai chỉ làm model trộn hai bố cục.
+    if (_yeu_cau_thu_tuc(question) and not hoi_noi_dung_file and not skill
             and not _yeu_cau_nhan_hieu(question)):
         parts.append(
             "TRÌNH BÀY: câu hỏi này là về THỦ TỤC/HỒ SƠ. Trả lời theo đúng khung, "
@@ -3237,7 +3289,7 @@ def build_prompt(question, chunks, temp_chunks=None, method=None,
             "gặp. Mục nào tài liệu tham khảo không có thì ghi rõ 'chưa có trong "
             "tài liệu tham khảo' ngay tại mục đó — không bỏ trống lặng lẽ, không "
             "điền từ trí nhớ." + chr(10))
-    if _yeu_cau_bang(question):
+    if _yeu_cau_bang(question) and not skill:
         # Chi chen khi cau hoi that su can — nhet vao moi luot thi model ke
         # bang ca cho cau hoi mot y, vua ton token vua kho doc.
         parts.append(
@@ -3249,7 +3301,7 @@ def build_prompt(question, chunks, temp_chunks=None, method=None,
             "rút ra. Nếu hai khái niệm khác nhau mà bạn đang định viết định "
             "nghĩa gần như nhau cho cả hai, nghĩa là bạn CHƯA phân biệt được: "
             "hãy nói thẳng điều đó thay vì viết cho có." + chr(10))
-    if _yeu_cau_nhan_hieu(question):
+    if _yeu_cau_nhan_hieu(question) and not skill:
         parts.append(
             "TRÌNH BÀY: câu hỏi này là ĐÁNH GIÁ NHÃN HIỆU. Trả lời theo khung: "
             "(1) Dấu hiệu được hỏi: phần chữ, phần hình, cách phát âm, nghĩa, và "
@@ -3270,7 +3322,8 @@ def build_prompt(question, chunks, temp_chunks=None, method=None,
             "như thêm cùng một chữ vào cuối; (6) Ghi rõ: kết luận cuối do luật sư phụ "
             "trách quyết định sau khi tra cứu cơ sở dữ liệu của Cục Sở hữu trí tuệ."
             + chr(10))
-    if _yeu_cau_lam_ro(question) and _MOC_LAM_RO not in he_thong:
+    can_lam_ro = _yeu_cau_lam_ro(question) and not skill
+    if can_lam_ro and _MOC_LAM_RO not in he_thong:
         parts.append(
             "LÀM RÕ DỮ KIỆN: đây là tình huống cụ thể. Trả lời đầy đủ phần đã có căn "
             f"cứ, rồi kết thúc bằng mục '{_MOC_LAM_RO}' gồm 2-4 "
@@ -3279,7 +3332,7 @@ def build_prompt(question, chunks, temp_chunks=None, method=None,
             "đăng ký, đã có văn bản gì…), mỗi câu ghi kèm nó đổi kết luận nào. Không "
             "hỏi lại điều câu hỏi đã nêu. Nếu dữ kiện đã đủ thì ghi 'Không cần làm "
             "rõ thêm' — không hỏi cho có." + chr(10))
-    elif _yeu_cau_lam_ro(question):
+    elif can_lam_ro:
         # System prompt đã dặn cách viết mục này — chỉ báo đây là ca cần nó.
         parts.append(f"LÀM RÕ DỮ KIỆN: đây là tình huống cụ thể — kết thúc bằng "
                      f"mục '{_MOC_LAM_RO}' như đã dặn." + chr(10))
@@ -3310,7 +3363,7 @@ def build_prompt(question, chunks, temp_chunks=None, method=None,
             "luật đã bị văn bản sau sửa đổi, hoặc luật giao Chính phủ/Bộ quy định "
             "mức cụ thể → nội dung, con số ĐANG ÁP DỤNG lấy theo văn bản sửa đổi / "
             "văn bản được giao mới nhất trong nguồn." + chr(10))
-        if _yeu_cau_tra_loi_thang(question):
+        if _yeu_cau_tra_loi_thang(question) and not skill:
             # 12/10/2026 — "hộ kinh doanh đang được miễn thuế bao nhiêu": bot kê
             # bốn mục ngang hàng từ Nghị định 1995, 2008, 2011 rồi hỏi lại người
             # dùng; Google trả lời ngay câu đầu "dưới 1 tỷ đồng/năm từ 2026".
@@ -3384,6 +3437,8 @@ def build_prompt(question, chunks, temp_chunks=None, method=None,
             "tờ thiếu chữ số) thì vẫn nêu ra kèm lưu ý rằng bản scan có thể đọc sai ký "
             "tự và cần đối chiếu bản gốc — không được lặng lẽ bỏ đi.")
     parts.append("".join(cuoi).rstrip())
+    if skill:
+        parts.append(ky_nang.nhac_cuoi(skill))
     if company:
         # Đặt CUỐI CÙNG và viết mạnh: đây là thứ model đọc ngay trước khi viết.
         # Trước đây phần này chỉ là một dòng nhắc nhẹ giữa hàng loạt yêu cầu về
@@ -4453,7 +4508,7 @@ def prepare(question, channel, client_id=None, conversation_id=None,
             can_finance=False, role=None, model=None, source_document_ids=None,
             user_id=None, mode=None, template_doc_id=None, on_status=None,
             dept_codes=None, make_files=False, bo_mau_id=None, bo_mau_file_ids=None,
-            ai_ngoai=None, truoc_id=None):
+            ai_ngoai=None, truoc_id=None, skill=None):
     """Dựng đủ nguyên liệu cho một lượt trả lời, DỪNG NGAY TRƯỚC khi gọi model.
 
     Tách riêng vì có hai cách sinh câu trả lời — trả một cục (answer) và trả
@@ -4478,6 +4533,8 @@ def prepare(question, channel, client_id=None, conversation_id=None,
     không điền mẫu — lượt gốc đã làm những việc đó rồi.
     truoc_id: chỉ đọc lịch sử hội thoại CŨ HƠN tin nhắn này (hỏi lại một lượt
     đã xong mà không cho model thấy câu trả lời gốc).
+    skill (dict của ky_nang.lay, chỉ kênh nội bộ): quy trình người dùng CHỌN TAY —
+    thắng cả mẫu phương pháp tự đoán lẫn các luồng trả lời tự động bên dưới.
 
     Trả về dict: prompt, system, model, temperature, chunks, method, timings.
     """
@@ -4497,6 +4554,8 @@ def prepare(question, channel, client_id=None, conversation_id=None,
 
     prepare_started = time.time()
     note("Đang phân tích câu hỏi…")
+    if channel != "internal":
+        skill = None
     if ai_ngoai:
         # Chỉ trả lời: mấy luồng dưới (soạn nháp, tạo bộ file, điền mẫu) có
         # TÁC DỤNG PHỤ — tạo bản ghi, tạo file. Lượt gốc đã chạy chúng rồi.
@@ -4576,7 +4635,10 @@ def prepare(question, channel, client_id=None, conversation_id=None,
                   "answer_mode": "structured",
                   "grounding_status": "not_applicable", "evidence": [], "state": {}}
         timings["bao_gia_cong_khai"] = True
-    else:
+    elif skill is None:
+        # Người dùng đã CHỌN skill thì lựa chọn đó thắng: câu "tổng hợp khách hàng
+        # theo skill" mà bị bảng đếm tất định cướp mất là skill không hề chạy. Số
+        # liệu công ty vẫn vào prompt qua company_context.build như thường.
         direct = company_context.structured_answer(
             question, channel, client_id=client_id, dept_ids=dept_ids,
             is_banqt=is_banqt, can_finance=can_finance,
@@ -4598,7 +4660,7 @@ def prepare(question, channel, client_id=None, conversation_id=None,
     if (direct is None and channel == "internal" and user_id and not ai_ngoai
             and not template_doc_id and not make_files and mode != "template_check"):
         from app import doc_factory  # nạp trễ để tránh vòng import
-        if doc_factory.detect_request(question):
+        if doc_factory.detect_request(ky_nang.cau_lenh(question, skill)):
             make_files = True
             timings["tao_bo_file_tu_chat"] = True
     # Bộ mẫu đang chọn trên giao diện chỉ là NGỮ CẢNH: câu hỏi thường ("khách
@@ -4607,7 +4669,7 @@ def prepare(question, channel, client_id=None, conversation_id=None,
     if bo_mau_id and not make_files:
         bo_mau_id, bo_mau_file_ids = None, None
     if (direct is None and channel == "internal" and user_id and not ai_ngoai
-            and not template_doc_id and not make_files):
+            and not template_doc_id and not make_files and skill is None):
         draft_req = chat_draft.detect_request(question)
         if draft_req:
             try:
@@ -4641,7 +4703,7 @@ def prepare(question, channel, client_id=None, conversation_id=None,
                 use_temp=use_temp, bo_mau_id=bo_mau_id,
                 bo_mau_file_ids=bo_mau_file_ids,
                 # Dữ liệu khách đã nói trong chat: tóm tắt + các lượt gần nhất.
-                history=history, summary=summary)
+                history=history, summary=summary, skill=skill)
         except Exception as exc:  # noqa: BLE001 — chat không được sập vì tạo bộ file
             direct = {
                 "answer": ("Mình chưa tạo được bộ file "
@@ -4692,7 +4754,9 @@ def prepare(question, channel, client_id=None, conversation_id=None,
         timings["chuan_bi_ms"] = int((time.time() - prepare_started) * 1000)
         return {
             "prompt": "", "system": "", "model": None, "temperature": 0,
-            "chunks": [], "method": None, "timings": timings,
+            # Luồng trả lời thẳng duy nhất có đọc skill là tạo bộ file.
+            "chunks": [], "method": skill if timings.get("tao_bo_file") else None,
+            "timings": timings,
             "direct_answer": direct["answer"],
             "answer_mode": direct["answer_mode"],
             "grounding_status": direct["grounding_status"],
@@ -4737,6 +4801,12 @@ def prepare(question, channel, client_id=None, conversation_id=None,
     hoi_cu_the = not cau_chi_tro_vao_ho_so(question)
     if cau_ho_so and not hoi_cu_the:
         search_question = cau_ho_so[0]
+        timings["search_question"] = search_question[:300]
+    if skill:
+        # Câu hỏi đi kèm skill thường chỉ là "làm theo skill với hồ sơ đính kèm" —
+        # không mang chủ đề nào để tìm. Tên skill mới là chủ đề.
+        search_question = f"{skill['case_type']} — {search_question}"
+        timings["skill"] = skill["case_type"]
         timings["search_question"] = search_question[:300]
     if folder_scope:
         timings["thu_muc"] = ",".join(folder_scope)
@@ -5145,6 +5215,18 @@ def prepare(question, channel, client_id=None, conversation_id=None,
             timings["dinh_kem_bo_kho_chung_chung"] = truoc
             timings["dinh_kem_can_cu_luat"] = len(kept)
 
+    if skill:
+        # Skill nêu tên văn bản nào ("đối chiếu Điều 472 BLDS 2015") thì đoạn của
+        # văn bản đó phải có trong nguồn, không thì bước ấy chỉ còn trí nhớ model.
+        # Đặt TRƯỚC khối "văn bản đã chết" để bản thay thế cũng được kéo theo.
+        doan_skill = _doan_van_ban_skill_neu(
+            skill, channel=channel, client_id=client_id, dept_ids=dept_ids,
+            is_banqt=is_banqt, can_finance=can_finance,
+            source_document_ids=source_document_ids)
+        id_skill = {c["chunk_id"] for c in doan_skill}
+        kept = doan_skill + [c for c in kept if c["chunk_id"] not in id_skill]
+        timings["van_ban_skill_neu_them"] = len(doan_skill)
+
     # VĂN BẢN TRÚNG ĐÃ CHẾT → KÉO BẢN SỐNG VÀO. Luật cũ và luật mới gần nhau
     # nhất về vector, nên nguồn trúng rất hay là bản đã bị thay thế/sửa đổi.
     # Không loại nó (luật sư cần đối chiếu lịch sử) — nhưng kéo thêm đoạn đầu
@@ -5450,7 +5532,8 @@ def prepare(question, channel, client_id=None, conversation_id=None,
         timings["mau_doi_chieu"] = template_doc_id if mau else None
         if mau:
             temp_chunks = list(mau) + list(temp_chunks or [])
-    method = find_method(search_question, query_vector=query_vector) if use_method else None
+    method = skill or (find_method(search_question, query_vector=query_vector)
+                       if use_method else None)
 
     # Nguồn vận hành dùng song song với tài liệu, nhưng các câu đếm xác định đã
     # được structured_answer chặn ở trên và không còn đi qua LLM.
@@ -5484,6 +5567,8 @@ def prepare(question, channel, client_id=None, conversation_id=None,
             # vào prompt lần nữa.
             history, summary = [], ""
         timings["ai_ngoai_loc"] = ai_ngoai_loc
+    # Bộ lọc phạm vi có thể vừa bỏ skill (tài liệu nội bộ không được rời máy chủ).
+    skill = ky_nang.dang_chon(method)
     # Chụp lại "lượt này đụng tới dữ liệu gì" NGAY BÂY GIỜ: mấy dòng dưới sẽ
     # gộp file đính kèm và đoạn người dùng dán vào chung `chunks`, sau đó
     # không còn phân biệt được nguồn nào là hồ sơ khách nữa.
@@ -5496,7 +5581,8 @@ def prepare(question, channel, client_id=None, conversation_id=None,
         timings["chuan_bi_ms"] = int((time.time() - prepare_started) * 1000)
         return {
             "prompt": "", "system": "", "model": None, "temperature": 0,
-            "chunks": [], "method": method, "timings": timings,
+            # Từ chối vì không có nguồn thì chưa hề làm theo skill nào.
+            "chunks": [], "method": None if skill else method, "timings": timings,
             "direct_answer": direct_text,
             "answer_mode": "insufficient_evidence",
             "grounding_status": "insufficient", "evidence": [],
@@ -5529,6 +5615,16 @@ def prepare(question, channel, client_id=None, conversation_id=None,
     # Văn bản người hỏi NÊU ĐÍCH DANH mà không có trong nguồn → nói cho model
     # biết, không thì nó điền từ trí nhớ và dẫn hồ sơ nội bộ làm căn cứ.
     van_ban_thieu = _van_ban_thieu_trong_kho(question, chunks)
+    if skill:
+        # Văn bản skill nêu mà kho không có cũng phải nói ra. Chỉ tính văn bản nêu
+        # ĐÍCH DANH SỐ HIỆU: chữ "luật …" trong lời dặn của skill là văn xuôi, đọc
+        # thành tên văn bản thì lượt nào cũng treo một cảnh báo sai ở dòng đầu.
+        da_neu = {v["hien_thi"] for v in van_ban_thieu}
+        them = [v for v in _van_ban_thieu_trong_kho(skill["steps"], chunks)
+                if v.get("so_hieu") and v["hien_thi"] not in da_neu]
+        if them:
+            van_ban_thieu = van_ban_thieu + them
+            ke_luat_da_doc = None      # bản đã đọc chưa ưu tiên các số hiệu của skill
     if van_ban_thieu:
         # Đoạn ĐÃ LẤY chỉ là một góc kho: câu 1.6 nêu LDN + BLDS, ngân sách
         # prompt chỉ chừa được đoạn LDN, và chốt này hô "kho chưa có BLDS" dù
@@ -5605,13 +5701,19 @@ def prepare(question, channel, client_id=None, conversation_id=None,
                                          _num("context_char_budget", CONTEXT_CHARS, int)))
     # Chế độ kiểm tra pháp lý dùng prompt RÀ SOÁT riêng — vẫn kênh internal,
     # vẫn RLS ấy, chỉ khác vai trò của model.
-    if channel == "internal" and (mode in KE_THEO_CHE_DO or mode == "template_check"):
+    if skill and mode in (None, "legal_review"):
+        # Gửi thẳng kèm skill: khung nền không có bố cục riêng. Bấm công cụ (dự báo
+        # tranh tụng, đối chiếu mẫu…) thì giữ khung của công cụ, skill nối thêm.
+        system_key = "prompt_skill"
+    elif channel == "internal" and (mode in KE_THEO_CHE_DO or mode == "template_check"):
         system_key = f"prompt_{mode}"
     else:
         # Kênh HDS Work dùng lại văn phong của nội bộ / cổng khách.
         system_key = {"work": "prompt_internal",
                       "work_khach": "prompt_portal"}.get(channel, f"prompt_{channel}")
     system = cfg.get(system_key) or settings.DEFAULTS.get(system_key, "")
+    if skill:
+        system += ky_nang.khoi_he_thong(skill)
     # Model đọc câu đã mở viết tắt: "hkd đang được miễn bao nhiêu" mà không
     # kèm nghĩa thì nó hỏi lại "hkd là viết tắt của gì?" (12/10/2026).
     cau_hoi_mo = mo_rong_viet_tat(question)
@@ -5642,6 +5744,11 @@ def prepare(question, channel, client_id=None, conversation_id=None,
     note(f"Đã chọn {len(chunks)} nguồn — model đang đọc và soạn câu trả lời…")
     answer_mode = "mixed" if company and chunks else ("grounded" if chunks else "operational")
     strict = str(cfg.get("strict_grounding", "true")).lower() not in {"0", "false", "no"}
+    # Skill có thể yêu cầu thư, danh sách việc, biên bản… — phần lớn đoạn không có
+    # [Nguồn n] là đúng yêu cầu, không phải bịa. Không lược, thay bằng cảnh báo ở
+    # chân câu (ky_nang.canh_bao_khong_nguon). Số nguồn bịa vẫn bị xoá như thường.
+    if skill:
+        strict = False
     timings["chuan_bi_ms"] = int((time.time() - prepare_started) * 1000)
     return {
         "prompt": prompt,
@@ -5662,6 +5769,7 @@ def prepare(question, channel, client_id=None, conversation_id=None,
         "tai_lieu_khoa": tai_lieu_khoa,
         "canh_bao_lenh_chen": canh_bao_lenh_chen,
         "ai_ngoai_loc": ai_ngoai_loc,
+        "skill": skill,
     }
 
 
@@ -6196,6 +6304,12 @@ def hoan_thien_cau_tra_loi(text, p, channel):
     text = tach_trich_dan_nhieu_so(text)
     text, grounding_status = validate_grounding(
         text, chunks, p["answer_mode"], p["strict_grounding"], channel)
+    skill = p.get("skill")
+    if skill and grounding_status == "uncited":
+        # Nhánh "uncited" của bộ kiểm chứng trả thẳng chữ của model; số hiệu văn bản
+        # viết trong đó vẫn phải được soi.
+        text = _canh_bao_so_hieu(text, chunks)
+    text = ky_nang.canh_bao_khong_nguon(text, skill, grounding_status)
     text = gan_so_dieu(text, chunks)
     text = _canh_bao_kho_thieu(text, p.get("van_ban_thieu"))
     text = _canh_bao_van_ban_cu(text, p.get("van_ban_cu"))
@@ -6205,21 +6319,27 @@ def hoan_thien_cau_tra_loi(text, p, channel):
 
 
 def tham_so_luot(channel, mode=None, use_temp=False, use_method=False,
-                 source_document_ids=None):
+                 source_document_ids=None, skill=None):
     """Tham số của một lượt hỏi nội bộ, lưu cùng câu trả lời (messages.tham_so)
     để "Xem câu trả lời khác" hỏi lại đúng như lượt gốc. Kênh khách: None."""
     if channel != "internal":
         return None
-    return {"mode": mode or None, "use_temp": bool(use_temp),
-            "use_method": bool(use_method),
-            "source_document_ids": list(source_document_ids or []) or None}
+    tham_so = {"mode": mode or None, "use_temp": bool(use_temp),
+               "use_method": bool(use_method),
+               "source_document_ids": list(source_document_ids or []) or None}
+    if skill:
+        # Kèm TÊN để mở lại phiên cũ vẫn biết lượt đó làm theo skill nào, kể cả
+        # khi skill đã bị gỡ hay đổi tên.
+        tham_so["skill_id"], tham_so["skill_ten"] = skill["id"], skill["case_type"]
+    return tham_so
 
 
 def answer(question, channel, user_id=None, client_id=None, conversation_id=None,
            prefer="local", use_temp=False, use_method=False,
            dept_ids=None, is_banqt=False, can_finance=False, role=None, model=None,
            source_document_ids=None, mode=None, template_doc_id=None,
-           dept_codes=None, make_files=False, bo_mau_id=None, bo_mau_file_ids=None):
+           dept_codes=None, make_files=False, bo_mau_id=None, bo_mau_file_ids=None,
+           skill=None):
     """Trả lời MỘT CỤC — dùng cho kênh website, API khách và các lời gọi nội bộ."""
     request_started = time.time()
     p = prepare(question, channel, client_id=client_id, conversation_id=conversation_id,
@@ -6228,7 +6348,7 @@ def answer(question, channel, user_id=None, client_id=None, conversation_id=None
                 source_document_ids=source_document_ids, user_id=user_id,
                 mode=mode, template_doc_id=template_doc_id, dept_codes=dept_codes,
                 make_files=make_files, bo_mau_id=bo_mau_id,
-                bo_mau_file_ids=bo_mau_file_ids)
+                bo_mau_file_ids=bo_mau_file_ids, skill=skill)
     timings, chunks, method = p["timings"], p["chunks"], p["method"]
 
     if p.get("direct_answer") is not None:
@@ -6258,7 +6378,8 @@ def answer(question, channel, user_id=None, client_id=None, conversation_id=None
                        answer_mode=p["answer_mode"], grounding_status=grounding_status,
                        state=p.get("state"),
                        tham_so=tham_so_luot(channel, mode, use_temp, use_method,
-                                            source_document_ids))
+                                            source_document_ids,
+                                            ky_nang.dang_chon(method)))
     timings["tong_ms"] = int((time.time() - request_started) * 1000)
     _log_slow(question, timings)
 
@@ -6273,7 +6394,8 @@ def answer_stream(question, channel, user_id=None, client_id=None, conversation_
                   use_temp=False, use_method=False, dept_ids=None, is_banqt=False,
                   can_finance=False, role=None, model=None, source_document_ids=None,
                   mode=None, template_doc_id=None, on_status=None, dept_codes=None,
-                  make_files=False, cancel=None, bo_mau_id=None, bo_mau_file_ids=None):
+                  make_files=False, cancel=None, bo_mau_id=None, bo_mau_file_ids=None,
+                  skill=None):
     """Trả lời THEO DÒNG — generator sinh ra các sự kiện dict:
 
         {"type": "meta",  "sources": [...]}        gửi ngay khi biết nguồn
@@ -6293,7 +6415,6 @@ def answer_stream(question, channel, user_id=None, client_id=None, conversation_
     """
     from app.models import llm_stream
     request_started = time.time()
-    tham_so = tham_so_luot(channel, mode, use_temp, use_method, source_document_ids)
 
     p = prepare(question, channel, client_id=client_id, conversation_id=conversation_id,
                 use_temp=use_temp, use_method=use_method, dept_ids=dept_ids,
@@ -6301,8 +6422,12 @@ def answer_stream(question, channel, user_id=None, client_id=None, conversation_
                 source_document_ids=source_document_ids, user_id=user_id,
                 mode=mode, template_doc_id=template_doc_id, on_status=on_status,
                 dept_codes=dept_codes, make_files=make_files, bo_mau_id=bo_mau_id,
-                bo_mau_file_ids=bo_mau_file_ids)
+                bo_mau_file_ids=bo_mau_file_ids, skill=skill)
     timings, chunks, method = p["timings"], p["chunks"], p["method"]
+    # Chỉ ghi skill khi lượt này THẬT SỰ áp nó (câu chào, câu từ chối thì không) —
+    # mở lại phiên cũ, giao diện đọc chỗ này để nói "làm theo skill".
+    tham_so = tham_so_luot(channel, mode, use_temp, use_method, source_document_ids,
+                           ky_nang.dang_chon(method))
 
     # Dừng NGAY trong lúc tìm kho (prepare có thể mất hàng chục giây): đừng
     # bước tiếp vào phần sinh chữ — đó mới là phần tốn GPU nhất.

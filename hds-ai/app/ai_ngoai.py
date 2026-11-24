@@ -995,6 +995,10 @@ def cau_tra_loi_khac(cfg: dict, tn: dict, user: dict, lam_lai: bool = False,
         return
     tham = tn["tham_so"] or {}
     nho = bool(cfg.get("khac_nho_lich_su") and cfg.get("khac_so_luot_nho"))
+    # Lượt gốc làm theo skill thì hỏi lại cũng theo skill đó. Phạm vi không cho
+    # gửi tài liệu nội bộ ra ngoài thì loc_du_lieu bỏ skill đi (method=None).
+    from app import ky_nang
+    skill = ky_nang.lay(tham.get("skill_id"))
     p = rag.prepare(
         tn["question"], "internal", conversation_id=tn["conversation_id"],
         use_temp=bool(tham.get("use_temp")), use_method=bool(tham.get("use_method")),
@@ -1002,7 +1006,7 @@ def cau_tra_loi_khac(cfg: dict, tn: dict, user: dict, lam_lai: bool = False,
         can_finance=user.get("can_finance", False), role=user.get("role"),
         source_document_ids=tham.get("source_document_ids") or None,
         user_id=user.get("id"), mode=tham.get("mode"), on_status=on_status,
-        dept_codes=user.get("dept_codes"),
+        dept_codes=user.get("dept_codes"), skill=skill,
         ai_ngoai={"model": cfg["khac_model"], "scope": cfg["scope"],
                   "lich_su_rieng": nho},
         truoc_id=tn["question_id"])
