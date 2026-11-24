@@ -17,10 +17,28 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from app import kho
+from app import kho, khoa_quet
 
 GOC = "9. HỒ SƠ KHÁCH HÀNG"
 BAN_DO = ({"hop dong mau": {"doc_type": "contract"}}, {}, {"ho so khach hang"})
+
+
+# Khoá quét kho sang tệp tạm cho CẢ module: update.sh chạy bộ test này ngay trên máy
+# chủ đang quét/học. Để khoá thật thì test chờ vô hạn cho tới khi lượt quét nhả — đúng
+# chuyện đã làm treo lượt deploy 24/11/2026.
+_KHOA_TAM = tempfile.TemporaryDirectory()
+_VA_KHOA = unittest.mock.patch.object(khoa_quet, "TEP_KHOA", Path(_KHOA_TAM.name) / "quet.lock")
+
+
+def setUpModule():
+    _VA_KHOA.start()
+
+
+def tearDownModule():
+    # Luồng học nền có thể còn việc của test cuối: đợi cạn rồi mới trả khoá thật.
+    kho._LUONG_HOC.submit(lambda: None).result(timeout=30)
+    _VA_KHOA.stop()
+    _KHOA_TAM.cleanup()
 
 
 class ThuMucHocDuoc(unittest.TestCase):

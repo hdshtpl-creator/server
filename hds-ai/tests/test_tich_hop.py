@@ -17,10 +17,26 @@ import unittest
 import unittest.mock as mock
 from pathlib import Path
 
-from app import auto_learn, kho, tich_hop
+from app import auto_learn, kho, khoa_quet, tich_hop
 
 GOC = "9. HỒ SƠ KHÁCH HÀNG"
 BAN_DO = ({"hop dong": {"doc_type": "contract"}}, {}, {"ho so khach hang"})
+
+
+# Khoá quét kho sang tệp tạm cho CẢ module: update.sh chạy bộ test này ngay trên máy
+# chủ đang quét/học. Để khoá thật thì test chờ vô hạn cho tới khi lượt quét nhả — đúng
+# chuyện đã làm treo lượt deploy 24/11/2026.
+_KHOA_TAM = tempfile.TemporaryDirectory()
+_VA_KHOA = mock.patch.object(khoa_quet, "TEP_KHOA", Path(_KHOA_TAM.name) / "quet.lock")
+
+
+def setUpModule():
+    _VA_KHOA.start()
+
+
+def tearDownModule():
+    _VA_KHOA.stop()
+    _KHOA_TAM.cleanup()
 
 
 class DauVao(unittest.TestCase):
