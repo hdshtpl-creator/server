@@ -295,6 +295,45 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_vbqh_duy_nhat ON van_ban_quan_he
 -- GRANT cho hds_app nằm DƯỚI khối tạo role (sau dòng \quit) — đặt ở đây thì
 -- CSDL dựng mới chết vì role chưa tồn tại. Tìm "van_ban_quan_he TO hds_app".
 
+-- Ngày ĐẦU TIÊN văn bản không còn hiệu lực theo CHÍNH lời văn của nó ("Nghị
+-- quyết này có hiệu lực … đến hết ngày 31/12/2025" → 2026-01-01). Chủ dự án chốt
+-- 09/12/2026: không có văn bản thay/bỏ thì coi như còn hiệu lực, TRỪ khi nội
+-- dung tự ghi ngày hết. app/sua_dieu.py bóc; lượt định kỳ hạ nhãn khi tới ngày.
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS ngay_het_hieu_luc DATE;
+
+-- Sửa đổi THEO TỪNG ĐIỀU: văn bản sửa đổi nói "Sửa đổi, bổ sung khoản 2 Điều 13
+-- như sau: “…”" → một dòng (gốc, Điều 13, khoản 2, nội dung mới NGUYÊN VĂN).
+-- Lúc trả lời, đoạn "Điều 13" của văn bản gốc được thay/ghép nội dung đã sửa
+-- (ưu tiên bản cập nhật — chủ dự án 09/12/2026). Khoá theo SỐ HIỆU như
+-- van_ban_quan_he; không RLS cùng lý do (chỉ giữa văn bản luật, kệ public).
+CREATE TABLE IF NOT EXISTS van_ban_sua_dieu (
+  id             BIGSERIAL PRIMARY KEY,
+  so_hieu_goc    TEXT NOT NULL,
+  so_hieu_sua    TEXT NOT NULL,
+  ten_sua        TEXT,
+  dieu_sua       TEXT,           -- Điều của văn bản SỬA chứa lệnh (để tra hiệu lực riêng)
+  muc_sua        TEXT,           -- khoản của văn bản sửa
+  loai           TEXT NOT NULL CHECK (loai IN
+                   ('sua_dieu','sua_khoan','sua_diem',
+                    'bo_sung_dieu','bo_sung_khoan','bo_sung_diem',
+                    'bai_bo_dieu','bai_bo_khoan','bai_bo_diem',
+                    'thay_cum_tu','bo_cum_tu')),
+  dieu           TEXT NOT NULL,  -- '13', '30a', '*' (thay cụm từ toàn văn bản)
+  khoan          TEXT,
+  diem           TEXT,
+  sau            TEXT,           -- mốc chèn của "Bổ sung … vào sau …"
+  noi_dung       TEXT,
+  cum_tu_cu      TEXT,
+  cum_tu_moi     TEXT,
+  mot_phan       BOOLEAN NOT NULL DEFAULT false,  -- chỉ sửa một phần khoản: ghép, không thay tại chỗ
+  ngay_hieu_luc  DATE,           -- hiệu lực RIÊNG của lệnh này (nếu khác văn bản sửa)
+  nguon          TEXT NOT NULL DEFAULT 'auto' CHECK (nguon IN ('auto','manual')),
+  created_at     TIMESTAMPTZ DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_vbsd_goc ON van_ban_sua_dieu(lower(so_hieu_goc), dieu);
+CREATE INDEX IF NOT EXISTS idx_vbsd_sua ON van_ban_sua_dieu(lower(so_hieu_sua));
+-- GRANT: tìm "van_ban_sua_dieu TO hds_app" ở cuối tệp.
+
 CREATE TABLE IF NOT EXISTS access_rules (
   role_level      TEXT NOT NULL,
   department_code TEXT DEFAULT '*',
@@ -969,6 +1008,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON temp_files TO hds_app;
 -- (đúng vết xe temp_files 29/08/2026).
 GRANT SELECT, INSERT, UPDATE, DELETE ON van_ban_quan_he TO hds_app;
 GRANT USAGE, SELECT ON SEQUENCE van_ban_quan_he_id_seq TO hds_app;
+-- van_ban_sua_dieu: học lại một văn bản sửa đổi là DELETE dòng auto cũ rồi ghi lại.
+GRANT SELECT, INSERT, UPDATE, DELETE ON van_ban_sua_dieu TO hds_app;
+GRANT USAGE, SELECT ON SEQUENCE van_ban_sua_dieu_id_seq TO hds_app;
 
 -- ============================================================
 -- TÀI LIỆU CÓ TRONG DRIVE NHƯNG KHÔNG HỌC ĐƯỢC

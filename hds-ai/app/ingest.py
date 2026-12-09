@@ -2134,7 +2134,7 @@ def ingest_file(path: Path, doc_type="other", access_level="internal", client_id
                  vb_meta.get("trich_yeu"), vb_meta.get("ngay_ban_hanh"),
                  vb_meta.get("ngay_hieu_luc")))
             doc_id = cur.fetchone()[0]
-            n_qh, n_ha = van_ban.xu_ly_sau_hoc(cur, doc_type, text, vb_meta)
+            n_qh, n_ha = van_ban.xu_ly_sau_hoc(cur, doc_type, text, vb_meta, doc_id=doc_id)
             for idx, (piece, vec) in enumerate(zip(pieces, vecs)):
                 cur.execute("""INSERT INTO chunks
                     (document_id,chunk_index,content,page_number,section_title,source_locator,

@@ -572,7 +572,7 @@ def learn_one(path, labels, drive_id, drive_md5, replace_id=None, diagnostics=No
                  vb_meta.get("trich_yeu"), vb_meta.get("ngay_ban_hanh"),
                  vb_meta.get("ngay_hieu_luc"), trang_thai_cu, round(ty_le, 4)))
             doc_id = cur.fetchone()[0]
-            n_qh, n_ha = van_ban.xu_ly_sau_hoc(cur, labels["doc_type"], text, vb_meta)
+            n_qh, n_ha = van_ban.xu_ly_sau_hoc(cur, labels["doc_type"], text, vb_meta, doc_id=doc_id)
             if n_qh or n_ha:
                 diagnostics["van_ban"] = {"quan_he": n_qh, "ha_hieu_luc": n_ha}
                 print(f"     Văn bản: {n_qh} quan hệ, {n_ha} văn bản đổi trạng thái hiệu lực.")

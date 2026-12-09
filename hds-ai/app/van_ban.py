@@ -980,11 +980,49 @@ def ap_hieu_luc_den_han(cur, so_ngay: int = 7) -> int:
               AND s.ngay_hieu_luc BETWEEN current_date - %s::int AND current_date""",
         (int(so_ngay),))
     dich = [r[0] for r in cur.fetchall() if r[0]]
-    return cap_nhat_hieu_luc(cur, dich) if dich else 0
+    n = cap_nhat_hieu_luc(cur, dich) if dich else 0
+    # Văn bản tự ghi ngày hết hiệu lực vừa tới ngày (app/sua_dieu.py, 09/12/2026).
+    from app import sua_dieu
+    cur.execute("SAVEPOINT het_han_tu_ghi")
+    try:
+        n += sua_dieu.ap_het_han_tu_ghi(cur)
+        cur.execute("RELEASE SAVEPOINT het_han_tu_ghi")
+    except Exception:  # noqa: BLE001 — cột chưa có (schema chưa chạy): bỏ qua
+        cur.execute("ROLLBACK TO SAVEPOINT het_han_tu_ghi")
+    return n
 
 
-def xu_ly_sau_hoc(cur, doc_type: str, text: str, meta: dict):
-    """Việc chung sau khi một văn bản luật vào kho: ghi quan hệ + hạ hiệu lực.
+def _sau_hoc_sua_dieu(cur, text: str, meta: dict, doc_id=None):
+    """Sửa đổi theo Điều + ngày tự hết hạn (app/sua_dieu.py, 09/12/2026).
+
+    Trong SAVEPOINT: đây là phần tăng cường — bảng chưa có (schema chưa chạy)
+    hay lời văn lạ làm bộ bóc lỗi thì việc học văn bản vẫn phải xong."""
+    from app import sua_dieu   # import muộn: sua_dieu import van_ban
+    cur.execute("SAVEPOINT sau_hoc_sua_dieu")
+    try:
+        # Bản hợp nhất: chú thích "Điều này được sửa đổi theo …" và lời văn của
+        # các luật sửa đổi chép lại không phải lệnh sửa của CHÍNH nó.
+        dong = []
+        if "VBHN" not in (meta["so_hieu"] or "").upper():
+            dong = sua_dieu.boc_sua_dieu(text, so_hieu_minh=meta["so_hieu"])
+            sua_dieu.ghi_sua_dieu(cur, meta["so_hieu"], ten_day_du(meta), dong)
+        if dong:
+            sua_dieu.cap_nhat_het_han_theo_sua(cur, {d["so_hieu_goc"] for d in dong})
+        if doc_id:
+            het = sua_dieu.boc_ngay_het_hieu_luc(text, meta.get("ngay_hieu_luc"))
+            # Chính văn bản này cũng có thể đã bị sửa khoản hiệu lực (gia hạn).
+            rows = sua_dieu.doc_sua_dieu(cur, [meta["so_hieu"]]) if het else []
+            sua_dieu.ghi_ngay_het_hieu_luc(cur, doc_id, sua_dieu.ngay_het_sau_sua(het, rows))
+        cur.execute("RELEASE SAVEPOINT sau_hoc_sua_dieu")
+    except Exception as e:  # noqa: BLE001 — tăng cường, không chặn việc học
+        cur.execute("ROLLBACK TO SAVEPOINT sau_hoc_sua_dieu")
+        print(f"[CẢNH BÁO] Không bóc được sửa đổi theo Điều ({meta.get('so_hieu')}): "
+              f"{type(e).__name__}: {e}")
+
+
+def xu_ly_sau_hoc(cur, doc_type: str, text: str, meta: dict, doc_id=None):
+    """Việc chung sau khi một văn bản luật vào kho: ghi quan hệ + hạ hiệu lực
+    + sửa đổi theo Điều + ngày tự hết hạn (cần ``doc_id``).
 
     Gọi từ learn_one/ingest_file TRONG cùng transaction ghi documents.
     Trả (số quan hệ ghi, số văn bản bị hạ trạng thái).
@@ -1003,6 +1041,7 @@ def xu_ly_sau_hoc(cur, doc_type: str, text: str, meta: dict):
     # Chiều ngược: văn bản VỪA VÀO KHO có thể chính là văn bản đã bị một bản
     # mới hơn (vào kho trước đó) tuyên thay thế — soi lại chính nó.
     n_ha += cap_nhat_hieu_luc(cur, [meta["so_hieu"]])
+    _sau_hoc_sua_dieu(cur, text, meta, doc_id)
     return n_qh, n_ha
 
 

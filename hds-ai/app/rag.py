@@ -1202,6 +1202,103 @@ def loc_van_ban_cu(items, question="", nam_nay=None):
     return giu, len(items) - len(giu)
 
 
+# ---------------------------------------------------------------------------
+# SỬA ĐỔI THEO ĐIỀU lúc trả lời (chủ dự án 09/12/2026: "nếu văn bản sau sửa 1
+# vài ý … có cập nhật thì ưu tiên cập nhật thay bản gốc"). Vector của đoạn gốc
+# KHÔNG đổi — tìm vẫn trúng Điều gốc như cũ; chỉ NỘI DUNG đưa cho model được
+# thay/ghép bằng nội dung đã sửa (bảng van_ban_sua_dieu, app/sua_dieu.py). Học
+# lại hay sửa vector mỗi lần có văn bản sửa đổi thì vừa đắt vừa mất bản gốc mà
+# luật sư cần đối chiếu.
+# ---------------------------------------------------------------------------
+_LOAI_SUA_MOT_PHAN = ("sua_doi_bo_sung",)
+
+
+def goc_da_doi_chieu(moi_hon, rows) -> set:
+    """Số hiệu gốc (chữ thường) mà MỌI văn bản sửa đổi trong kho đều đã bóc
+    được dòng sửa theo Điều → Điều không có dòng nào thì chắc chắn chưa bị sửa
+    (theo kho). Thiếu dù một văn bản (bóc trượt, chưa chạy backfill) thì KHÔNG
+    khẳng định — giữ câu cảnh báo "có thể đã đổi" như cũ. Hàm thuần."""
+    co_dong = {}
+    for r in rows or []:
+        co_dong.setdefault((r.get("so_hieu_goc") or "").lower(), set()).add(
+            (r.get("so_hieu_sua") or "").lower())
+    can = {}
+    for m in moi_hon or []:
+        goc = (m.get("so_hieu_cu") or "").lower()
+        if m.get("loai") in ("thay_the", "bai_bo"):
+            can[goc] = None            # bị thay/bỏ (kể cả một phần): không khẳng định
+        elif m.get("loai") in _LOAI_SUA_MOT_PHAN and can.get(goc, set()) is not None:
+            can.setdefault(goc, set()).add(van_ban.chuan_hoa_so_hieu(m.get("so_hieu") or "").lower())
+    return {g for g, ds in can.items() if ds and ds <= co_dong.get(g, set())}
+
+
+def ap_sua_doi_luc_tra_loi(kept, moi_hon_tat_ca, phien):
+    """Nạp dòng sửa theo Điều + ngày tự hết hạn rồi áp lên ``kept``.
+
+    ``phien``: hàm không đối số trả context manager db.session ĐÚNG vai người
+    hỏi — văn bản sửa đổi người hỏi không thấy (RLS) thì JOIN rơi, không ghép.
+    Lỗi gì cũng trả nguyên ``kept`` (mở): đây là tăng cường, kho chưa chạy
+    schema mới vẫn trả lời như trước. Trả (kept, thống kê)."""
+    from app import sua_dieu
+    tk = {}
+    luat = [c for c in kept if c.get("doc_type") == "law" and c.get("document_id")]
+    if not luat:
+        return kept, tk
+    # 1. Ngày tự hết hiệu lực đã qua (lượt định kỳ chưa kịp hạ nhãn).
+    try:
+        with phien() as conn, conn.cursor() as cur:
+            cur.execute("""SELECT id, ngay_het_hieu_luc FROM documents
+                            WHERE id = ANY(%s) AND ngay_het_hieu_luc IS NOT NULL
+                              AND ngay_het_hieu_luc <= current_date""",
+                        (sorted({c["document_id"] for c in luat}),))
+            het = dict(cur.fetchall())
+        for c in luat:
+            if c["document_id"] in het:
+                c["tu_het_han"] = het[c["document_id"]]
+                if c.get("trang_thai_hieu_luc") != "het_hieu_luc":
+                    c["trang_thai_hieu_luc"] = "het_hieu_luc"
+                    tk["tu_het_han"] = tk.get("tu_het_han", 0) + 1
+    except Exception:  # noqa: BLE001 — cột chưa có
+        pass
+    # 2. Sửa đổi theo Điều.
+    goc = {so_hieu_quan_he(c).lower() for c in luat if so_hieu_quan_he(c)}
+    if not goc or not any(dieu_cua_doan_luat(c) for c in luat):
+        return kept, tk
+    try:
+        with phien() as conn, conn.cursor() as cur:
+            rows = sua_dieu.doc_sua_dieu(cur, goc)
+            da_gom = set()
+            if rows:
+                # Tài liệu tự nhắc số hiệu văn bản sửa (bản hợp nhất gộp sẵn,
+                # văn bản gốc nạp lại bản đã cập nhật) → không áp lần nữa.
+                # strpos phân biệt hoa thường: số hiệu luôn viết hoa ký hiệu.
+                ids = sorted({c["document_id"] for c in luat
+                              if so_hieu_quan_he(c).lower() in {r["so_hieu_goc"].lower() for r in rows}})
+                ds_sua = sorted({van_ban.chuan_hoa_so_hieu(r["so_hieu_sua"]) for r in rows})
+                if ids and ds_sua:
+                    cur.execute("""SELECT DISTINCT ch.document_id, x.so
+                                     FROM unnest(%s::text[]) AS x(so)
+                                     JOIN chunks ch ON ch.document_id = ANY(%s::int[])
+                                      AND strpos(ch.content, x.so) > 0""",
+                                (ds_sua, ids))
+                    da_gom = {(d, s.lower()) for d, s in cur.fetchall()}
+    except Exception as e:  # noqa: BLE001
+        log.warning("ap_sua_doi_luc_tra_loi: %s: %s", type(e).__name__, e)
+        return kept, tk
+    if not rows:
+        return kept, tk
+    kept, tk2 = sua_dieu.ap_dung_sua_dieu(
+        kept, rows, da_gom=da_gom, goc_da_doi_chieu=goc_da_doi_chieu(moi_hon_tat_ca, rows),
+        so_hieu_goc=lambda c: so_hieu_quan_he(c).lower())
+    tk.update({k: v for k, v in tk2.items() if v})
+    return kept, tk
+
+
+def dieu_cua_doan_luat(c):
+    m = re.match(r"dieu:(\d{1,3}[a-zđ]?)\b", c.get("source_locator") or "", re.IGNORECASE)
+    return m.group(1).lower() if m else None
+
+
 # Trần thời gian (ms) cho nhánh từ khoá trong retrieve(); quá trần thì chỉ
 # còn vector. Từ 04/10/2026 nhánh từ khoá dùng được chỉ mục GIN dưới RLS
 # (ts_match_vq LEAKPROOF) và chỉ đọc nội dung cho top-N, lượt AND thường
@@ -3152,11 +3249,42 @@ def build_prompt(question, chunks, temp_chunks=None, method=None,
             # trông chờ model tự nhận ra 2012 < 2019. Nội dung trích vẫn đúng
             # từng chữ nên các chốt khác đều xanh — chỉ dòng này chặn được
             # ca "căn cứ chết mà đèn xanh hết".
-            if c.get("doc_type") == "law":
+            # Trạng thái THEO ĐIỀU (sua_dieu.ap_dung_sua_dieu) đi trước nhãn cả
+            # văn bản: "văn bản bị sửa đổi" mà Điều này đã được ghép nội dung
+            # mới / không nằm trong phần bị sửa thì câu "có thể đã đổi, đối
+            # chiếu trước khi dùng" là sai và làm model né căn cứ đúng.
+            theo_dieu = (c.get("doc_type") == "law"
+                         and (c.get("trang_thai_hieu_luc") or "") != "het_hieu_luc"
+                         and (c.get("cap_nhat_sua_doi") or c.get("dieu_bi_bai_bo")
+                              or c.get("sap_sua_doi") or c.get("dieu_khong_bi_sua")))
+            if theo_dieu:
+                if c.get("dieu_bi_bai_bo"):
+                    caveat += ("\n(LƯU Ý HIỆU LỰC: ĐIỀU NÀY ĐÃ BỊ BÃI BỎ — không dùng "
+                               "làm căn cứ hiện hành; nếu nhắc tới phải nói rõ đã bị bãi bỏ.)")
+                elif c.get("cap_nhat_sua_doi"):
+                    caveat += ("\n(ĐÃ CẬP NHẬT SỬA ĐỔI: nội dung dưới đây đã được thay/ghép "
+                               "theo " + "; ".join(c["cap_nhat_sua_doi"][:3])
+                               + ". Phần đánh dấu sửa đổi là nội dung ĐANG ÁP DỤNG — dùng "
+                               "nó làm căn cứ và nêu kèm văn bản sửa đổi khi trích.)")
+                elif c.get("dieu_khong_bi_sua"):
+                    caveat += ("\n(HIỆU LỰC: văn bản này có văn bản sửa đổi, nhưng điều "
+                               "này KHÔNG nằm trong phần bị sửa (đã đối chiếu các văn bản "
+                               "sửa đổi có trong kho) — nội dung dưới đây đang áp dụng.)")
+                if c.get("sap_sua_doi"):
+                    caveat += ("\n(SẮP THAY ĐỔI: điều này sẽ được sửa theo "
+                               + "; ".join(c["sap_sua_doi"][:2])
+                               + " — trả lời theo nội dung hiện hành, nêu thêm mốc thay đổi.)")
+            if c.get("doc_type") == "law" and not theo_dieu:
                 tt_hl = c.get("trang_thai_hieu_luc") or ""
                 dau = (_ghi_chu_lap("hieu_luc", c, i)
                        if tt_hl in ("het_hieu_luc", "het_hieu_luc_mot_phan") else None)
                 boi = _ke_van_ban_sua(c.get("thay_the_boi")) if not dau else ""
+                if not boi and isinstance(c.get("tu_het_han"), date):
+                    boi_het = ("tự hết hiệu lực từ ngày "
+                               + c["tu_het_han"].strftime("%d/%m/%Y")
+                               + " theo chính quy định của văn bản")
+                else:
+                    boi_het = ""
                 if dau:
                     caveat += (f"\n(LƯU Ý HIỆU LỰC: cùng văn bản "
                                + ("ĐÃ HẾT HIỆU LỰC" if tt_hl == "het_hieu_luc"
@@ -3164,7 +3292,7 @@ def build_prompt(question, chunks, temp_chunks=None, method=None,
                                + f" như [Nguồn {dau}].)")
                 elif tt_hl == "het_hieu_luc":
                     caveat += ("\n(LƯU Ý HIỆU LỰC: văn bản này ĐÃ HẾT HIỆU LỰC"
-                               + (f" — đã bị thay thế bởi {boi}" if boi else "")
+                               + (f" — đã bị thay thế bởi {boi}" if boi else (f" — {boi_het}" if boi_het else ""))
                                + ". Chỉ dùng để đối chiếu lịch sử; căn cứ hiện "
                                "hành phải lấy từ văn bản còn hiệu lực, và khi "
                                "trích văn bản này phải nói rõ nó đã hết hiệu lực.)")
@@ -4377,13 +4505,29 @@ def _canh_bao_hieu_luc(text, chunks) -> str:
     """
     text = text or ""
     chunks = list(chunks or [])
-    dinh_dem = []
+    dinh_dem, cap_nhat = [], []
     for m in _CITATION_RE.finditer(text):
         n = int(m.group(1))
         if not 1 <= n <= len(chunks):
             continue
         c = chunks[n - 1]
         tt = c.get("trang_thai_hieu_luc") or ""
+        if c.get("doc_type") == "law" and tt != "het_hieu_luc":
+            # Trạng thái theo Điều (sua_dieu) — xem build_prompt.
+            ten = (c.get("so_hieu") or c.get("title") or f"Nguồn {n}")
+            if c.get("dieu_bi_bai_bo"):
+                dong = f"[Nguồn {n}] {ten} — điều được dẫn ĐÃ BỊ BÃI BỎ"
+                if ("het_hieu_luc", dong) not in dinh_dem:
+                    dinh_dem.append(("het_hieu_luc", dong))
+                continue
+            if c.get("cap_nhat_sua_doi"):
+                dong = (f"[Nguồn {n}] {ten} — đã cập nhật theo "
+                        + "; ".join(c["cap_nhat_sua_doi"][:2]))
+                if dong not in cap_nhat:
+                    cap_nhat.append(dong)
+                continue
+            if c.get("dieu_khong_bi_sua"):
+                continue
         if c.get("doc_type") == "law" and tt in ("het_hieu_luc",
                                                  "het_hieu_luc_mot_phan"):
             ten = (c.get("so_hieu") or c.get("title") or f"Nguồn {n}")
@@ -4399,8 +4543,12 @@ def _canh_bao_hieu_luc(text, chunks) -> str:
                 dong += f" (bởi {boi})"
             if (tt, dong) not in dinh_dem:
                 dinh_dem.append((tt, dong))
-    if not dinh_dem:
+    if not dinh_dem and not cap_nhat:
         return text
+    dong_cap_nhat = ("*ℹ Nội dung điều luật đã được cập nhật theo văn bản sửa đổi có "
+                     "trong kho: " + "; ".join(cap_nhat[:4]) + ".*") if cap_nhat else ""
+    if not dinh_dem:
+        return text + chr(10) * 2 + "---" + chr(10) + dong_cap_nhat
     # Chữ mở đầu phải đúng bản chất: "hết hiệu lực một phần" nghĩa là văn bản
     # VẪN ĐANG có hiệu lực nhưng có điều đã bị sửa — nói "đã mất hiệu lực" là
     # làm người đọc bỏ oan một căn cứ còn dùng được (kiểm thử vai thực tập
@@ -4413,7 +4561,8 @@ def _canh_bao_hieu_luc(text, chunks) -> str:
                   "tra điều được dẫn có nằm trong phần bị sửa không (ưu tiên "
                   "bản hợp nhất nếu kho có): ")
     return (text + chr(10) * 2 + "---" + chr(10)
-            + mo_dau + "; ".join(d for _tt, d in dinh_dem[:4]) + ".*")
+            + mo_dau + "; ".join(d for _tt, d in dinh_dem[:4]) + ".*"
+            + (chr(10) + dong_cap_nhat if dong_cap_nhat else ""))
 
 
 def validate_grounding(text, chunks, answer_mode="grounded", strict=True,
@@ -5539,6 +5688,15 @@ def prepare(question, channel, client_id=None, conversation_id=None,
         kept, ngoai_pham_vi = loc_pham_vi_hds_work(kept, channel, pv)
         if ngoai_pham_vi:
             timings["bo_ngoai_pham_vi"] = ngoai_pham_vi
+    # Áp nội dung ĐÃ SỬA ĐỔI theo Điều + ngày tự hết hạn — TRƯỚC loc_van_ban_cu
+    # để văn bản vừa tự hết hạn được gạt như văn bản bị thay thế. Chạy cả khi
+    # người dùng khoanh nguồn: nội dung cập nhật vẫn là của chính văn bản đó.
+    kept, tk_sua = ap_sua_doi_luc_tra_loi(
+        kept, moi_hon_tat_ca,
+        lambda: db.session(role=CHANNEL_LEVEL[channel], client_id=client_id,
+                           dept_ids=dept_ids, is_banqt=is_banqt, can_finance=can_finance))
+    for k, v in tk_sua.items():
+        timings[f"sua_dieu_{k}"] = v
     if source_document_ids is None:
         # Người dùng tự khoanh nguồn thì tôn trọng đúng vùng đã chọn.
         kept, n_dia_phuong = bo_van_ban_dia_phuong(kept, question)

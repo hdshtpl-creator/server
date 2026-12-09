@@ -42,11 +42,13 @@ Chạy:  python -m app.backfill_van_ban            # metadata + quan hệ
        python -m app.backfill_van_ban --sua-nhan --dry-run   # đếm đoạn sai nhãn
        python -m app.backfill_van_ban --sua-nhan             # sửa nhãn thật
        python -m app.backfill_van_ban --quan-he-lai --dry-run   # bóc lại quan hệ "đã được sửa đổi"
+       python -m app.backfill_van_ban --sua-dieu --het-han --dry-run  # sửa đổi theo Điều + ngày tự hết hạn
                                           # một tài liệu: bóc lại danh tính + cắt lại
                                           # đoạn dù đã có khuôn mới (sửa nhãn sai)
 """
 import json
 import sys
+from datetime import date
 from pathlib import Path
 
 from app import db, khoa_quet, van_ban
@@ -125,7 +127,7 @@ def buoc_metadata(dry_run=False, doc_id=None, tat_ca=False):
                             (meta.get("so_hieu"), meta.get("loai_van_ban"),
                              meta.get("trich_yeu"), meta.get("ngay_ban_hanh"),
                              meta.get("ngay_hieu_luc"), did))
-                qh, _ = van_ban.xu_ly_sau_hoc(cur, dtype, text, meta)
+                qh, _ = van_ban.xu_ly_sau_hoc(cur, dtype, text, meta, doc_id=did)
                 n_qh += qh
         n_ok += 1
         print(f"  [{did}] {str(title)[:45]:45s} → {meta.get('so_hieu')} "
@@ -382,11 +384,121 @@ def buoc_quan_he_lai(dry_run=False, doc_id=None):
             continue
         with db.session(role="internal", admin=True) as conn:
             with conn.cursor() as cur:
-                van_ban.xu_ly_sau_hoc(cur, "law", text, meta)
+                van_ban.xu_ly_sau_hoc(cur, "law", text, meta, doc_id=did)
     print(f"\nXong: {n_doi} văn bản đổi quan hệ{' (CHƯA GHI — dry-run)' if dry_run else ''}.")
     if mat_ca:
         print("Văn bản đích mất quan hệ sửa/thay (xem lại nhãn hiệu lực, máy không tự nâng):")
         print("  " + ", ".join(sorted(mat_ca)))
+
+
+# Văn bản SỬA ĐỔI: lọc thô bằng SQL trước khi đọc toàn văn. Kho 09/12/2026 có
+# ~60.000 văn bản luật; lọc theo NỘI DUNG khớp 15.000 (câu "Bãi bỏ Thông tư …"
+# ở điều hiệu lực có ở khắp nơi) — mặc định chỉ lấy văn bản mà TÊN/trích yếu nói
+# sửa đổi, bổ sung, bãi bỏ (~1.200); --tat-ca mới quét theo nội dung.
+_MAU_TEN_SUA = ["%sửa đổi%", "%bổ sung%", "%bãi bỏ%", "%đính chính%"]
+_MAU_SUA_DIEU = ["%sửa đổi, bổ sung%như sau%", "%sửa đổi%như sau%", "%bổ sung%như sau%",
+                 "%thay thế cụm từ%", "%bỏ cụm từ%", "%bãi bỏ%điều%", "%thay thế từ%"]
+# Văn bản tự ghi ngày hết hiệu lực: câu có chủ ngữ "<loại> này".
+_MAU_HET_HAN = ["%này có hiệu lực%đến hết ngày%", "%này có hiệu lực%đến ngày%",
+                "%này hết hiệu lực%", "%này có hiệu lực%trong thời hạn%",
+                "%thời gian thực hiện%đến hết ngày%", "%thời gian áp dụng%đến hết ngày%"]
+
+
+def _ds_luat(mau, doc_id=None, bo_vbhn=False, theo_ten=None):
+    sql = """SELECT d.id, d.so_hieu, d.title, d.ngay_hieu_luc, d.trich_yeu, d.loai_van_ban
+               FROM documents d
+              WHERE d.doc_type='law' AND coalesce(d.active,true) AND d.so_hieu IS NOT NULL"""
+    params = []
+    if theo_ten:
+        sql += """ AND (coalesce(d.trich_yeu,'') ILIKE ANY(%s) OR coalesce(d.title,'') ILIKE ANY(%s))"""
+        params += [theo_ten, theo_ten]
+    else:
+        sql += """ AND EXISTS (SELECT 1 FROM chunks c WHERE c.document_id=d.id
+                                  AND c.content ILIKE ANY(%s))"""
+        params.append(mau)
+    if bo_vbhn:
+        sql += " AND d.so_hieu NOT ILIKE %s"
+        params.append("%VBHN%")
+    if doc_id:
+        sql += " AND d.id=%s"
+        params.append(doc_id)
+    sql += " ORDER BY d.id"
+    with db.session(role="internal", admin=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, params)
+            return cur.fetchall()
+
+
+def buoc_sua_dieu(dry_run=False, doc_id=None, tat_ca=False):
+    """--sua-dieu (09/12/2026): bóc bảng sửa đổi THEO ĐIỀU (van_ban_sua_dieu)
+    cho văn bản sửa đổi ĐÃ CÓ trong kho — văn bản học mới tự bóc lúc học
+    (van_ban.xu_ly_sau_hoc). Đọc chữ từ chunks (không parse lại PDF). Chỉ ghi
+    bảng van_ban_sua_dieu + ngày hết hạn của văn bản gốc bị sửa khoản hiệu lực;
+    KHÔNG đụng chunks/vector. Bản hợp nhất bỏ qua: chú thích "được sửa đổi theo
+    …" của nó không phải lệnh sửa."""
+    from collections import Counter
+
+    from app import sua_dieu
+    rows = _ds_luat(_MAU_SUA_DIEU, doc_id, bo_vbhn=True,
+                    theo_ten=None if (tat_ca or doc_id) else _MAU_TEN_SUA)
+    print(f">> Soát {len(rows)} văn bản luật có lời văn sửa đổi/bãi bỏ...")
+    n_vb, n_dong, theo_loai = 0, 0, Counter()
+    for did, so_hieu, title, _hl, trich_yeu, loai_vb in rows:
+        text, _ = _doc_text(did, None)
+        if not text.strip():
+            continue
+        try:
+            dong = sua_dieu.boc_sua_dieu(text, so_hieu_minh=so_hieu)
+        except Exception as e:  # noqa: BLE001 — một văn bản lạ không dừng cả lượt
+            print(f"  [{did}] {so_hieu}: LỖI bóc {type(e).__name__}: {e}")
+            continue
+        if not dong:
+            continue
+        n_vb += 1
+        n_dong += len(dong)
+        theo_loai.update(d["loai"] for d in dong)
+        goc = Counter(d["so_hieu_goc"] for d in dong)
+        print(f"  [{did}] {so_hieu}: {len(dong)} dòng → "
+              + ", ".join(f"{g} ×{n}" for g, n in goc.most_common(6)))
+        if dry_run:
+            continue
+        ten = van_ban.ten_day_du({"loai_van_ban": loai_vb, "trich_yeu": trich_yeu,
+                                  "so_hieu": so_hieu}) or title
+        with db.session(role="internal", admin=True) as conn:
+            with conn.cursor() as cur:
+                sua_dieu.ghi_sua_dieu(cur, so_hieu, ten, dong)
+                sua_dieu.cap_nhat_het_han_theo_sua(cur, set(goc))
+    print(f"\nXong: {n_vb} văn bản sửa đổi, {n_dong} dòng "
+          f"({', '.join(f'{k} {v}' for k, v in theo_loai.most_common())})"
+          f"{' (CHƯA GHI — dry-run)' if dry_run else ''}.")
+
+
+def buoc_het_han(dry_run=False, doc_id=None):
+    """--het-han (09/12/2026): ghi ngày TỰ hết hiệu lực (documents.ngay_het_hieu_luc)
+    cho văn bản ĐÃ CÓ trong kho mà nội dung tự ghi ("Nghị quyết này có hiệu lực
+    … đến hết ngày 31/12/2025"); ngày đã qua thì hạ nhãn het_hieu_luc. Tính cả
+    văn bản sửa chính khoản hiệu lực (gia hạn)."""
+    from app import sua_dieu
+    rows = _ds_luat(_MAU_HET_HAN, doc_id)
+    print(f">> Soát {len(rows)} văn bản luật có câu về thời hạn hiệu lực...")
+    n, n_qua = 0, 0
+    for did, so_hieu, _title, ngay_hl, _ty, _lvb in rows:
+        text, _ = _doc_text(did, None)
+        ngay = sua_dieu.boc_ngay_het_hieu_luc(text, ngay_hl)
+        if not ngay:
+            continue
+        with db.session(role="internal", admin=True) as conn:
+            with conn.cursor() as cur:
+                ngay = sua_dieu.ngay_het_sau_sua(ngay, sua_dieu.doc_sua_dieu(cur, [so_hieu]))
+                if not dry_run:
+                    sua_dieu.ghi_ngay_het_hieu_luc(cur, did, ngay)
+        n += 1
+        qua = ngay <= date.today()
+        n_qua += qua
+        print(f"  [{did}] {so_hieu}: hết hiệu lực từ {ngay:%d/%m/%Y}"
+              + (" — ĐÃ QUA, hạ nhãn" if qua else ""))
+    print(f"\nXong: {n} văn bản tự ghi ngày hết, {n_qua} đã quá hạn"
+          f"{' (CHƯA GHI — dry-run)' if dry_run else ''}.")
 
 
 if __name__ == "__main__":
@@ -415,6 +527,13 @@ if __name__ == "__main__":
         sys.exit(0)
     if "--quan-he-lai" in args:
         buoc_quan_he_lai(dry_run=dry, doc_id=mot_id)
+        sys.exit(0)
+    if "--sua-dieu" in args or "--het-han" in args:
+        # Chỉ ghi bảng van_ban_sua_dieu + cột ngày hết hạn; không đụng chunks.
+        if "--sua-dieu" in args:
+            buoc_sua_dieu(dry_run=dry, doc_id=mot_id, tat_ca="--tat-ca" in args)
+        if "--het-han" in args:
+            buoc_het_han(dry_run=dry, doc_id=mot_id)
         sys.exit(0)
     buoc_metadata(dry_run=dry, doc_id=mot_id, tat_ca="--tat-ca" in args)
     if "--lam-lai-doan" in args:

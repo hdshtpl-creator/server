@@ -1846,7 +1846,7 @@ def review_content_put(doc_id: int, body: ContentIn, user=Depends(current_user))
                     cur.execute(
                         f"UPDATE documents SET {','.join(f'{c}=%s' for c, _ in cot)} "
                         "WHERE id=%s", (*[v for _, v in cot], doc_id))
-                van_ban.xu_ly_sau_hoc(cur, doc_type, text, vb_meta)
+                van_ban.xu_ly_sau_hoc(cur, doc_type, text, vb_meta, doc_id=doc_id)
             # Trả metadata VỪA BÓC LẠI cho giao diện: form duyệt đang giữ giá
             # trị bóc từ bản OCR CŨ, bấm Duyệt ngay sau khi lưu là gửi lại số
             # hiệu sai vừa được người duyệt chữa (và chuỗi rỗng = lệnh XOÁ).
@@ -1946,7 +1946,7 @@ def _ghi_nhan_duyet(cur, doc_id: int, body: LabelIn):
                 cur.execute(
                     f"UPDATE documents SET {','.join(f'{c}=%s' for c, _ in cot)} "
                     "WHERE id=%s", (*[v for _, v in cot], doc_id))
-                van_ban.xu_ly_sau_hoc(cur, body.doc_type, noi_dung, vb_meta)
+                van_ban.xu_ly_sau_hoc(cur, body.doc_type, noi_dung, vb_meta, doc_id=doc_id)
         return True          # có đụng tới văn bản luật → cần soi lại hiệu lực
     return False
 
