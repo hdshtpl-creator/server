@@ -298,6 +298,46 @@ def _ghi_da_tai(so: dict):
     settings.set_system(SETTING_DA_TAI, json.dumps(so, ensure_ascii=False))
 
 
+def ghi_truoc(so: dict, url: str, muc: dict) -> bool:
+    """Ghi tệp vào sổ "đã tải" NGAY, TRƯỚC khi tệp nằm vào kho.
+
+    09/12/2026 (lượt đầu chinhphu.vn): sổ chỉ ghi một lần cuối lượt, trong khi
+    tải 40 văn bản mất ~3 phút — bộ quét kho (3 phút/lần) gặp tệp trước khi có
+    sổ nên TỰ DUYỆT tệp từ mạng, lọt qua chốt 4. Ghi trước rồi mới tải; không
+    ghi được sổ thì KHÔNG tải (hỏng theo hướng đóng)."""
+    so[url] = muc
+    try:
+        _ghi_da_tai(so)
+        return True
+    except Exception as e:  # noqa: BLE001
+        so.pop(url, None)
+        print(f"[CẢNH BÁO] Không ghi được sổ tệp tải từ mạng ({e}) — bỏ {url}")
+        return False
+
+
+def bo_ghi_truoc(so: dict, url: str):
+    """Tải hỏng → gỡ mục đã ghi trước, để lượt sau còn thử lại url đó."""
+    so.pop(url, None)
+    try:
+        _ghi_da_tai(so)
+    except Exception:  # noqa: BLE001 — cuối lượt còn ghi lại cả sổ
+        pass
+
+
+def tai_co_so(phien, so: dict, url: str, muc: dict, dich: Path, mien, tai) -> tuple:
+    """Ghi sổ trước → tải → tải hỏng thì gỡ khỏi sổ. Trả (đường dẫn, lý do)."""
+    if not ghi_truoc(so, url, muc):
+        return None, ("không ghi được sổ tệp tải từ mạng — không tải để tệp "
+                      "khỏi lọt qua cổng duyệt")
+    try:
+        duong_dan, ly_do = tai(phien, url, dich, mien)
+    except Exception as e:  # noqa: BLE001 — lỗi mạng giữa chừng
+        duong_dan, ly_do = None, f"{type(e).__name__}: {e}"
+    if ly_do:
+        bo_ghi_truoc(so, url)
+    return duong_dan, ly_do
+
+
 def can_duyet() -> bool:
     """Tệp tải từ mạng có phải chờ người duyệt không (công tắc trên web).
 
@@ -427,13 +467,13 @@ def quet_mot_nguon(phien, ng, root: Path, so: dict, dry_run=False) -> dict:
         if dry_run:
             ket["moi"].append({"url": url, "file": str(dich.relative_to(root))})
             continue
-        duong_dan, ly_do = tai_mot_file(phien, url, dich, ng.get("mien_cho_phep"))
+        muc = {"key": "local:" + str(dich.relative_to(root)).replace("\\", "/"),
+               "luc": datetime.now(timezone.utc).isoformat(), "ten": dich.name}
+        duong_dan, ly_do = tai_co_so(phien, so, url, muc, dich,
+                                     ng.get("mien_cho_phep"), tai_mot_file)
         if ly_do:
             ket["bo_qua"].append({"url": url, "ly_do": ly_do})
         else:
-            key = "local:" + str(duong_dan.relative_to(root)).replace("\\", "/")
-            so[url] = {"key": key, "luc": datetime.now(timezone.utc).isoformat(),
-                       "ten": duong_dan.name}
             ket["moi"].append({"url": url, "file": str(duong_dan.relative_to(root))})
         time.sleep(NGHI_GIAY)
     return ket

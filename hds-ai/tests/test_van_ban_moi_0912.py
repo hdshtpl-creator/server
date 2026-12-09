@@ -146,14 +146,45 @@ class QuetTests(unittest.TestCase):
                      "1.4 Nghị quyết - Quyết định", "1.5 Văn bản hợp nhất"):
             (self.root / ncp.THU_MUC_LUAT / ngan).mkdir(parents=True)
         self.tai = []
+        # Sổ "đã tải" ghi vào CSDL — ở test giữ lại ảnh chụp từng lần ghi.
+        self.so_da_ghi = []
+        p = mock.patch.object(web_watch, "_ghi_da_tai",
+                              side_effect=lambda so: self.so_da_ghi.append(dict(so)))
+        p.start()
+        self.addCleanup(p.stop)
 
     def tearDown(self):
         self._tmp.cleanup()
 
     def _tai(self, phien, url, dich, mien):
         self.tai.append((url, dich))
+        # Sự cố 09/12/2026: tệp vào kho trước khi có sổ → bộ quét kho tự duyệt.
+        # Lúc tệp chạm đĩa, khoá kho của nó PHẢI đã nằm trong sổ đã ghi.
+        key = "local:" + str(dich.relative_to(self.root)).replace("\\", "/")
+        assert self.so_da_ghi and key in {v["key"] for v in self.so_da_ghi[-1].values()}, key
         dich.write_bytes(b"%PDF-1.7")
         return dich, None
+
+    def test_khong_ghi_duoc_so_thi_khong_tai(self):
+        web_watch._ghi_da_tai.side_effect = RuntimeError("CSDL tắt")
+        so = {}
+        ket = ncp.quet(_Phien(), self.root, so, nghi=0, tai_tep=self._tai,
+                       trong_kho=lambda ds: set())
+        self.assertEqual(self.tai, [])
+        self.assertEqual(ket["moi"], [])
+        self.assertEqual(so, {})
+        self.assertTrue(all("không ghi được sổ" in b["ly_do"] for b in ket["bo_qua"]
+                            if "so_hieu" in b))
+
+    def test_tai_hong_thi_go_khoi_so_de_lan_sau_thu_lai(self):
+        def hong(phien, url, dich, mien):
+            raise ConnectionError("đứt giữa chừng")
+        so = {}
+        ket = ncp.quet(_Phien(), self.root, so, nghi=0, tai_tep=hong,
+                       trong_kho=lambda ds: set())
+        self.assertEqual(so, {})
+        self.assertEqual(ket["moi"], [])
+        self.assertTrue(any("đứt giữa chừng" in b["ly_do"] for b in ket["bo_qua"]))
 
     def test_chi_tai_qppl_kho_chua_co_vao_dung_ngan(self):
         so = {}
@@ -201,6 +232,15 @@ class QuetTests(unittest.TestCase):
 
 
 class CongTacDuyetTests(unittest.TestCase):
+    def test_tep_vao_kho_giua_luot_quet_van_cho_duyet(self):
+        # Sự cố 09/12/2026: sổ đọc đầu lượt chưa có tệp, tệp tới giữa lượt.
+        so = [set(), {"local:moi.pdf"}]
+        with mock.patch.object(local_learn, "_keys_tu_web", side_effect=lambda: so.pop(0)):
+            tu_mang = local_learn._bo_kiem_tu_web()
+            self.assertTrue(tu_mang("local:moi.pdf"))
+        with mock.patch.object(local_learn, "_keys_tu_web", return_value=set()):
+            self.assertFalse(local_learn._bo_kiem_tu_web()("local:nhan-vien-tha.pdf"))
+
     def test_can_duyet_hong_theo_huong_dong(self):
         for gia_tri, mong in (("true", True), ("false", False), ("FALSE ", False),
                               ("tat", True), (None, True)):

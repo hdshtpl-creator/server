@@ -306,13 +306,14 @@ def quet(phien, root: Path, so: dict, dry_run=False, nghi=1.5, tai_tep=None,
         if dry_run:
             ket["moi"].append({"url": url, "file": str(dich.relative_to(root)).replace("\\", "/"), **meta})
             continue
-        duong_dan, ly_do = tai_tep(phien, url, dich, MIEN)
+        # Sổ ghi TRƯỚC khi tệp vào kho (web_watch.tai_co_so) — xem sự cố 09/12/2026.
+        rel = str(dich.relative_to(root)).replace("\\", "/")
+        muc = {"key": "local:" + rel, "luc": datetime.now(timezone.utc).isoformat(),
+               "ten": dich.name, **meta}
+        duong_dan, ly_do = web_watch.tai_co_so(phien, so, url, muc, dich, MIEN, tai_tep)
         if ly_do:
             ket["bo_qua"].append({"url": url, "so_hieu": vb["so_hieu"], "ly_do": ly_do})
         else:
-            rel = str(duong_dan.relative_to(root)).replace("\\", "/")
-            so[url] = {"key": "local:" + rel, "luc": datetime.now(timezone.utc).isoformat(),
-                       "ten": duong_dan.name, **meta}
             ket["moi"].append({"url": url, "file": rel, **meta})
         time.sleep(nghi)
     if loi_trang:

@@ -211,20 +211,22 @@ class ToanQuyen(unittest.TestCase):
         with self.assertRaises(LoiTichHop):
             mcp_hds.tim_tai_lieu(self.KHOA, {"query": "abc", "doc_type": "cong_no"})
 
-    def test_hoi_chay_kenh_noi_bo_khong_cong_no(self):
+    def test_hoi_dap_toan_quyen_van_chi_dung_tai_lieu_dung_chung(self):
+        """09/12/2026: câu trả lời soạn sẵn lộ hợp đồng lao động của nhân viên."""
         from app import rag, tich_hop_hoi
         nhan = {}
 
         def tra_loi(q, channel, **kw):
-            nhan.update(kw, channel=channel)
+            nhan.update(kw, channel=channel, pv=db.pham_vi_hien_tai())
             return {"answer": "đáp", "sources": []}
-        with mock.patch.object(rag, "answer", tra_loi),                 mock.patch.object(tich_hop_hoi, "_mo_hoi_thoai", lambda *a, **k: 77) as _m,                 mock.patch.object(tich_hop_hoi, "_doi_nguon", lambda *a, **k: []),                 mock.patch.object(mcp_hds, "_nhat_ky"):
-            chu = mcp_hds.hoi_dap_luat(self.KHOA, {"question": "khách A còn hợp đồng nào?"})
+        with mock.patch.object(rag, "answer", tra_loi),                 mock.patch.object(tich_hop_hoi, "_mo_hoi_thoai", lambda *a, **k: 77),                 mock.patch.object(tich_hop_hoi, "_doi_nguon", lambda *a, **k: []),                 mock.patch.object(mcp_hds, "id_ke_them", lambda: frozenset({55})),                 mock.patch.object(mcp_hds, "_nhat_ky") as ghi:
+            chu = mcp_hds.hoi_dap_luat(self.KHOA, {"question": "phạt 3 tháng lương có đúng không?"})
         self.assertEqual(chu, "đáp")
-        self.assertEqual(nhan["channel"], "internal")
-        self.assertTrue(nhan["is_banqt"])
-        self.assertFalse(nhan["can_finance"])
-        self.assertIsNone(nhan.get("user_id"))   # không chủ → không tạo file/soạn nháp
+        self.assertEqual(nhan["channel"], "work")
+        self.assertFalse(nhan["is_banqt"])
+        self.assertFalse(nhan["pv"]["moi_vu"])
+        self.assertFalse(nhan["pv"]["hr_access"])
+        self.assertTrue(ghi.call_args[0][2]["toan_quyen"])
 
     def test_mo_ta_cong_cu_theo_che_do(self):
         tim = {c["name"]: c for c in mcp_hds.danh_sach_cong_cu(True)}["tim_tai_lieu"]

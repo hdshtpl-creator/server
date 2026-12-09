@@ -617,6 +617,23 @@ def _ds_sau_hai_cham(doan: str, so_hieu_minh=None) -> list:
     return ra
 
 
+# "… của Bộ luật Tố tụng dân sự số 92/2015/QH13 ĐÃ ĐƯỢC SỬA ĐỔI, BỔ SUNG một số
+# điều THEO Bộ luật số 45/2019/QH14, Luật số 59/2020/QH14…; Luật Tố tụng hành
+# chính số 93/2015/QH13 đã được…" — danh sách sau "đã được sửa đổi … theo" là các
+# văn bản TỪNG sửa văn bản đích, không phải văn bản bị sửa lần này. Nhặt cả câu
+# thì Luật 85/2025/QH15 (sửa luật tố tụng) thành "sửa Bộ luật Lao động" và "sửa
+# Luật Doanh nghiệp": mọi câu BLLĐ/LDN mang ghi chú "đã được sửa đổi bởi Luật
+# 85/2025" và văn bản đích bị hạ nhãn hiệu lực (09/12/2026, kiểm qua Javis).
+# Bỏ từ cụm bị động tới hết vế (dấu ";") — vế sau là văn bản đích kế tiếp.
+_RE_DA_DUOC_SUA = re.compile(
+    r"(?:đã\s+)?(?:được|bị)\s+sửa\s+đổi[^;]*", re.IGNORECASE)
+
+
+def bo_ds_da_sua_truoc(doan: str) -> str:
+    """Xoá các vế "đã được sửa đổi, bổ sung … theo <danh sách>" khỏi đoạn."""
+    return _RE_DA_DUOC_SUA.sub(" ", doan or "")
+
+
 def boc_quan_he(text: str, so_hieu_minh=None) -> list:
     """Quan hệ mà VĂN BẢN NÀY tuyên bố với văn bản khác, bóc từ chính lời văn.
 
@@ -747,7 +764,7 @@ def boc_quan_he(text: str, so_hieu_minh=None) -> list:
         # "được sửa đổi, bổ sung bởi …" — bị động, xem chú thích ở mục 1.
         if re.search(r"(được|bị)\s*$", _c(head[max(0, m.start() - 30):m.start()])):
             continue
-        cua_so = _cat_cau(head[m.end():m.end() + _CUA_SO])
+        cua_so = bo_ds_da_sua_truoc(_cat_cau(head[m.end():m.end() + _CUA_SO]))
         # Câu chương trình ("… bãi bỏ, sửa đổi, bổ sung, ban hành văn bản mới phù
         # hợp với quy định của Bộ luật …") — xem chú thích ở mục 1.
         if re.search(r"^\s*,|ban\s+hành\s+văn\s+bản|văn\s+bản\s+mới|phù\s+hợp\s+với|đề\s+nghị",

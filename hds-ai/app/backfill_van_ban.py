@@ -41,6 +41,7 @@ Chạy:  python -m app.backfill_van_ban            # metadata + quan hệ
        python -m app.backfill_van_ban --doc-id 123 --tat-ca --lam-lai-doan
        python -m app.backfill_van_ban --sua-nhan --dry-run   # đếm đoạn sai nhãn
        python -m app.backfill_van_ban --sua-nhan             # sửa nhãn thật
+       python -m app.backfill_van_ban --quan-he-lai --dry-run   # bóc lại quan hệ "đã được sửa đổi"
                                           # một tài liệu: bóc lại danh tính + cắt lại
                                           # đoạn dù đã có khuôn mới (sửa nhãn sai)
 """
@@ -329,6 +330,65 @@ def buoc_sua_nhan(dry_run=False, doc_id=None):
               "(--lam-lai-doan), không vá nhãn được.")
 
 
+def buoc_quan_he_lai(dry_run=False, doc_id=None):
+    """--quan-he-lai (09/12/2026): bóc LẠI quan hệ cho văn bản luật có câu "đã
+    được sửa đổi …" ở phần mở đầu — bộ bóc cũ nhặt nhầm danh sách luật TỪNG sửa
+    văn bản đích (Luật 85/2025/QH15 thành "sửa Bộ luật Lao động"). Chỉ ghi văn bản
+    có quan hệ đổi; quan hệ tay (nguon='manual') giữ nguyên. KHÔNG đụng chunks,
+    documents. Nhãn hiệu lực đã bị hạ nhầm thì không tự nâng lại (máy chỉ hạ) —
+    lượt cuối in danh sách văn bản đích mất quan hệ để người xem lại."""
+    sql = """SELECT d.id, d.title, d.source_path, d.so_hieu,
+                    coalesce(d.extraction_status,'ready')='edited'
+               FROM documents d
+              WHERE d.doc_type='law' AND coalesce(d.active,true) AND d.so_hieu IS NOT NULL
+                AND EXISTS (SELECT 1 FROM chunks c WHERE c.document_id=d.id
+                              AND c.chunk_index < 3 AND c.content ILIKE %s)"""
+    params = ["%được sửa đổi%"]
+    if doc_id:
+        sql += " AND d.id=%s"
+        params.append(doc_id)
+    sql += " ORDER BY d.id"
+    with db.session(role="internal", admin=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, params)
+            rows = cur.fetchall()
+    print(f">> Soát lại quan hệ của {len(rows)} văn bản có câu 'đã được sửa đổi'...")
+    n_doi, mat_ca = 0, set()
+    for did, title, spath, so_hieu, da_sua_tay in rows:
+        with db.session(role="internal", admin=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute("""SELECT loai, lower(coalesce(so_hieu_dich,'')) FROM van_ban_quan_he
+                                WHERE lower(so_hieu_nguon)=lower(%s) AND nguon='auto'""",
+                            (so_hieu,))
+                cu = set(cur.fetchall())
+        text, _nguon = _doc_text(did, spath, da_sua_tay)
+        if not text.strip():
+            continue
+        meta = van_ban.boc_metadata(text, ten_file=(Path(spath).name if spath else title))
+        meta["so_hieu"] = so_hieu          # số hiệu đã duyệt trong CSDL thắng
+        moi = {(q["loai"], (q.get("so_hieu_dich") or "").lower())
+               for q in van_ban.boc_quan_he(text, so_hieu_minh=so_hieu)}
+        goc = meta.get("so_hieu_trong_van_ban")
+        if goc and goc != so_hieu:
+            moi.add(("hop_nhat", goc.lower()))
+        bo = {x for x in cu - moi if x[0] in ("sua_doi_bo_sung", "thay_the", "bai_bo") and x[1]}
+        if not bo and not (moi - cu):
+            continue
+        n_doi += 1
+        mat_ca |= {x[1] for x in bo}
+        print(f"  [{did}] {so_hieu}: bỏ {sorted(x[1] for x in bo)}"
+              f" | thêm {sorted(x[1] for x in moi - cu if x[1])}")
+        if dry_run:
+            continue
+        with db.session(role="internal", admin=True) as conn:
+            with conn.cursor() as cur:
+                van_ban.xu_ly_sau_hoc(cur, "law", text, meta)
+    print(f"\nXong: {n_doi} văn bản đổi quan hệ{' (CHƯA GHI — dry-run)' if dry_run else ''}.")
+    if mat_ca:
+        print("Văn bản đích mất quan hệ sửa/thay (xem lại nhãn hiệu lực, máy không tự nâng):")
+        print("  " + ", ".join(sorted(mat_ca)))
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     dry = "--dry-run" in args
@@ -352,6 +412,9 @@ if __name__ == "__main__":
                       "Đợi rồi chạy lại.")
                 sys.exit(1)
             buoc_sua_nhan(dry_run=dry, doc_id=mot_id)
+        sys.exit(0)
+    if "--quan-he-lai" in args:
+        buoc_quan_he_lai(dry_run=dry, doc_id=mot_id)
         sys.exit(0)
     buoc_metadata(dry_run=dry, doc_id=mot_id, tat_ca="--tat-ca" in args)
     if "--lam-lai-doan" in args:

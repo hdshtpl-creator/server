@@ -22,8 +22,9 @@ Ba lớp chặn, lớp nào hỏng cũng đóng:
 
 CHẾ ĐỘ TOÀN QUYỀN — quyền khoá `mcp:full` (chủ dự án chốt 09/12/2026, sau khi đã
 được nêu rủi ro: "cứ làm full đi"; Javis tự kiểm tài khoản nhân viên và lọc sau).
-Đọc như Ban QT: mọi phòng, hồ sơ khách, hồ sơ nhân sự — TRỪ công nợ (vẫn chặn ở
-RLS + can_open_doc). Bù lại: khoá `mcp:full` BẮT BUỘC có danh sách IP (router
+tim_tai_lieu / doc_tai_lieu đọc như Ban QT: mọi phòng, hồ sơ khách, hồ sơ nhân
+sự — TRỪ công nợ (vẫn chặn ở RLS + can_open_doc). hoi_dap_luat vẫn chỉ dùng tài
+liệu dùng chung (09/12/2026: câu trả lời soạn sẵn không lọc được theo người hỏi). Bù lại: khoá `mcp:full` BẮT BUỘC có danh sách IP (router
 chặn 403 nếu trống) và mọi lần tìm/đọc ghi nhật ký kèm id tài liệu. Phạm vi lúc
 này do Javis chịu trách nhiệm — máy chủ không biết ai ở đầu bên kia.
 
@@ -342,25 +343,19 @@ def hoi_dap_luat(khoa: dict, args: dict) -> str:
     from app import rag, tich_hop_hoi
     cau_hoi = tich_hop_hoi.kiem_cau_hoi(args.get("question"))
     nguon = khoa["nguon"]
-    if toan_quyen(khoa):
-        # Kênh nội bộ như Ban QT trên web, can_finance=False: RLS giấu công nợ.
-        # user_id None: các luồng tạo file/soạn nháp cần chủ nên không chạy.
-        conv = tich_hop_hoi._mo_hoi_thoai(nguon, "internal", "mcp", cau_hoi)
-        kq = rag.answer(cau_hoi, "internal", conversation_id=conv, dept_ids=[],
-                        is_banqt=True, can_finance=False, role=VAI_TOAN_QUYEN)
-        nguon_ds = tich_hop_hoi._doi_nguon(kq.get("sources"), nguon, "work")
-        _nhat_ky(khoa, "mcp_hoi", {"conversation_id": conv, "so_nguon": len(nguon_ds),
-                                   "toan_quyen": True})
-        chu = (kq.get("answer") or "").strip() or "Trợ lý không trả lời được câu này."
-        ds = trinh_bay_nguon(nguon_ds)
-        return chu + (f"\n\nNguồn:\n{ds}" if ds else "")
+    # Kể cả khoá `mcp:full`: câu trả lời đã soạn thì ứng dụng gọi không lọc được
+    # theo người hỏi. 09/12/2026 bản toàn quyền trả lời câu "phạt 3 tháng lương"
+    # bằng tên và hợp đồng lao động của hai nhân viên HDS cho một nhân viên mới
+    # hỏi qua Javis. Hỏi đáp chỉ dùng tài liệu dùng chung; muốn đọc hồ sơ thì dùng
+    # tim_tai_lieu / doc_tai_lieu (toàn quyền, có nhật ký từng tài liệu).
     conv = tich_hop_hoi._mo_hoi_thoai(nguon, "work", "mcp", cau_hoi)
     # ho_so_ids rỗng: không chạy lượt "tìm riêng trong hồ sơ vụ" trên hàng nghìn
     # quy trình — chúng vẫn được lượt tìm chung nhặt ra nhờ RLS cho phép.
     with db.pham_vi(id_ke_them(), moi_vu=False, hr_access=False, ho_so_ids=frozenset()):
         kq = rag.answer(cau_hoi, "work", conversation_id=conv, is_banqt=False, can_finance=False)
     nguon_ds = tich_hop_hoi._doi_nguon(kq.get("sources"), nguon, "work")
-    _nhat_ky(khoa, "mcp_hoi", {"conversation_id": conv, "so_nguon": len(nguon_ds)})
+    _nhat_ky(khoa, "mcp_hoi", {"conversation_id": conv, "so_nguon": len(nguon_ds),
+                               "toan_quyen": toan_quyen(khoa)})
     chu = (kq.get("answer") or "").strip() or "Trợ lý không trả lời được câu này."
     ds = trinh_bay_nguon(nguon_ds)
     return chu + (f"\n\nNguồn:\n{ds}" if ds else "")

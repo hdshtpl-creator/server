@@ -1157,6 +1157,54 @@ def uu_tien_van_ban_moi(items, question="", nam_nay=None, san=None):
     return items
 
 
+# LOẠI LUẬT CŨ KHỎI CĂN CỨ (09/12/2026). Hai hàm trên chỉ HẠ điểm, có sàn — nên
+# khi kho ít đoạn đúng chủ đề, văn bản đã chết vẫn lọt vào nguồn và model dẫn
+# nó như căn cứ: nhân viên mới hỏi qua Javis nhận NĐ 27/2014 (hết hiệu lực), NĐ
+# 05/2015 (đã bị NĐ 145/2020 thay), NĐ 02/2000 + TT 03/2005 về đăng ký kinh doanh
+# (nhãn "còn hiệu lực" sai — máy chỉ biết văn bản chết khi kho có văn bản tuyên
+# bố thay nó). Nay bỏ hẳn khỏi nguồn: (1) văn bản luật mang nhãn HẾT HIỆU LỰC;
+# (2) văn bản DƯỚI LUẬT ban hành từ LOC_VB_CU_TUOI năm trở lên. Luật/Bộ luật
+# không bị (2) — BLDS 2015, LTM 2005 vẫn là luật nền. Giữ nguyên khi câu hỏi
+# nêu đích danh số hiệu văn bản đó, hoặc hỏi về một năm đã qua (tra cứu lịch
+# sử), và không bao giờ bỏ HẾT đoạn luật (thà dẫn kèm cảnh báo còn hơn trắng tay).
+# "Hết hiệu lực một phần" KHÔNG bỏ: phần chưa sửa vẫn là căn cứ.
+LOC_VB_CU_TUOI = 16
+
+
+def loc_van_ban_cu(items, question="", nam_nay=None, tuoi=None):
+    """Hàm thuần: (danh sách giữ lại, số đoạn bỏ). Xem LOC_VB_CU_TUOI."""
+    nam_nay = nam_nay or date.today().year
+    tuoi = LOC_VB_CU_TUOI if tuoi is None else int(tuoi)
+    items = list(items or [])
+    if any(int(n) < nam_nay - 1 for n in _RE_NAM.findall(question or "")):
+        return items, 0
+    # "Nghị định 145/2020" hay gõ thiếu ký hiệu: so theo cặp số/năm.
+    nhac = {f"{int(a)}/{b}" for a, b in re.findall(r"(?<![\d/])(\d{1,4})\s*/\s*((?:19|20)\d{2})(?!\d)",
+                                                    question or "")}
+
+    def _so_nam(so):
+        m = re.match(r"\s*(\d{1,4})\s*/\s*(\d{4})", so or "")
+        return f"{int(m.group(1))}/{m.group(2)}" if m else None
+
+    def bo(c):
+        if c.get("doc_type") != "law":
+            return False
+        if nhac and (_so_nam(c.get("so_hieu")) in nhac or _so_nam(so_hieu_quan_he(c)) in nhac):
+            return False
+        if c.get("trang_thai_hieu_luc") == "het_hieu_luc":
+            return True
+        if tuoi <= 0 or _la_luat_khong_ha(c):
+            return False
+        nam = nam_ban_hanh(c)
+        return nam is not None and nam <= nam_nay - tuoi
+
+    giu = [c for c in items if not bo(c)]
+    if any(c.get("doc_type") == "law" for c in items) and not any(
+            c.get("doc_type") == "law" for c in giu):
+        return items, 0
+    return giu, len(items) - len(giu)
+
+
 # Trần thời gian (ms) cho nhánh từ khoá trong retrieve(); quá trần thì chỉ
 # còn vector. Từ 04/10/2026 nhánh từ khoá dùng được chỉ mục GIN dưới RLS
 # (ts_match_vq LEAKPROOF) và chỉ đọc nội dung cho top-N, lượt AND thường
@@ -5499,6 +5547,10 @@ def prepare(question, channel, client_id=None, conversation_id=None,
         kept, n_dia_phuong = bo_van_ban_dia_phuong(kept, question)
         if n_dia_phuong:
             timings["bo_van_ban_dia_phuong"] = n_dia_phuong
+        kept, n_cu = loc_van_ban_cu(kept, question,
+                                    tuoi=_num("loc_van_ban_cu_tuoi", LOC_VB_CU_TUOI, int))
+        if n_cu:
+            timings["bo_van_ban_cu"] = n_cu
     truoc_trung = len(kept)
     kept = bo_ban_trung_so_hieu(kept)
     if len(kept) != truoc_trung:

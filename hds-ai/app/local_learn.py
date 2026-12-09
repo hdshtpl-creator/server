@@ -385,6 +385,22 @@ def revert_drive_keys(dry_run=False):
 # ---------------------------------------------------------------------------
 # Lượt quét
 # ---------------------------------------------------------------------------
+def _bo_kiem_tu_web():
+    """Hàm `tu_mang(key)`: tệp có phải do bộ quét web tải về không.
+
+    Sổ đọc một lần đầu lượt; tệp nằm vào kho GIỮA lượt chưa có trong bản đó →
+    đọc lại sổ trước khi cho tự duyệt. 09/12/2026: lượt chinhphu.vn đầu tiên
+    bị tự duyệt vì bộ quét kho chỉ đọc sổ lúc bắt đầu."""
+    tu_web = set(_keys_tu_web())
+
+    def tu_mang(key) -> bool:
+        if key in tu_web:
+            return True
+        tu_web.update(_keys_tu_web())
+        return key in tu_web
+    return tu_mang
+
+
 def _keys_tu_web() -> set:
     """Danh tính những file do bộ quét web tải về (app/web_watch.py).
 
@@ -561,7 +577,7 @@ def _run_co_khoa(dry_run=False, thu_lai_loi=False):
     # CHỐT 4 của bộ quét web: file do máy tự tải từ Internet chờ người duyệt
     # (khi công tắc web_watch_can_duyet bật), kể cả khi kho đang bật tự duyệt. Đọc một lần cho cả lượt quét —
     # không có bộ quét web thì đây là tập rỗng và không ai bị ảnh hưởng.
-    tu_web = _keys_tu_web()
+    tu_mang = _bo_kiem_tu_web()
 
     def learn(path, loc, labels, key, fingerprint, row):
         """Học một file (mới hoặc thay bản cũ). Trả về True nếu thành công."""
@@ -579,7 +595,7 @@ def _run_co_khoa(dry_run=False, thu_lai_loi=False):
                                       replace_id=row[0] if row else None,
                                       diagnostics=extraction_info,
                                       prev_approved=was_live, source_kind="local",
-                                      force_pending=key in tu_web)
+                                      force_pending=tu_mang(key))
             if ok:
                 note_learn_result(path, loc, extraction_info, was_live)
                 auto_learn._clear_failure(key)

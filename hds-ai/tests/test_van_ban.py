@@ -144,6 +144,21 @@ class BocQuanHeTests(unittest.TestCase):
         sua = [q for q in qh if q["loai"] == "sua_doi_bo_sung"]
         self.assertTrue(any(q["so_hieu_dich"] == "01/2016/QH14" for q in sua))
 
+    def test_sua_doi_khong_nhat_danh_sach_da_sua_truoc_do(self):
+        """Luật 85/2025/QH15 (09/12/2026): danh sách sau "đã được sửa đổi … theo"
+        là các luật TỪNG sửa văn bản đích — không phải đích của lần sửa này."""
+        text = ("LUẬT\nSỬA ĐỔI, BỔ SUNG MỘT SỐ ĐIỀU CỦA BỘ LUẬT TỐ TỤNG DÂN SỰ, LUẬT TỐ TỤNG "
+                "HÀNH CHÍNH\n\nQuốc hội ban hành Luật sửa đổi, bổ sung một số điều của Bộ luật "
+                "Tố tụng dân sự số 92/2015/QH13 đã được sửa đổi, bổ sung một số điều theo Bộ "
+                "luật số 45/2019/QH14, Luật số 59/2020/QH14 và Luật số 46/2024/QH15; Luật Tố "
+                "tụng hành chính số 93/2015/QH13 đã được sửa đổi, bổ sung một số điều theo "
+                "Luật số 55/2019/QH14 và Luật số 34/2024/QH15; Luật Phá sản số 51/2014/QH13.\n")
+        qh = boc_quan_he(text, so_hieu_minh="85/2025/QH15")
+        sua = {q["so_hieu_dich"] for q in qh if q["loai"] == "sua_doi_bo_sung"}
+        self.assertTrue({"92/2015/QH13", "93/2015/QH13"} <= sua, sua)
+        for cu in ("45/2019/QH14", "59/2020/QH14", "46/2024/QH15", "55/2019/QH14", "34/2024/QH15"):
+            self.assertNotIn(cu, sua)
+
     def test_thay_the_trong_bo_luat(self):
         qh = boc_quan_he(BO_LUAT, so_hieu_minh="45/2019/QH14")
         thay = [q for q in qh if q["loai"] == "thay_the"]
