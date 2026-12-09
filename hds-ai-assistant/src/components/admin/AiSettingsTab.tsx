@@ -1078,10 +1078,10 @@ export const AiSettingsTab: React.FC = () => {
         title="Nguồn văn bản trên mạng (bộ quét định kỳ)"
         hint={
           <>
-            Bộ quét <code className="font-mono">hds-ai-nguon-web.timer</code> tải file mới từ
-            những trang này về thư mục <code className="font-mono">thu_muc</code> trong kho; bộ
-            quét kho học chúng sau đó và đưa vào hàng <strong>CHỜ DUYỆT</strong> — không tài liệu
-            nào tự vào tri thức mà không qua mắt người. <strong>mien_cho_phep</strong> là bắt
+            Nguồn THÊM ngoài chinhphu.vn (nguồn đó dựng sẵn, bật/tắt ở Tổng quan → Văn bản pháp
+            luật mới). Lịch "Lấy văn bản pháp luật mới" tải file mới từ những trang này về thư mục{' '}
+            <code className="font-mono">thu_muc</code> trong kho; bộ quét kho học chúng sau đó và
+            đưa vào hàng <strong>CHỜ DUYỆT</strong> khi công tắc "Duyệt trước khi vào kho" bật. <strong>mien_cho_phep</strong> là bắt
             buộc: không có miền thì không tải gì, kể cả link nằm ngay trong trang đó. Thử trước
             bằng <code className="font-mono">bash deploy/theo-doi-nguon-web.sh --dry-run</code> để
             xem nó nhặt ra những link nào mà chưa tải gì cả.

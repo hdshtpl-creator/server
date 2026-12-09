@@ -106,6 +106,8 @@ _RE_TEN_FILE_SO_KHONG_NAM = re.compile(
 _RE_TEN_FILE_NGAY = re.compile(r"_(\d{2})(\d{2})(\d{4})(?:\D|$)")
 # Tên file gõ không dấu ("ND-CP") → ký hiệu chuẩn ("NĐ-CP") để khoá quan hệ
 # khớp với số hiệu bóc từ chữ của văn bản khác.
+# Chữ Kirin trùng hình chữ Latin (hoa + thường) — xem chuan_hoa_so_hieu.
+_KIRIN_SANG_LATIN = str.maketrans("АВЕКМНОРСТХУаеорсхук", "ABEKMHOPCTXYaeopcxyk")
 _ASCII_SANG_DAU = {"ND": "NĐ", "QD": "QĐ", "CD": "CĐ", "HDTP": "HĐTP",
                    "HDND": "HĐND", "BKHDT": "BKHĐT", "BGDDT": "BGDĐT", "BTP": "BTP"}
 _LOAI_TU_TIEN_TO = (("van ban hop nhat", "Văn bản hợp nhất"), ("bo luat", "Bộ luật"),
@@ -180,8 +182,12 @@ def mo_nhan_muc(text: str) -> str:
 
 
 def chuan_hoa_so_hieu(so: str) -> str:
-    """'45 / 2019 / qh14' → '45/2019/QH14' — khoá so khớp giữa các văn bản."""
-    return re.sub(r"\s+", "", (so or "")).upper()
+    """'45 / 2019 / qh14' → '45/2019/QH14' — khoá so khớp giữa các văn bản.
+
+    Chữ Kirin trông y hệt chữ Latin được đổi về Latin: chinhphu.vn đăng
+    "436/2026/NĐ-CР" với "Р" Kirin (gặp 09/12/2026) — không đổi thì so số hiệu
+    trượt, văn bản đã có trong kho bị coi là mới và tải trùng."""
+    return re.sub(r"\s+", "", (so or "")).translate(_KIRIN_SANG_LATIN).upper()
 
 
 def _fold(s: str) -> str:
@@ -899,6 +905,13 @@ def cap_nhat_hieu_luc(cur, so_hieu_dich=None) -> int:
                              -- Văn bản không tự thay thế chính nó (bóc trượt
                              -- so_hieu_minh thì chốt trong boc_quan_he không chạy).
                              AND lower(q.so_hieu_nguon) <> lower(q.so_hieu_dich)
+                             -- Bản thay thế CHƯA tới ngày có hiệu lực thì văn bản
+                             -- cũ vẫn đang áp dụng (09/12/2026: bộ lấy văn bản mới
+                             -- hằng ngày đưa vào kho nghị định ban hành hôm nay, hiệu
+                             -- lực sau 45 ngày — trước đây văn bản cũ bị gắn "hết
+                             -- hiệu lực" ngay hôm đó). Tới ngày thì
+                             -- ap_hieu_luc_den_han() hạ nhãn.
+                             AND (s.ngay_hieu_luc IS NULL OR s.ngay_hieu_luc <= current_date)
                            WHERE q.loai IN ('thay_the','bai_bo')
                              AND lower(q.so_hieu_dich)=lower(d.so_hieu))""",
         (ds, ds))
@@ -920,11 +933,37 @@ def cap_nhat_hieu_luc(cur, so_hieu_dich=None) -> int:
                              -- Văn bản không tự thay thế chính nó (bóc trượt
                              -- so_hieu_minh thì chốt trong boc_quan_he không chạy).
                              AND lower(q.so_hieu_nguon) <> lower(q.so_hieu_dich)
+                             -- Bản thay thế CHƯA tới ngày có hiệu lực thì văn bản
+                             -- cũ vẫn đang áp dụng (09/12/2026: bộ lấy văn bản mới
+                             -- hằng ngày đưa vào kho nghị định ban hành hôm nay, hiệu
+                             -- lực sau 45 ngày — trước đây văn bản cũ bị gắn "hết
+                             -- hiệu lực" ngay hôm đó). Tới ngày thì
+                             -- ap_hieu_luc_den_han() hạ nhãn.
+                             AND (s.ngay_hieu_luc IS NULL OR s.ngay_hieu_luc <= current_date)
                            WHERE q.loai='sua_doi_bo_sung'
                              AND lower(q.so_hieu_dich)=lower(d.so_hieu))""",
         (ds, ds))
     tong += cur.rowcount
     return tong
+
+
+def ap_hieu_luc_den_han(cur, so_ngay: int = 7) -> int:
+    """Hạ nhãn những văn bản mà bản thay thế / sửa đổi VỪA tới ngày có hiệu lực.
+
+    cap_nhat_hieu_luc bỏ qua bản thay thế chưa có hiệu lực; không ai học lại văn
+    bản đúng ngày đó nên phải có lượt định kỳ (bộ lấy văn bản mới gọi mỗi ngày).
+    Soi lùi `so_ngay` ngày để một hôm máy chủ tắt không làm sót."""
+    cur.execute(
+        """SELECT DISTINCT q.so_hieu_dich
+             FROM van_ban_quan_he q
+             JOIN documents s ON lower(s.so_hieu)=lower(q.so_hieu_nguon)
+                  AND s.doc_type='law' AND coalesce(s.active,true)
+            WHERE q.loai IN ('thay_the','bai_bo','sua_doi_bo_sung')
+              AND q.so_hieu_dich IS NOT NULL
+              AND s.ngay_hieu_luc BETWEEN current_date - %s::int AND current_date""",
+        (int(so_ngay),))
+    dich = [r[0] for r in cur.fetchall() if r[0]]
+    return cap_nhat_hieu_luc(cur, dich) if dich else 0
 
 
 def xu_ly_sau_hoc(cur, doc_type: str, text: str, meta: dict):
@@ -1014,7 +1053,8 @@ def van_ban_moi_hon(cur, so_hieu_list) -> list:
     """Các văn bản TRONG KHO đã thay thế / sửa đổi những số hiệu này.
 
     Dùng cho bộ tra cứu: nguồn trúng là luật đã chết → kéo bản mới vào prompt.
-    Trả [{document_id, title, ten, loai, so_hieu_cu, so_hieu, ngay_ban_hanh}].
+    Trả [{document_id, title, ten, loai, so_hieu_cu, so_hieu, ngay_ban_hanh,
+    ngay_hieu_luc}].
     """
     ds = [chuan_hoa_so_hieu(s).lower() for s in (so_hieu_list or []) if s]
     if not ds:
@@ -1022,7 +1062,8 @@ def van_ban_moi_hon(cur, so_hieu_list) -> list:
     cur.execute(
         """SELECT DISTINCT ON (d.id, q.so_hieu_dich)
                   d.id, d.title, q.ten_nguon, q.loai, q.so_hieu_dich,
-                  d.trich_yeu, d.loai_van_ban, d.so_hieu, d.ngay_ban_hanh
+                  d.trich_yeu, d.loai_van_ban, d.so_hieu, d.ngay_ban_hanh,
+                  d.ngay_hieu_luc
              FROM van_ban_quan_he q
              JOIN documents d ON lower(d.so_hieu)=lower(q.so_hieu_nguon)
                   AND d.doc_type='law' AND coalesce(d.active,true)
@@ -1037,5 +1078,5 @@ def van_ban_moi_hon(cur, so_hieu_list) -> list:
                                  so_hieu=r[7]) or r[1]
         ra.append({"document_id": r[0], "title": r[1], "ten": ten,
                    "loai": r[3], "so_hieu_cu": chuan_hoa_so_hieu(r[4] or ""),
-                   "so_hieu": r[7], "ngay_ban_hanh": r[8]})
+                   "so_hieu": r[7], "ngay_ban_hanh": r[8], "ngay_hieu_luc": r[9]})
     return ra

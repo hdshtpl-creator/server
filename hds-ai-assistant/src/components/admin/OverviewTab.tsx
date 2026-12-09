@@ -20,6 +20,7 @@ import {
 import { MatterAlertsCard } from './MatterAlertsCard';
 import { KhoTaiLieuCard } from './KhoTaiLieuCard';
 import { TienDoHocCard } from './TienDoHocCard';
+import { VanBanMoiCard } from './VanBanMoiCard';
 
 type IconType = React.ComponentType<{ className?: string }>;
 
@@ -154,6 +155,9 @@ export const OverviewTab: React.FC = () => {
 
       {/* Máy đang học tới đâu — người đổ tài liệu vào kho nhìn thẳng vào đây */}
       <TienDoHocCard onMoKho={() => setAdminTab('documents')} />
+
+      {/* Văn bản pháp luật mới lấy từ chinhphu.vn + sắp/hết hiệu lực (09/12/2026) */}
+      <VanBanMoiCard />
 
       {/* Cảnh báo tài liệu thiếu chủ sở hữu */}
       {missingOwner > 0 && (

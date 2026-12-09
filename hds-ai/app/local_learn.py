@@ -394,7 +394,8 @@ def _keys_tu_web() -> set:
     """
     try:
         from app import web_watch
-        return web_watch.keys_tu_web()
+        # Công tắc 09/12/2026: tắt duyệt → tệp từ mạng theo chính sách chung.
+        return web_watch.keys_tu_web() if web_watch.can_duyet() else set()
     except Exception as e:  # noqa: BLE001
         print(f"[CẢNH BÁO] Không đọc được danh sách file tải từ web: {e}")
         return set()
@@ -408,7 +409,7 @@ def ly_do_cho_duyet(info: dict) -> str:
     sách 20/08 — từ 28/09 PDF sạch đã tự duyệt, câu cũ chỉ người đọc sai chỗ."""
     ly_do = str(info.get("ly_do_duyet") or "")
     if ly_do == "bat_buoc_duyet":
-        return "tệp do bộ quét web tải về luôn chờ người duyệt"
+        return "tệp do bộ quét web tải về chờ người duyệt (công tắc duyệt đang bật)"
     if ly_do == "pdf_cho_duyet":
         return "PDF chờ duyệt (ngưỡng tự duyệt đang tắt — chính sách cũ)"
     if ly_do.endswith("_qua_nguong"):
@@ -557,8 +558,8 @@ def _run_co_khoa(dry_run=False, thu_lai_loi=False):
                 "warnings": extraction_info.get("warnings") or [],
             })
 
-    # CHỐT 4 của bộ quét web: file do máy tự tải từ Internet luôn chờ người
-    # duyệt, kể cả khi kho đang bật tự duyệt. Đọc một lần cho cả lượt quét —
+    # CHỐT 4 của bộ quét web: file do máy tự tải từ Internet chờ người duyệt
+    # (khi công tắc web_watch_can_duyet bật), kể cả khi kho đang bật tự duyệt. Đọc một lần cho cả lượt quét —
     # không có bộ quét web thì đây là tập rỗng và không ai bị ảnh hưởng.
     tu_web = _keys_tu_web()
 

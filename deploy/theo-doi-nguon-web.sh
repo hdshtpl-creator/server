@@ -6,15 +6,22 @@
 # lịch tách nhau là có chủ ý: trang nguồn ra văn bản mới vài lần một ngày,
 # không đáng gõ cửa 15 phút một lần.
 #
-# Trước khi bật: thêm nguồn ở web → Cài đặt AI → 'web_sources' (mặc định trống,
-# không nguồn nào bật). Thử trước bằng --dry-run để xem nó nhặt ra những link
-# nào mà chưa tải gì cả.
+# Nguồn dựng sẵn: chinhphu.vn (app/nguon_chinhphu.py, bật mặc định từ
+# 09/12/2026, tắt ở Tổng quan → Văn bản pháp luật mới). Nguồn khác: web → Cài
+# đặt AI → 'web_sources'. Thử trước bằng --dry-run để xem nó nhặt ra những văn
+# bản nào mà chưa tải gì cả.
+#
+# LỊCH: cron "theo doi nguon web" mỗi sáng 06:30 — bật/tắt/cài lại ở web →
+# Cài đặt → Lịch chạy (app/lich_chay.py). Timer systemd cũ vẫn giữ cho ai đã
+# cài, nhưng ĐỪNG bật cả hai (chạy hai lần; --cron có flock nên không chồng
+# lượt, chỉ phí công).
 #
 # Chạy:
 #   bash deploy/theo-doi-nguon-web.sh                      # quét và tải ngay
 #   bash deploy/theo-doi-nguon-web.sh --dry-run            # chỉ liệt kê
-#   bash deploy/theo-doi-nguon-web.sh --nguon "Công báo"   # một nguồn
-#   sudo bash deploy/theo-doi-nguon-web.sh --install-timer # tự chạy mỗi 6 giờ
+#   bash deploy/theo-doi-nguon-web.sh --nguon "chinhphu"   # một nguồn
+#   bash deploy/theo-doi-nguon-web.sh --cron               # một lượt như cron gọi (ghi nhật ký)
+#   sudo bash deploy/theo-doi-nguon-web.sh --install-timer # (cũ) timer 6 giờ
 #   sudo bash deploy/theo-doi-nguon-web.sh --remove-timer
 set -euo pipefail
 
@@ -66,6 +73,17 @@ EOF
     rm -f /etc/systemd/system/hds-ai-nguon-web.service /etc/systemd/system/hds-ai-nguon-web.timer
     systemctl daemon-reload
     echo "✓ Đã gỡ lịch theo dõi nguồn web."
+    ;;
+  --cron)
+    # Một lượt do cron (hoặc nút "Chạy ngay" trên web) gọi. Nhật ký nằm ở
+    # data/nguon_web.log — trang Lịch chạy đọc dòng cuối để hiện kết quả.
+    # flock -n: lượt trước chưa xong thì lượt này bỏ, không xếp hàng.
+    mkdir -p "$BACKEND_DIR/data"
+    cd "$BACKEND_DIR"
+    {
+      echo "=== $(date '+%F %T') ==="
+      flock -n /tmp/hds-ai-nguon-web.lock .venv/bin/python -m app.web_watch         || echo "[NHƯỜNG] lượt trước chưa xong hoặc lỗi (mã $?)"
+    } >> "$BACKEND_DIR/data/nguon_web.log" 2>&1
     ;;
   *)
     cd "$BACKEND_DIR" && exec .venv/bin/python -m app.web_watch "$@"

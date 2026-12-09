@@ -421,6 +421,13 @@ DEFAULTS = {
     #                  chính trang đó trỏ đi nơi khác.
     #   thu_muc: thư mục con trong kho → quyết định loại tài liệu và quyền xem
     #            (khớp với drive_map bên dưới).
+    # Bộ lấy văn bản mới từ chinhphu.vn mỗi ngày (app/nguon_chinhphu.py, chủ dự
+    # án yêu cầu 09/12/2026). Bật/tắt ở Tổng quan → Văn bản pháp luật mới.
+    "nguon_chinhphu_bat": "true",
+    # Tệp bộ quét web tải về có phải chờ người duyệt không. "Giai đoạn đầu cần
+    # duyệt, sau này có nút tắt duyệt sẽ học thẳng" (09/12/2026). Tắt thì vẫn
+    # chờ duyệt khi đọc lỗi quá ngưỡng tu_duyet_nguong_rac.
+    "web_watch_can_duyet": "true",
     "web_sources": json.dumps(
         {
             "nguon": [
@@ -595,6 +602,8 @@ _GIA_TRI_DONG = {
     "cloud_scope": {"law_only", "plus_attachments", "all_but_finance"},
     "ai_khac_tim_web": {"true", "false"},
     "ai_khac_nho_lich_su": {"true", "false"},
+    "nguon_chinhphu_bat": {"true", "false"},
+    "web_watch_can_duyet": {"true", "false"},
 }
 _KHOA_SO_KHONG_AM = {"ai_ngoai_tran_luot_thang", "ai_ngoai_max_tokens", "ai_khac_so_luot_nho"}
 _KHOA_MODEL = {"ai_soat_model", "ai_khac_model"}

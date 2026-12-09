@@ -473,8 +473,32 @@ kho, rồi **để bộ quét kho (4.3) học như file nhân viên thả vào**
 qua cổng duyệt, vẫn phân quyền theo tên thư mục. Không có LLM nào quyết định gì
 trong bộ quét này.
 
-Khai nguồn ở **Quản trị → Cài đặt AI → Nguồn văn bản trên mạng** (khoá
-`web_sources`). Mặc định **không nguồn nào bật**.
+**Từ 09/12/2026 có nguồn dựng sẵn chinhphu.vn** (`app/nguon_chinhphu.py`, bật
+mặc định): đọc trang chinhphu.vn/he-thong-van-ban + các trang theo nhóm loại, chỉ
+lấy văn bản quy phạm (số hiệu có năm, hoặc VBHN; bỏ công điện, quyết định cá
+biệt, công văn, văn bản UBND/HĐND), bỏ văn bản kho đã có theo SỐ HIỆU (kể cả bản
+đã gỡ), đặt tên `<Loại>-<số>-<năm>-<ký hiệu>_ddmmyyyy.pdf` vào ngăn 1.1–1.5.
+Không đối chiếu được với CSDL thì không tải gì. Kết quả + công tắc nằm ở
+**Quản trị → Tổng quan → Văn bản pháp luật mới**:
+
+- *Tự lấy văn bản từ chinhphu.vn* — khoá `nguon_chinhphu_bat`.
+- *Duyệt trước khi vào kho* — khoá `web_watch_can_duyet` (mặc định bật). Tắt thì
+  tệp từ mạng theo chính sách duyệt chung của kho (vẫn chờ duyệt nếu đọc lỗi quá
+  ngưỡng `tu_duyet_nguong_rac`).
+- *Đối chiếu hiệu lực với vbpl.vn* — vbpl.vn chặn máy tự truy cập (JavaScript +
+  chống bot + reCAPTCHA), nên người dùng bấm "Xuất Excel" trên vbpl rồi tải tệp
+  lên; xem trước rồi mới Áp dụng. Chỉ ghi theo chiều xấu đi, không đè nhãn người
+  đặt tay. Nhập lần đầu xong thì `cap-nhat-hieu-luc.sh` (tệp TSV cũ) tự dừng.
+
+Lịch: cron **"Lấy văn bản pháp luật mới"** mỗi ngày 06:30 (Cài đặt → Lịch chạy →
+Cài lại; nhật ký `hds-ai/data/nguon_web.log`). Cùng lượt đó hạ nhãn hiệu lực cho
+văn bản mà bản thay thế vừa tới ngày có hiệu lực (`van_ban.ap_hieu_luc_den_han`)
+— từ 09/12/2026 bản thay thế CHƯA có hiệu lực không còn khai tử văn bản cũ ngay.
+Đã cài timer systemd cũ (`hds-ai-nguon-web.timer`) thì gỡ đi
+(`sudo bash deploy/theo-doi-nguon-web.sh --remove-timer`) để không chạy hai lần.
+
+Nguồn THÊM khai ở **Quản trị → Cài đặt AI → Nguồn văn bản trên mạng** (khoá
+`web_sources`). Mặc định không nguồn thêm nào bật.
 
 ```json
 {"nguon": [{"ten": "Công báo — văn bản mới",
@@ -495,9 +519,9 @@ thêm khi trang trộn văn bản với tin tức, ví dụ `/van-ban/`.
 ```bash
 bash deploy/theo-doi-nguon-web.sh --dry-run            # xem nhặt ra link nào, chưa tải gì
 bash deploy/theo-doi-nguon-web.sh                      # tải thật
-bash deploy/theo-doi-nguon-web.sh --nguon "Công báo"   # chỉ một nguồn
-sudo bash deploy/theo-doi-nguon-web.sh --install-timer # lịch 6 giờ/lần
-journalctl -u hds-ai-nguon-web.service -n 40 --no-pager
+bash deploy/theo-doi-nguon-web.sh --nguon "chinhphu"   # chỉ một nguồn
+bash deploy/theo-doi-nguon-web.sh --cron               # một lượt như cron (ghi nhật ký)
+tail -40 hds-ai/data/nguon_web.log
 ```
 
 **Luôn chạy `--dry-run` trước khi bật một nguồn mới**: mỗi trang dựng link một

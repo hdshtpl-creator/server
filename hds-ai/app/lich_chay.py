@@ -77,6 +77,16 @@ LICH = {
         "nguy_hiem": True,
         "cai": "30 2 * * * /usr/bin/env bash '{repo}/deploy/sao-luu.sh' --cron  # hds-ai: sao luu CSDL + kho",
     },
+    "theo doi nguon web": {
+        "ma": "nguon-web",
+        "ten": "Lấy văn bản pháp luật mới",
+        "mo_ta": "Mỗi sáng vào chinhphu.vn (và các nguồn trong web_sources) tải văn bản "
+                 "quy phạm mới mà kho chưa có về đúng ngăn; cập nhật hiệu lực tới hạn.",
+        "khi_tat": "Văn bản mới ban hành không tự vào kho; nhãn hiệu lực tới hạn không tự hạ.",
+        "nhat_ky": "nguon_web.log",
+        "tien_trinh": r"python -m app\.web_watch",
+        "cai": "30 6 * * * /usr/bin/env bash '{repo}/deploy/theo-doi-nguon-web.sh' --cron  # hds-ai: theo doi nguon web",
+    },
     "tu duyet <20% loi": {
         "ma": "tu-duyet",
         "ten": "Tự duyệt tài liệu đọc tốt",

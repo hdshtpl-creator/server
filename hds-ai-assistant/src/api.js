@@ -1212,6 +1212,40 @@ export async function caiLichChay(ma) {
   return request(`/lich-chay/${encodeURIComponent(ma)}/cai`, { method: 'POST' });
 }
 
+// ==================== Văn bản pháp luật mới (09/12/2026) ====================
+// GET /van-ban/ban-tin — văn bản mới tải từ chinhphu.vn, sắp có / sắp hết / vừa
+// hết hiệu lực. POST /van-ban/lay-ngay — chạy ngay một lượt lấy văn bản.
+// POST /van-ban/vbpl-excel — tệp "Xuất Excel" của vbpl.vn: xem trước / áp dụng.
+// Bật/tắt nguồn và công tắc duyệt: updateSetting('nguon_chinhphu_bat' |
+// 'web_watch_can_duyet', 'true' | 'false'). Chỉ admin.
+export async function getBanTinVanBan(soNgay = 30) {
+  return request(`/van-ban/ban-tin?so_ngay=${toIntOrNull(soNgay) || 30}`, { method: 'GET' });
+}
+export async function layVanBanNgay() {
+  return request('/van-ban/lay-ngay', { method: 'POST' });
+}
+export async function napExcelVbpl(file, apDung = false) {
+  if (useMockBackend) {
+    return request('/van-ban/vbpl-excel', {
+      method: 'POST',
+      body: JSON.stringify({ ten: file && file.name, ap_dung: Boolean(apDung) }),
+    });
+  }
+  const form = new FormData();
+  form.append('file', file);
+  form.append('ap_dung', String(Boolean(apDung)));
+  const res = await fetch(`${apiBaseUrl}/van-ban/vbpl-excel`, {
+    method: 'POST',
+    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+    body: form, // KHÔNG tự đặt Content-Type — trình duyệt phải tự thêm boundary
+  });
+  if (!res.ok) {
+    const rawText = await res.text().catch(() => '');
+    throw new Error(loiPhanHoi(rawText, res.status));
+  }
+  return res.json();
+}
+
 // ==================== Khoá API tích hợp (28/09/2026) ====================
 // Khoá `hdsi_…` cho HỆ THỐNG NGOÀI (CRM, chatbot bên thứ ba), có danh sách
 // quyền — khác khoá `hds_…` gắn với tài khoản khách ở trên. Chỉ admin.

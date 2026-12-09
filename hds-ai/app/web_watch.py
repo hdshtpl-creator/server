@@ -25,9 +25,12 @@ gỡ chốt nào là mở đúng cửa đó:
    nhất; không chặn thì kho đầy "văn bản luật" chứa chữ "404 Not Found".
 3. **Trần dung lượng** dùng chung với đường Drive cũ (DRIVE_MAX_DOWNLOAD_BYTES),
    kiểm cả lúc đang tải chứ không chỉ tin Content-Length.
-4. **File tải từ mạng LUÔN chờ người duyệt**, bất kể AUTO_LEARN_AUTO_APPROVE.
-   Tài liệu trong kho tới giờ đều do nhân viên tự tay đặt vào; đây là loại đầu
-   tiên không ai nhìn qua trước. Chốt nằm ở local_learn (đọc `keys_tu_web`).
+4. **File tải từ mạng chờ người duyệt** khi công tắc `web_watch_can_duyet` bật
+   (mặc định bật). Tài liệu trong kho tới giờ đều do nhân viên tự tay đặt vào;
+   đây là loại đầu tiên không ai nhìn qua trước. Chủ dự án 09/12/2026: "giai
+   đoạn đầu cần duyệt nhưng sau này có nút tắt duyệt sẽ học thẳng" — tắt thì
+   tệp từ mạng theo chính sách chung của kho (vẫn chờ duyệt nếu đọc lỗi quá
+   ngưỡng). Chốt nằm ở local_learn (đọc `keys_tu_web`, xem `can_duyet`).
 5. **Không chạm thư mục ngoài kho.** Thư mục đích trong cấu hình được ghép rồi
    resolve, phải nằm trong DATA_LIB — chuỗi '../../etc' là chuyện phải chặn ở
    đây chứ không phải tin admin gõ đúng.
@@ -48,7 +51,11 @@ như drive_map). Mỗi nguồn:
 Chạy tay:      python -m app.web_watch                 # quét và tải
                python -m app.web_watch --dry-run       # chỉ liệt kê, không tải
                python -m app.web_watch --nguon "Công báo"   # một nguồn
-Chạy định kỳ:  sudo bash deploy/theo-doi-nguon-web.sh --install-timer
+Chạy định kỳ:  cron "theo doi nguon web" (bật/tắt ở Cài đặt → Lịch chạy)
+
+Ngoài các nguồn trong `web_sources`, lượt quét còn chạy nguồn dựng sẵn
+chinhphu.vn (app/nguon_chinhphu.py, công tắc `nguon_chinhphu_bat`) và hạ nhãn
+hiệu lực cho văn bản mà bản thay thế vừa tới ngày có hiệu lực.
 """
 import json
 import os
@@ -291,6 +298,24 @@ def _ghi_da_tai(so: dict):
     settings.set_system(SETTING_DA_TAI, json.dumps(so, ensure_ascii=False))
 
 
+def can_duyet() -> bool:
+    """Tệp tải từ mạng có phải chờ người duyệt không (công tắc trên web).
+
+    Hỏng theo hướng ĐÓNG: chỉ đúng chuỗi 'false' mới học thẳng — giá trị lạ,
+    lỗi đọc CSDL (settings trả mặc định 'true') đều giữ chờ duyệt."""
+    try:
+        return str(settings.get("web_watch_can_duyet", "true")).strip().lower() != "false"
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def chinhphu_bat() -> bool:
+    try:
+        return str(settings.get("nguon_chinhphu_bat", "true")).strip().lower() == "true"
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def keys_tu_web() -> set:
     """Danh tính kho (`local:<đường dẫn tương đối>`) của mọi file do bộ quét
     này tải về.
@@ -421,12 +446,19 @@ def run(dry_run=False, chi_nguon=None) -> dict:
         print(f"[LỖI] Không thấy thư mục kho: {root}")
         sys.exit(1)
 
+    from app import nguon_chinhphu
     nguon = nguon_list()
+    if chinhphu_bat():
+        nguon = [{"ten": nguon_chinhphu.TEN_NGUON, "kieu": "chinhphu",
+                  "url": nguon_chinhphu.GOC}] + nguon
     if chi_nguon:
         loc = chi_nguon.strip().lower()
         nguon = [n for n in nguon if loc in (n.get("ten") or "").lower()]
     if not nguon:
-        print("Chưa có nguồn nào đang bật. Thêm ở Cài đặt AI → khoá 'web_sources'.")
+        print("Chưa có nguồn nào đang bật. Bật chinhphu.vn ở Tổng quan → Văn bản "
+              "pháp luật mới, hoặc thêm ở Cài đặt AI → khoá 'web_sources'.")
+        if not dry_run:
+            _ap_hieu_luc_den_han()
         return {"nguon": [], "counts": {"moi": 0, "bo_qua": 0, "loi": 0}}
 
     print(f">> Kho tài liệu: {root}")
@@ -438,7 +470,10 @@ def run(dry_run=False, chi_nguon=None) -> dict:
     ket_qua, n_moi, n_bo, n_loi = [], 0, 0, 0
     for ng in nguon:
         print(f"— {ng.get('ten')}")
-        ket = quet_mot_nguon(phien, ng, root, so, dry_run=dry_run)
+        if ng.get("kieu") == "chinhphu":
+            ket = nguon_chinhphu.quet(phien, root, so, dry_run=dry_run, nghi=NGHI_GIAY)
+        else:
+            ket = quet_mot_nguon(phien, ng, root, so, dry_run=dry_run)
         ket_qua.append(ket)
         if ket["loi"]:
             n_loi += 1
@@ -447,7 +482,8 @@ def run(dry_run=False, chi_nguon=None) -> dict:
         n_moi += len(ket["moi"])
         n_bo += len(ket["bo_qua"])
         print(f"  {ket['so_link']} link hợp lệ · {len(ket['moi'])} file mới"
-              f" · {len(ket['bo_qua'])} bỏ qua")
+              f" · {len(ket['bo_qua'])} bỏ qua"
+              + (f" · {ket['da_co']} kho đã có" if "da_co" in ket else ""))
         for m in ket["moi"]:
             print(f"    + {m['file']}")
         for b in ket["bo_qua"]:
@@ -456,12 +492,31 @@ def run(dry_run=False, chi_nguon=None) -> dict:
     if not dry_run:
         _ghi_da_tai(so)
         _ghi_trang_thai(started_at, root, ket_qua, n_moi, n_bo, n_loi)
+        _ap_hieu_luc_den_han()
 
     print(f"\n>> Xong: {n_moi} file mới, {n_bo} bỏ qua, {n_loi} nguồn lỗi.")
     if n_moi and not dry_run:
-        print("   File đang CHỜ bộ quét kho học (mỗi 15 phút) rồi vào hàng chờ duyệt.")
-        print("   Muốn học ngay: sudo systemctl start hds-ai-quet-kho.service")
+        print("   File đang chờ bộ quét kho học (mỗi 3 phút) — "
+              + ("rồi vào hàng CHỜ DUYỆT." if can_duyet() else "rồi vào kho thẳng (đã tắt duyệt)."))
     return {"nguon": ket_qua, "counts": {"moi": n_moi, "bo_qua": n_bo, "loi": n_loi}}
+
+
+def _ap_hieu_luc_den_han():
+    """Hạ nhãn văn bản mà bản thay thế/sửa đổi vừa tới ngày có hiệu lực
+    (van_ban.ap_hieu_luc_den_han). Giữ khoá chung với bộ học — cùng ghi bảng
+    documents. Lỗi chỉ in ra: việc tải văn bản mới đã xong, không đáng hỏng theo."""
+    try:
+        from app import db, khoa_quet, van_ban
+        with khoa_quet.giu(cho=True):
+            with db.session(role="internal", admin=True) as conn:
+                with conn.cursor() as cur:
+                    n = van_ban.ap_hieu_luc_den_han(cur)
+                if n:
+                    db.audit(conn, None, "hieu_luc_den_han", "documents", None, {"so_van_ban": n})
+        if n:
+            print(f">> Hạ nhãn hiệu lực {n} văn bản (bản thay thế vừa có hiệu lực).")
+    except Exception as e:  # noqa: BLE001
+        print(f"[CẢNH BÁO] Không cập nhật được hiệu lực tới hạn: {type(e).__name__}: {e}")
 
 
 def _ghi_trang_thai(started_at, root, ket_qua, n_moi, n_bo, n_loi):
@@ -475,7 +530,8 @@ def _ghi_trang_thai(started_at, root, ket_qua, n_moi, n_bo, n_loi):
         "root": str(root),
         "counts": {"moi": n_moi, "bo_qua": n_bo, "loi": n_loi},
         "nguon": [{"ten": k["ten"], "url": k["url"], "so_link": k["so_link"],
-                   "loi": k["loi"],
+                   "loi": k["loi"], "da_co": k.get("da_co"),
+                   "khong_phai_qppl": k.get("khong_phai_qppl"),
                    "moi": k["moi"][-MAX_STATUS_ITEMS:],
                    "bo_qua": k["bo_qua"][-MAX_STATUS_ITEMS:]}
                   for k in ket_qua],

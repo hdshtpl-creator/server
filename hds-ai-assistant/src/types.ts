@@ -1587,6 +1587,97 @@ export interface LichChay {
   ket_qua_cuoi?: string | null;
 }
 
+// ============ Văn bản pháp luật mới + hiệu lực (09/12/2026) ============
+export type TrangThaiVanBanMoi = 'cho_hoc' | 'cho_duyet' | 'da_vao_kho' | 'da_go';
+
+export interface VanBanMoi {
+  luc: string;
+  url: string;
+  ten_tep?: string | null;
+  so_hieu?: string | null;
+  loai?: string | null;
+  trich_yeu?: string | null;
+  ngay_ban_hanh?: string | null;
+  nguon?: string | null;
+  /** Trang chi tiết trên nguồn (chinhphu.vn). */
+  trang?: string | null;
+  phu_luc?: number;
+  document_id?: number | null;
+  title?: string | null;
+  ngay_hieu_luc?: string | null;
+  trang_thai_hieu_luc?: string | null;
+  trang_thai: TrangThaiVanBanMoi;
+}
+
+export interface VanBanHieuLuc {
+  so_hieu: string | null;
+  /** Ngày có hiệu lực (sắp có HL) hoặc ngày văn bản thay thế có hiệu lực (hết HL). */
+  ngay: string | null;
+  document_id?: number | null;
+  title?: string | null;
+  trich_yeu?: string | null;
+  loai_van_ban?: string | null;
+  da_duyet?: boolean;
+  ten?: string | null;
+  loai_quan_he?: string | null;
+  boi_so_hieu?: string | null;
+  boi_title?: string | null;
+  boi_document_id?: number | null;
+  trang_thai_hieu_luc?: string | null;
+  /** 'quan_he' — suy từ văn bản thay thế trong kho; 'vbpl' — từ tệp Excel vbpl. */
+  nguon?: 'quan_he' | 'vbpl';
+}
+
+export interface LanQuetNguon {
+  ten: string;
+  url: string;
+  so_link: number;
+  loi: string | null;
+  da_co?: number | null;
+  khong_phai_qppl?: number | null;
+  moi: Array<Record<string, unknown>>;
+  bo_qua: Array<{ url?: string; so_hieu?: string; ly_do: string }>;
+}
+
+export interface BanTinVanBan {
+  so_ngay: number;
+  hom_nay: string;
+  cai_dat: { chinhphu_bat: boolean; can_duyet: boolean };
+  lan_quet: {
+    started_at: string;
+    finished_at: string;
+    counts: { moi: number; bo_qua: number; loi: number };
+    nguon: LanQuetNguon[];
+  } | null;
+  vbpl: { luc?: string; ten_tep?: string; so_dong?: number; so_khop?: number; so_doi?: number } | null;
+  moi: VanBanMoi[];
+  sap_hieu_luc: VanBanHieuLuc[];
+  sap_het_hieu_luc: VanBanHieuLuc[];
+  vua_het_hieu_luc: VanBanHieuLuc[];
+}
+
+export interface DoiHieuLucVbpl {
+  document_id: number;
+  so_hieu: string;
+  tu?: string;
+  thanh?: string;
+  chu?: string;
+  ngay_hieu_luc?: string;
+}
+
+export interface KetQuaVbpl {
+  da_ghi: boolean;
+  so_dong: number;
+  so_khop: number;
+  khong_ro: number;
+  so_doi: number;
+  so_ngay: number;
+  so_lech: number;
+  doi: DoiHieuLucVbpl[];
+  lech: DoiHieuLucVbpl[];
+  ngay: DoiHieuLucVbpl[];
+}
+
 // ---- Master Data khách (04/12/2026) ----
 export type MasterCo = 'Có' | 'Không' | 'Mật';
 

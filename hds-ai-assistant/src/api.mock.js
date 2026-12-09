@@ -37,6 +37,11 @@ export const mockState = {
       khi_tat: 'Tệp thả vào kho sẽ KHÔNG được học cho tới khi bật lại. Tải lên trên web và qua API vẫn học ngay.',
       ke_tiep: '2026-10-01T10:03', dang_chay: false, lan_cuoi: '2026-10-01T10:00',
       ket_qua_cuoi: '2026-10-01 10:00:01 → 10:00:11 rc=0 0 mới | 0 cập nhật | 106159 không đổi' },
+    { ma: 'nguon-web', ten: 'Lấy văn bản pháp luật mới', trang_thai: 'chua_cai', cai_duoc: true,
+      lich: '30 6 * * *', lich_mo_ta: 'Hằng ngày lúc 06:30',
+      mo_ta: 'Mỗi sáng vào chinhphu.vn (và các nguồn trong web_sources) tải văn bản quy phạm mới mà kho chưa có về đúng ngăn; cập nhật hiệu lực tới hạn.',
+      khi_tat: 'Văn bản mới ban hành không tự vào kho; nhãn hiệu lực tới hạn không tự hạ.',
+      ke_tiep: null, dang_chay: false, lan_cuoi: null, ket_qua_cuoi: null },
     { ma: 'sao-luu', ten: 'Sao lưu CSDL + kho', trang_thai: 'chua_cai', cai_duoc: true, nguy_hiem: true,
       lich: '30 2 * * *', lich_mo_ta: 'Hằng ngày lúc 02:30',
       mo_ta: 'Sao lưu cơ sở dữ liệu (giữ 3 bản gần nhất) và toàn bộ kho tài liệu ra ~/hds-backup.',
@@ -346,6 +351,9 @@ export const mockState = {
     // Chính sách duyệt 28/09/2026 + khoá ghi ngăn khách khi CRM vận hành
     tu_duyet_nguong_rac: '0.2',
     kho_khach_chi_doc: 'false',
+    // Lấy văn bản mới từ chinhphu.vn + công tắc duyệt (09/12/2026)
+    nguon_chinhphu_bat: 'true',
+    web_watch_can_duyet: 'true',
     llm_num_ctx: '8192',
     llm_num_predict: '700',
     llm_num_thread: '0',
@@ -1416,6 +1424,77 @@ Với câu hỏi "${question}":
       l.trang_thai = body.bat ? 'bat' : 'tat';
     }
     return { ...l };
+  }
+
+  // ---------- Văn bản pháp luật mới (09/12/2026) ----------
+  if (endpoint.startsWith('/van-ban/') && me.role !== 'admin') {
+    throw new Error('Không đủ quyền (403)');
+  }
+  if (endpoint.startsWith('/van-ban/ban-tin') && method === 'GET') {
+    const ngay = (n) => {
+      const d = new Date();
+      d.setDate(d.getDate() + n);
+      return d.toISOString().slice(0, 10);
+    };
+    const luc = new Date(Date.now() - 3 * 3600_000).toISOString();
+    return {
+      so_ngay: 30,
+      hom_nay: ngay(0),
+      cai_dat: {
+        chinhphu_bat: mockState.settings.nguon_chinhphu_bat !== 'false',
+        can_duyet: mockState.settings.web_watch_can_duyet !== 'false',
+      },
+      lan_quet: {
+        started_at: luc, finished_at: luc,
+        counts: { moi: 3, bo_qua: 0, loi: 0 },
+        nguon: [{ ten: 'chinhphu.vn — văn bản mới', url: 'https://chinhphu.vn/he-thong-van-ban',
+          so_link: 61, loi: null, da_co: 22, khong_phai_qppl: 36, moi: [], bo_qua: [] }],
+      },
+      vbpl: null,
+      moi: [
+        { luc, url: 'https://datafiles.chinhphu.vn/a.pdf', so_hieu: '436/2026/NĐ-CP', loai: 'Nghị định',
+          trich_yeu: 'Sửa đổi, bổ sung một số điều của Nghị định số 52/2024/NĐ-CP về thanh toán không dùng tiền mặt',
+          ngay_ban_hanh: ngay(-4), trang: 'https://chinhphu.vn/?pageid=27160&docid=220500',
+          document_id: 9001, ngay_hieu_luc: ngay(41), trang_thai: 'cho_duyet', phu_luc: 0 },
+        { luc, url: 'https://datafiles.chinhphu.vn/b.pdf', so_hieu: '21/2026/TT-BTP', loai: 'Thông tư',
+          trich_yeu: 'Sửa đổi Thông tư 07/2025/TT-BTP quy định thời hạn lưu trữ hồ sơ ngành Tư pháp',
+          ngay_ban_hanh: ngay(-5), document_id: 9002, ngay_hieu_luc: ngay(40), trang_thai: 'da_vao_kho', phu_luc: 1 },
+        { luc, url: 'https://datafiles.chinhphu.vn/c.pdf', so_hieu: '141/2026/VBHN-TT-BCT', loai: 'Văn bản hợp nhất',
+          trich_yeu: 'Quy định hoạt động kiểm định kỹ thuật an toàn lao động', ngay_ban_hanh: ngay(-2),
+          trang_thai: 'cho_hoc', phu_luc: 0 },
+      ],
+      sap_hieu_luc: [
+        { document_id: 9002, so_hieu: '21/2026/TT-BTP', title: 'Thông tư 21/2026/TT-BTP', ngay: ngay(40), da_duyet: true,
+          loai_van_ban: 'Thông tư', trich_yeu: 'Sửa đổi Thông tư 07/2025/TT-BTP' },
+        { document_id: 8800, so_hieu: '90/2026/QH15', title: 'Luật Thuế thu nhập cá nhân (sửa đổi)', ngay: ngay(23), da_duyet: true,
+          loai_van_ban: 'Luật', trich_yeu: 'Thuế thu nhập cá nhân' },
+      ],
+      sap_het_hieu_luc: [
+        { so_hieu: '04/2007/QH12', ten: 'Luật Thuế thu nhập cá nhân 2007', loai_quan_he: 'thay_the',
+          boi_so_hieu: '90/2026/QH15', boi_title: 'Luật Thuế thu nhập cá nhân (sửa đổi)', boi_document_id: 8800,
+          ngay: ngay(23), document_id: 120, trang_thai_hieu_luc: 'con_hieu_luc', nguon: 'quan_he' },
+      ],
+      vua_het_hieu_luc: [
+        { so_hieu: '01/2021/NĐ-CP', ten: 'Nghị định về đăng ký doanh nghiệp', loai_quan_he: 'thay_the',
+          boi_so_hieu: '168/2025/NĐ-CP', boi_title: 'Nghị định 168/2025/NĐ-CP', boi_document_id: 7001,
+          ngay: ngay(-6), document_id: 300, trang_thai_hieu_luc: 'het_hieu_luc', nguon: 'quan_he' },
+      ],
+    };
+  }
+  if (endpoint === '/van-ban/lay-ngay' && method === 'POST') {
+    return { ok: true };
+  }
+  if (endpoint === '/van-ban/vbpl-excel' && method === 'POST') {
+    return {
+      da_ghi: Boolean(body.ap_dung), so_dong: 1240, so_khop: 412, khong_ro: 3,
+      so_doi: 2, so_ngay: 1, so_lech: 1,
+      doi: [
+        { document_id: 120, so_hieu: '45/2013/QH13', tu: 'con_hieu_luc', thanh: 'het_hieu_luc', chu: 'Hết hiệu lực toàn bộ' },
+        { document_id: 121, so_hieu: '59/2020/QH14', tu: 'chua_ro', thanh: 'het_hieu_luc_mot_phan', chu: 'Hết hiệu lực một phần' },
+      ],
+      lech: [{ document_id: 122, so_hieu: '68/2014/QH13', tu: 'het_hieu_luc', thanh: 'con_hieu_luc', chu: 'Còn hiệu lực' }],
+      ngay: [{ document_id: 9001, so_hieu: '436/2026/NĐ-CP', ngay_hieu_luc: '2027-01-20' }],
+    };
   }
 
   // ---------- Khoá API tích hợp (28/09/2026) ----------

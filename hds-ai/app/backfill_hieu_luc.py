@@ -122,7 +122,10 @@ _DICH_HOP_LE = """
            AND s.doc_type='law' AND coalesce(s.active,true)
            AND s.approved AND s.label_verified
      WHERE q.loai IN ('thay_the','bai_bo') AND q.so_hieu_dich IS NOT NULL
-       AND lower(q.so_hieu_nguon) <> lower(q.so_hieu_dich)"""
+       AND lower(q.so_hieu_nguon) <> lower(q.so_hieu_dich)
+       -- Bản thay thế chưa tới ngày có hiệu lực: văn bản cũ còn áp dụng
+       -- (09/12/2026, cùng chốt với van_ban.cap_nhat_hieu_luc).
+       AND (s.ngay_hieu_luc IS NULL OR s.ngay_hieu_luc <= current_date)"""
 
 _DAT_TAY = """
     SELECT DISTINCT entity_id FROM audit_log

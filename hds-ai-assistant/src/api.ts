@@ -811,6 +811,11 @@ export const getLichChay = ApiJs.getLichChay as () => Promise<import('./types').
 export const datLichChay = ApiJs.datLichChay as (ma: string, bat: boolean) => Promise<import('./types').LichChay>;
 export const caiLichChay = ApiJs.caiLichChay as (ma: string) => Promise<import('./types').LichChay>;
 
+// ============ Văn bản pháp luật mới (09/12/2026) ============
+export const getBanTinVanBan = ApiJs.getBanTinVanBan as (soNgay?: number) => Promise<import('./types').BanTinVanBan>;
+export const layVanBanNgay = ApiJs.layVanBanNgay as () => Promise<{ ok: boolean }>;
+export const napExcelVbpl = ApiJs.napExcelVbpl as (file: File, apDung?: boolean) => Promise<import('./types').KetQuaVbpl>;
+
 // ============ Khoá API tích hợp cho hệ thống ngoài (28/09/2026) ============
 export const getKhoaTichHopQuyen = ApiJs.getKhoaTichHopQuyen as () => Promise<import('./types').QuyenTichHopResponse>;
 export const getKhoaTichHop = ApiJs.getKhoaTichHop as () => Promise<import('./types').KhoaTichHop[]>;

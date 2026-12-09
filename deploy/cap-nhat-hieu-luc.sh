@@ -18,6 +18,13 @@
 # -e/pipefail: psql loi (container tat, COPY hong) phai thoat ma khac 0 de cron
 # ghi lai, khong lang le nhu truoc.
 set -euo pipefail
+# Tu 09/12/2026 trang thai hieu luc nhap tu tep "Xuat Excel" cua vbpl.vn tai len
+# tren web (app/ban_tin_van_ban.py). Da nhap Excel it nhat mot lan thi tep TSV
+# cu (tai thang 9) KHONG duoc de len du lieu moi hon moi gio nua — dung tai day.
+if docker exec hds-postgres psql -U hds -d hdsai -tAc      "SELECT 1 FROM app_settings WHERE key='vbpl_excel_lan_cuoi'" 2>/dev/null | grep -q 1; then
+  echo "$(date '+%F %T') da chuyen sang nhap Excel vbpl tren web - bo qua tep TSV cu"
+  exit 0
+fi
 TSV="${HDS_TSV_HIEU_LUC:-/home/pc/vbpl_hieu_luc.tsv}"
 [ -s "$TSV" ] || { echo "thieu $TSV"; exit 1; }
 {

@@ -3207,6 +3207,59 @@ def lich_chay_cai(ma: str, user=Depends(current_user)):
     return _lich_hoac_http(lich_chay.cai_lai, ma, user["id"])
 
 
+# ---------- VĂN BẢN PHÁP LUẬT MỚI (09/12/2026) ----------
+# Bản tin hằng ngày: văn bản mới tải từ chinhphu.vn, sắp có / sắp hết / vừa hết
+# hiệu lực (app/ban_tin_van_ban.py). Bật/tắt nguồn và công tắc duyệt đi qua
+# PUT /settings/{key} (nguon_chinhphu_bat, web_watch_can_duyet) — có nhật ký.
+@app.get("/van-ban/ban-tin")
+def van_ban_ban_tin(so_ngay: int = 30, user=Depends(current_user)):
+    require(user, {"admin"})
+    from app import ban_tin_van_ban
+    return ban_tin_van_ban.ban_tin(so_ngay)
+
+
+# Tệp Excel vbpl xuất ra vài MB; trần rộng tay nhưng vẫn chặn tệp lạ cực lớn.
+VBPL_EXCEL_MAX_BYTES = 40 * 1024 * 1024
+
+
+@app.post("/van-ban/vbpl-excel")
+async def van_ban_vbpl_excel(file: UploadFile = File(...), ap_dung: bool = Form(False),
+                             user=Depends(current_user)):
+    """Tệp "Xuất Excel" của vbpl.vn → xem trước (mặc định) hoặc áp dụng trạng
+    thái hiệu lực cho văn bản luật trong kho. Chỉ ghi theo chiều xấu đi;
+    văn bản người đã đặt hiệu lực bằng tay không bị đụng."""
+    require(user, {"admin"})
+    from fastapi.concurrency import run_in_threadpool
+    from app import ban_tin_van_ban
+    du_lieu = await file.read(VBPL_EXCEL_MAX_BYTES + 1)
+    if len(du_lieu) > VBPL_EXCEL_MAX_BYTES:
+        raise HTTPException(413, "Tệp lớn hơn 40 MB — lọc bớt trên vbpl.vn rồi xuất lại")
+    ten = os.path.basename(file.filename or "vbpl.xlsx")[:200]
+    try:
+        dong = await run_in_threadpool(ban_tin_van_ban.doc_excel_vbpl, du_lieu, ten)
+        return await run_in_threadpool(ban_tin_van_ban.doi_chieu_vbpl, dong, bool(ap_dung),
+                                       user["id"], ten)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/van-ban/lay-ngay")
+def van_ban_lay_ngay(user=Depends(current_user)):
+    """Chạy ngay một lượt lấy văn bản mới (như cron sáng) — chạy nền, kết quả
+    hiện ở bản tin sau vài phút. Lượt đang chạy thì flock trong script tự bỏ."""
+    require(user, {"admin"})
+    import subprocess
+    script = lich_chay._GOC_REPO / "deploy" / "theo-doi-nguon-web.sh"
+    if os.name == "nt" or not script.exists():
+        raise HTTPException(501, "Máy này không chạy được bộ lấy văn bản (chỉ có trên máy chủ)")
+    subprocess.Popen(["/usr/bin/env", "bash", str(script), "--cron"],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
+    with db.session(role="internal", admin=True) as conn:
+        db.audit(conn, user["id"], "lay_van_ban_moi_ngay", "web_watch", None, {})
+    return {"ok": True}
+
+
 @app.get("/kho/tien-do")
 def kho_tien_do(user=Depends(current_user)):
     """NHỊP HỌC cho thẻ theo dõi trên Tổng quan (18/09/2026).

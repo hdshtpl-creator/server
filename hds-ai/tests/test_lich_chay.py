@@ -103,8 +103,10 @@ class BatTat(unittest.TestCase):
         # Sao lưu KHÔNG có trong crontab → hiện "chưa cài", cài lại được
         self.assertEqual((ds["sao-luu"]["trang_thai"], ds["sao-luu"]["cai_duoc"]), ("chua_cai", True))
         self.assertEqual(ds["sao-luu"]["lich_mo_ta"], "Hằng ngày lúc 02:30")
+        # Lấy văn bản pháp luật mới (09/12/2026) cũng cài lại được từ web.
+        self.assertEqual((ds["nguon-web"]["trang_thai"], ds["nguon-web"]["cai_duoc"]), ("chua_cai", True))
         # Dòng không có nhãn hds-ai không hiện
-        self.assertEqual(len(ds), 5)
+        self.assertEqual(len(ds), 6)
 
     def test_tat_roi_bat_chi_dung_dong_do(self):
         truoc = self.cron["v"].splitlines()

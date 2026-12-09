@@ -910,6 +910,11 @@ def danh_dau_vbhn_bi_thay(kept, moi_hon) -> int:
     for m in moi_hon or []:
         if m.get("loai") != "thay_the" or "VBHN" in van_ban.chuan_hoa_so_hieu(m.get("so_hieu") or ""):
             continue
+        # Văn bản thay thế chưa tới ngày có hiệu lực: bản hợp nhất cũ còn áp
+        # dụng (09/12/2026 — kho nhận văn bản mới ngay ngày ban hành).
+        hl = m.get("ngay_hieu_luc")
+        if isinstance(hl, date) and hl > date.today():
+            continue
         if _bac_van_ban(m.get("so_hieu")) < _bac_van_ban(m["so_hieu_cu"]):
             continue
         nam_moi = nam_ban_hanh({"ngay_ban_hanh": m.get("ngay_ban_hanh"), "so_hieu": m.get("so_hieu")})
