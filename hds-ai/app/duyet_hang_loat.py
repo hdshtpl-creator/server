@@ -48,9 +48,25 @@ def _lay_van_ban(cur, doc_id: int) -> str:
     return " ".join(r[0] or "" for r in cur.fetchall())[:TOI_DA_KY_TU]
 
 
+# Tệp do bộ quét web tải về (sổ app_settings 'web_watch_seen', app/web_watch.py)
+# KHÔNG được duyệt hàng loạt khi công tắc 'web_watch_can_duyet' đang bật.
+# 09/12/2026: lượt chinhphu.vn đầu tiên đã về hàng chờ, 12:45 cron tu-duyet.sh
+# duyệt luôn 36 văn bản vì chỉ nhìn tỉ lệ đọc lỗi. Logic công tắc giống
+# web_watch.can_duyet: chỉ đúng chữ 'false' mới tắt. Đọc sổ hỏng (JSON lỗi)
+# thì cả câu hỏng → lượt này không duyệt gì (hỏng theo hướng đóng).
+_TRU_TEP_TU_WEB = """
+                AND NOT (
+                  coalesce((SELECT lower(trim(value)) FROM app_settings
+                             WHERE key = 'web_watch_can_duyet'), 'true') <> 'false'
+                  AND coalesce(drive_file_id, '') IN (
+                        SELECT e.value->>'key' FROM app_settings s,
+                               jsonb_each(s.value::jsonb) e
+                         WHERE s.key = 'web_watch_seen'))"""
+
+
 def _ung_vien(cur, chi_khach: bool, gioi_han: int | None):
     sql = """SELECT id, title, client_id FROM documents
-              WHERE NOT label_verified AND coalesce(active, true)"""
+              WHERE NOT label_verified AND coalesce(active, true)""" + _TRU_TEP_TU_WEB
     params: list = []
     if chi_khach:
         sql += " AND client_id IS NOT NULL"

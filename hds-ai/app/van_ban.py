@@ -1066,6 +1066,27 @@ def doc_quan_he(cur, so_hieu: str) -> dict:
     return {"xuoi": xuoi, "nguoc": nguoc}
 
 
+def huong_dan_van_ban_chet(cur, so_hieu_list) -> dict:
+    """{số hiệu nguồn (chữ thường): số hiệu đích} cho văn bản tự khai "hướng dẫn"
+    một văn bản mà MỌI bản ghi trong kho mang nhãn hết hiệu lực. Văn bản quy định
+    chi tiết thường hết hiệu lực cùng văn bản được hướng dẫn (09/12/2026)."""
+    ds = [chuan_hoa_so_hieu(s).lower() for s in so_hieu_list or [] if s]
+    if not ds:
+        return {}
+    cur.execute(
+        """SELECT lower(q.so_hieu_nguon), min(q.so_hieu_dich)
+             FROM van_ban_quan_he q
+            WHERE q.loai='huong_dan' AND q.so_hieu_dich IS NOT NULL
+              AND lower(q.so_hieu_nguon) = ANY(%s)
+              AND EXISTS (SELECT 1 FROM documents d WHERE d.doc_type='law'
+                            AND lower(d.so_hieu)=lower(q.so_hieu_dich))
+              AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.doc_type='law'
+                                AND lower(d.so_hieu)=lower(q.so_hieu_dich)
+                                AND coalesce(d.trang_thai_hieu_luc,'') <> 'het_hieu_luc')
+            GROUP BY 1""", (ds,))
+    return {r[0]: r[1] for r in cur.fetchall()}
+
+
 def van_ban_moi_hon(cur, so_hieu_list) -> list:
     """Các văn bản TRONG KHO đã thay thế / sửa đổi những số hiệu này.
 

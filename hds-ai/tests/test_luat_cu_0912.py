@@ -55,6 +55,28 @@ class LocVanBanCu(unittest.TestCase):
         giu, n = rag.loc_van_ban_cu([BLLD, ND27, ND02], "năm 2012 quy định thế nào", nam_nay=2026)
         self.assertEqual(n, 0)
 
+    def test_nam_trong_ten_bo_luat_khong_tat_loc(self):
+        """Câu 885: "Căn cứ Bộ luật Lao động 2019" không phải hỏi lịch sử."""
+        TT19 = dict(doan("19/2014/TT-BLĐTBXH", "con_hieu_luc", "Thông tư"),
+                    huong_dan_vb_chet="27/2014/NĐ-CP")
+        for cau in ("Căn cứ Bộ luật Lao động 2019 (điều 35, 40)", "theo BLDS 2015 thì sao"):
+            giu, n = rag.loc_van_ban_cu([BLLD, TT19, ND27], cau, nam_nay=2026)
+            self.assertEqual(so(giu), ["45/2019/QH14"], cau)
+        for cau in ("trước năm 2019 quy định thế nào", "thời điểm 2012 áp dụng gì", "vào 2015"):
+            self.assertEqual(rag.loc_van_ban_cu([BLLD, ND27], cau, nam_nay=2026)[1], 0, cau)
+
+    def test_huong_dan_van_ban_chet_bi_bo_tru_khi_neu_ten(self):
+        TT19 = dict(doan("19/2014/TT-BLĐTBXH", "con_hieu_luc", "Thông tư"),
+                    huong_dan_vb_chet="27/2014/NĐ-CP")
+        self.assertEqual(rag.loc_van_ban_cu([BLLD, TT19], "x", nam_nay=2026)[1], 1)
+        self.assertEqual(rag.loc_van_ban_cu([BLLD, TT19], "Thông tư 19/2014 nói gì",
+                                            nam_nay=2026)[1], 0)
+
+    def test_huong_dan_van_ban_chet_con_moi_thi_giu(self):
+        TT = dict(doan("15/2024/TT-BLĐTBXH", "con_hieu_luc", "Thông tư"),
+                  huong_dan_vb_chet="05/2015/NĐ-CP")
+        self.assertEqual(rag.loc_van_ban_cu([BLLD, TT], "x", nam_nay=2026)[1], 0)
+
     def test_khong_bao_gio_bo_het_doan_luat(self):
         giu, n = rag.loc_van_ban_cu([ND27, BAN_AN], "x", nam_nay=2026)
         self.assertEqual((so(giu), n), (["27/2014/NĐ-CP", "196/2025/KDTM"], 0))

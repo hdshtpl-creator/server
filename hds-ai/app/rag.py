@@ -1169,6 +1169,10 @@ def uu_tien_van_ban_moi(items, question="", nam_nay=None, san=None):
 # sử), và không bao giờ bỏ HẾT đoạn luật (thà dẫn kèm cảnh báo còn hơn trắng tay).
 # "Hết hiệu lực một phần" KHÔNG bỏ: phần chưa sửa vẫn là căn cứ.
 LOC_VB_CU_TUOI = 16
+LOC_HD_CHET_TUOI = 8
+_RE_NAM_LICH_SU = re.compile(
+    r"(?:\bnăm|\btrước|\bthời\s+điểm|\bgiai\s+đoạn|\bhồi|\bvào|\bđến|\btừ)\s+"
+    r"(?:năm\s+)?((?:19|20)\d{2})(?!\d)", re.IGNORECASE)
 
 
 def loc_van_ban_cu(items, question="", nam_nay=None, tuoi=None):
@@ -1176,7 +1180,11 @@ def loc_van_ban_cu(items, question="", nam_nay=None, tuoi=None):
     nam_nay = nam_nay or date.today().year
     tuoi = LOC_VB_CU_TUOI if tuoi is None else int(tuoi)
     items = list(items or [])
-    if any(int(n) < nam_nay - 1 for n in _RE_NAM.findall(question or "")):
+    # Chỉ năm đứng sau "năm / trước / thời điểm / giai đoạn…" mới là hỏi lịch sử.
+    # Năm trong TÊN văn bản ("Bộ luật Lao động 2019", "BLDS 2015") thì không: câu
+    # 885 (09/12/2026) nêu "BLLĐ 2019" nên bộ lọc tắt hẳn, TT 19/2014 và VBHN
+    # 4753/2018 (đã hết hiệu lực) lại lên đầu căn cứ.
+    if any(int(n) < nam_nay - 1 for n in _RE_NAM_LICH_SU.findall(question or "")):
         return items, 0
     # "Nghị định 145/2020" hay gõ thiếu ký hiệu: so theo cặp số/năm.
     nhac = {f"{int(a)}/{b}" for a, b in re.findall(r"(?<![\d/])(\d{1,4})\s*/\s*((?:19|20)\d{2})(?!\d)",
@@ -1196,7 +1204,14 @@ def loc_van_ban_cu(items, question="", nam_nay=None, tuoi=None):
         if tuoi <= 0 or _la_luat_khong_ha(c):
             return False
         nam = nam_ban_hanh(c)
-        return nam is not None and nam <= nam_nay - tuoi
+        if nam is None:
+            return False
+        # Hướng dẫn văn bản đã chết: chỉ gạt khi đã cũ — thông tư mới hướng dẫn
+        # nghị định vừa bị thay có khi còn áp dụng chuyển tiếp, và quan hệ
+        # "hướng dẫn" bóc tự động vẫn có nhầm (363 văn bản trong kho, 09/12/2026).
+        if c.get("huong_dan_vb_chet") and nam <= nam_nay - LOC_HD_CHET_TUOI:
+            return True
+        return nam <= nam_nay - tuoi
 
     giu = [c for c in items if not bo(c)]
     if any(c.get("doc_type") == "law" for c in items) and not any(
@@ -5305,6 +5320,25 @@ def prepare(question, channel, client_id=None, conversation_id=None,
                     moi_hon_tat_ca = van_ban.van_ban_moi_hon(cur, sorted(so_luat))
         except Exception:
             moi_hon_tat_ca = []     # bảng quan hệ chưa có (kho cũ) — bỏ qua êm
+    # Văn bản HƯỚNG DẪN một văn bản đã hết hiệu lực: TT 19/2014 hướng dẫn NĐ
+    # 27/2014 (đã chết) nhưng vẫn mang nhãn "còn hiệu lực" và chưa đủ tuổi để bị
+    # loc_van_ban_cu gạt — câu 885 (09/12/2026) mở đầu bằng nó. Đánh dấu để gạt.
+    so_duoi_luat = sorted({(c.get("so_hieu") or "").strip() for c in kept
+                           if c.get("doc_type") == "law" and c.get("so_hieu")
+                           and not _la_luat_khong_ha(c)})
+    if so_duoi_luat:
+        try:
+            with db.session(role=CHANNEL_LEVEL[channel], client_id=client_id,
+                            dept_ids=dept_ids, is_banqt=is_banqt,
+                            can_finance=can_finance) as conn:
+                with conn.cursor() as cur:
+                    chet = van_ban.huong_dan_van_ban_chet(cur, so_duoi_luat)
+        except Exception:
+            chet = {}
+        for c in kept:
+            dich = chet.get(van_ban.chuan_hoa_so_hieu(c.get("so_hieu") or "").lower())
+            if dich:
+                c["huong_dan_vb_chet"] = dich
     n_vbhn_chet = danh_dau_vbhn_bi_thay(kept, moi_hon_tat_ca)
     if n_vbhn_chet:
         timings["vbhn_goc_bi_thay"] = n_vbhn_chet

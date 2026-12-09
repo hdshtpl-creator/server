@@ -127,6 +127,16 @@ class DuyetHangLoat(unittest.TestCase):
         self.assertIn("NOT label_verified", chon)
         self.assertIn("coalesce(active, true)", chon)
 
+    def test_khong_duyet_hang_loat_tep_tai_tu_mang(self):
+        # 09/12/2026: cron tu-duyet.sh duyệt luôn văn bản chinhphu.vn đang chờ duyệt.
+        _ma, log = self._chay([(1, "x", None)], {1: SACH})
+        chon = [s for s, _ in log if s.startswith("SELECT id, title, client_id")][0]
+        self.assertIn("web_watch_seen", chon)
+        self.assertIn("web_watch_can_duyet", chon)
+        # drive_file_id NULL không được làm cả điều kiện thành NULL (loại nhầm).
+        self.assertIn("coalesce(drive_file_id, '')", chon)
+        self.assertNotIn("%", chon)          # psycopg: không có dấu % trần
+
     def test_nguong_cao_hon_thi_duyet_ca_file_rac(self):
         docs = [(2, "rác", 237)]
         _ma, log = self._chay(docs, {2: RAC}, thuc_hien=True, nguong=0.95)
