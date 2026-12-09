@@ -242,6 +242,20 @@ class NgayHetHieuLuc(unittest.TestCase):
         ):
             self.kt(t, None)
 
+    def test_ca_sai_tu_chay_thu_kho_that(self):
+        """Lượt chạy thử 09/12/2026 trên kho thật (sua-dieu-40.txt)."""
+        # 52/2010/TT-BTC: giai đoạn trong biểu phí, không phải hạn của văn bản.
+        self.kt("BIỂU MỨC THU PHÍ I. Từ khi Thông tư này có hiệu lực thi hành đến hết ngày "
+                "31/12/2015 TT Phương tiện chịu phí", None)
+        # 57/VBHN-VPQH: chỉ hết hạn một phần (xuống dòng giữa câu như bản PDF).
+        self.kt("2. Nghị quyết này được thực hiện đến hết ngày 28 tháng 02 năm 2027, trừ quy\n"
+                "định tại khoản 1 Điều 3, khoản 3 Điều 4.", None)
+        # Năm OCR sai: hết trước cả ngày có hiệu lực.
+        self.kt("2. Nghị quyết này được thực hiện đến hết ngày 28 tháng 02 năm 2021.", None,
+                ngay_hl=date(2025, 2, 19))
+        self.kt("2. Nghị quyết này được thực hiện đến hết ngày 28 tháng 02 năm 2027.", date(2027, 3, 1),
+                ngay_hl=date(2025, 2, 19))
+
     def test_van_ban_sua_gia_han(self):
         rows = [{"loai": "sua_khoan", "hieu_luc": date(2025, 12, 1), "ngay_ban_hanh_sua": date(2025, 11, 1),
                  "noi_dung": "2. Nghị quyết này có hiệu lực đến hết ngày 31 tháng 12 năm 2027."}]

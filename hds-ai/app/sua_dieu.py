@@ -143,7 +143,7 @@ def _chu_ngu_toan_van(khung: str, m_start: int) -> bool:
     if re.search(r"\b(?:Điều|khoản|điểm|Chương|Mục|Phụ\s+lục|quy\s+định\s+tại)\b",
                  truoc, re.IGNORECASE):
         return False
-    if re.search(r"(?:từ|sau|trước)\s+ngày\s*$", truoc, re.IGNORECASE):
+    if re.search(r"(?:từ|sau|trước)\s+(?:ngày|khi)\s*$", truoc, re.IGNORECASE):
         return False
     return len(truoc.strip()) <= 40
 
@@ -168,6 +168,12 @@ def boc_ngay_het_hieu_luc(text: str, ngay_hieu_luc=None):
         cau = khung[m.end():m.end() + 260]
         het = re.search(r"[.;\n]", cau)
         cau = cau[:het.start()] if het else cau
+        # "… thực hiện đến hết ngày D, trừ quy định tại khoản 1 Điều 3 …" (57/VBHN-VPQH):
+        # chỉ hết hạn MỘT PHẦN. Bản PDF hay xuống dòng giữa câu nên soi tới dấu . ;
+        ca_cau = re.split(r"[.;]", khung[m.end():m.end() + 400], maxsplit=1)[0]
+        if re.search(r"\btrừ\s+(?:các\s+)?(?:quy\s+định|trường\s+hợp|Điều|khoản|điểm|nội\s+dung)",
+                     ca_cau, re.IGNORECASE):
+            continue
         # (b) "… này hết hiệu lực (thi hành) (kể) từ ngày D"
         mb = re.match(r"\s*(?:sẽ\s+)?hết\s+hiệu\s+lực(?:\s+thi\s+hành)?\s+(?:kể\s+)?(?:từ\s+)?ngày\s+(.{6,40})",
                       cau, re.IGNORECASE)
@@ -202,6 +208,11 @@ def boc_ngay_het_hieu_luc(text: str, ngay_hieu_luc=None):
         d = _ngay(m.group(1))
         if d:
             tim.append(d + timedelta(days=1))
+    # Hết hạn TRƯỚC hoặc ĐÚNG ngày có hiệu lực là vô lý — thường OCR đọc sai năm
+    # ("đến hết ngày 28/02/2021" của nghị quyết hiệu lực 2025). Không hạ nhãn theo
+    # một con số đáng ngờ: thà coi còn hiệu lực (quy tắc chủ dự án 09/12/2026).
+    if isinstance(ngay_hieu_luc, date):
+        tim = [d for d in tim if d > ngay_hieu_luc]
     return min(tim) if tim else None
 
 
