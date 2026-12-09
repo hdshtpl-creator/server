@@ -3813,6 +3813,115 @@ def update_client_profile(client_id: int, body: ProfileIn, user=Depends(current_
     return {"ok": True, "client_id": client_id}
 
 
+# ---------- 7b'. MASTER DATA KHÁCH (04/12/2026) ----------
+# Bảng Excel tổng hợp trong thư mục khách → app/master_khach.py. Cùng cửa phòng
+# với hồ sơ 360° (_kiem_phong_khach). Cột "Mật" chỉ trả cho
+# master_khach.co_quyen_xem_mat (tạm: admin).
+_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _tep_xlsx(data: bytes, ten: str) -> Response:
+    from urllib.parse import quote as _q
+    return Response(content=data, media_type=_XLSX,
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{_q(ten)}"})
+
+
+def _ma_khach(client_id: int):
+    with db.session(role="internal", admin=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT code, name FROM clients WHERE id=%s", (client_id,))
+            return cur.fetchone() or (None, None)
+
+
+@app.get("/master-khach/mau")
+def master_khach_mau_tai(vi_du: bool = True, user=Depends(current_user)):
+    """Tệp mẫu Master Data (có / không dòng ví dụ hư cấu)."""
+    require(user, INTERNAL_ROLES)
+    import io as _io
+    from app import master_khach_mau
+    buf = _io.BytesIO()
+    master_khach_mau.tao_mau(buf, vi_du=vi_du)
+    return _tep_xlsx(buf.getvalue(), "Master_Data_Khach_Hang_mau.xlsx" if vi_du
+                     else "Master_Data_Khach_Hang_trang.xlsx")
+
+
+@app.get("/clients/{client_id}/master")
+def client_master(client_id: int, user=Depends(current_user)):
+    """Master Data đã nhập của khách, kèm cột tự tính theo hôm nay. Tự nhập lại
+    nếu tệp trong thư mục khách vừa đổi."""
+    require(user, INTERNAL_ROLES)
+    _kiem_phong_khach(user, client_id)
+    from app import master_khach
+    code, _ten = _ma_khach(client_id)
+    master_khach.lam_moi_an_toan(client_id, code)
+    xem_mat = master_khach.co_quyen_xem_mat(user)
+    with db.session(role="internal", admin=True) as conn:
+        with conn.cursor() as cur:
+            m = master_khach.doc(cur, client_id, xem_mat=xem_mat)
+    if not m:
+        return {"co_du_lieu": False, "xem_mat": xem_mat}
+    m.update(co_du_lieu=True, xem_mat=xem_mat)
+    return m
+
+
+@app.post("/clients/{client_id}/master/nhap-lai")
+def client_master_nhap_lai(client_id: int, user=Depends(current_user)):
+    """Đọc lại tệp Master Data trong thư mục khách ngay (kể cả khi tệp không đổi)."""
+    require(user, INTERNAL_ROLES)
+    _kiem_phong_khach(user, client_id)
+    from app import master_khach
+    code, _ten = _ma_khach(client_id)
+    try:
+        kq = master_khach.lam_moi(client_id, code, ep=True, user_id=user["id"])
+    except master_khach.LoiMaster as exc:
+        raise HTTPException(400, str(exc))
+    if kq is None:
+        raise HTTPException(404, "Chưa thấy tệp Master Data trong thư mục của khách này. Tải tệp "
+                                 "(theo mẫu) vào thư mục khách trong Kho rồi bấm lại.")
+    return kq
+
+
+@app.get("/clients/{client_id}/master/xuat")
+def client_master_xuat(client_id: int, user=Depends(current_user)):
+    """Xuất Master Data ra Excel (giá trị, hạn tính theo hôm nay). Cột Mật chỉ
+    có với người được xem cột Mật."""
+    require(user, INTERNAL_ROLES)
+    _kiem_phong_khach(user, client_id)
+    import io as _io
+    from app import master_khach
+    code, ten = _ma_khach(client_id)
+    xem_mat = master_khach.co_quyen_xem_mat(user)
+    buf = _io.BytesIO()
+    with db.session(role="internal", admin=True) as conn:
+        with conn.cursor() as cur:
+            co = master_khach.xuat_excel(cur, client_id, buf, xem_mat=xem_mat, ten_khach=ten or "")
+        if co:
+            db.audit(conn, user["id"], "master_khach_xuat", "clients", client_id,
+                     {"cot_mat": xem_mat})
+    if not co:
+        raise HTTPException(404, "Khách này chưa có Master Data")
+    return _tep_xlsx(buf.getvalue(), f"Master_Data_{code or client_id}_{date.today().isoformat()}.xlsx")
+
+
+@app.get("/master-khach/han")
+def master_khach_han(ngay: int = 90, user=Depends(current_user)):
+    """Mốc hạn trong `ngay` ngày tới (và việc quá hạn còn mở) của MỌI khách
+    người dùng được thấy — cùng luật phòng với GET /clients."""
+    require(user, INTERNAL_ROLES)
+    ngay = max(1, min(int(ngay or 90), 730))
+    from app import master_khach
+    with db.session(role="internal", admin=True) as conn:
+        with conn.cursor() as cur:
+            if user["is_banqt"]:
+                cur.execute("SELECT id FROM clients")
+            else:
+                cur.execute("""SELECT id FROM clients
+                               WHERE department_id = ANY(%s) OR department_id IS NULL""",
+                            (user["dept_ids"] or [-1],))
+            ids = [r[0] for r in cur.fetchall()]
+            return master_khach.han_sap_toi(cur, ids, ngay)
+
+
 # ---------- 7c. BỘ PHẬN ----------
 @app.get("/departments")
 def departments_list(user=Depends(current_user)):

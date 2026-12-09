@@ -377,6 +377,40 @@ def _extract_csv(path):
     }
 
 
+_CO_NAP_AI = {"Có", "Không", "Mật"}
+
+
+def _loc_cot_master(rows):
+    """Tab Master Data khách (04/12/2026): dòng 2 là khoá cột, dòng 3 là cờ nạp
+    AI. Tệp đó nằm trong thư mục khách nên cũng bị học như tài liệu thường —
+    phải bỏ cột 'Mật' (CCCD, lương…) và 'Không' TRƯỚC khi thành đoạn văn, nếu
+    không bot trích nguyên lương nhân sự của khách. Chỉ giữ cột cờ 'Có'; cờ
+    trống thì bỏ (đóng). Sheet thường đi qua nguyên vẹn. Số '[Dòng n]' của
+    sheet đã lọc lệch 2 so với Excel vì bỏ dòng khoá và dòng cờ."""
+    it = iter(rows)
+    dau = []
+    for r in it:
+        dau.append(r)
+        if len(dau) == 3:
+            break
+    co = [v for v in (dau[2] if len(dau) == 3 else ()) if v not in (None, "")]
+    la_master = (len(dau) == 3 and len(co) >= 3
+                 and all(str(v).strip() in _CO_NAP_AI for v in co)
+                 and "ma_kh" in [str(v).strip() for v in dau[1] if v])
+    if not la_master:
+        yield from dau
+        yield from it
+        return
+    giu = [i for i, v in enumerate(dau[2]) if v is not None and str(v).strip() == "Có"]
+
+    def chon(r):
+        return tuple(r[i] if i < len(r) else None for i in giu)
+
+    yield chon(dau[0])
+    for r in it:
+        yield chon(r)
+
+
 def _read_workbook(path, data_only):
     parts, warnings = [], []
     total_rows = 0
@@ -396,7 +430,7 @@ def _read_workbook(path, data_only):
                 truncated = True
                 break
             text, rows, sheet_warnings, sheet_truncated = _tabular_text(
-                sheet.iter_rows(values_only=True), sheet.title, remaining)
+                _loc_cot_master(sheet.iter_rows(values_only=True)), sheet.title, remaining)
             if text:
                 parts.append(text)
             total_rows += rows

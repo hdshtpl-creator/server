@@ -17,7 +17,12 @@ from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt
 
-from app import models, rag
+# KHÔNG import rag ở đầu tệp (07/12/2026): rag → chat_draft → drafting → rag
+# là vòng import lúc nạp module. Nó chạy được chỉ vì chưa ai đọc thuộc tính rag
+# ở cấp module; thêm một dòng như `X = rag.Y` là backend có thể không khởi động,
+# tuỳ module nào được nạp trước. rag chỉ cần trong _autocite_draft nên import
+# trong hàm đó.
+from app import models
 
 
 PLACEHOLDER_RE = re.compile(
@@ -200,6 +205,8 @@ def _autocite_draft(text: str, evidence: list[dict]) -> str:
     """
     if not evidence or not (text or "").strip():
         return text
+    from app import rag  # import trễ để gỡ vòng import — xem chú thích đầu tệp
+
     keys = [item.get("citation_key") for item in evidence]
     excerpts = [rag._content_tokens(item.get("excerpt") or "") for item in evidence]
 

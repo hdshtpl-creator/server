@@ -1262,6 +1262,53 @@ Với câu hỏi "${question}":
   // ---------- Khách hàng ----------
   if (endpoint === '/clients') return [...mockState.clients];
 
+  // Master Data khách (04/12/2026) — dữ liệu hư cấu để xem giao diện.
+  if (/^\/clients\/[^/]+\/master\/nhap-lai$/.test(endpoint)) {
+    return { bo_qua: false, so_dong: 4, canh_bao: [] };
+  }
+  if (/^\/clients\/[^/]+\/master$/.test(endpoint)) {
+    return {
+      co_du_lieu: true,
+      xem_mat: false,
+      nhap: { id: 1, ten_tep: 'Master_Data_ABC.xlsx', khoa_kho: null, so_dong: 4, luc: '2026-12-04T09:15:00' },
+      canh_bao: ['1_DKKD!dòng 4 (Mã số doanh nghiệp / MST): mã số 100000001 lưu dạng SỐ nên mất số 0 đầu — đã thêm lại; định dạng cột thành Văn bản.'],
+      tom_tat: { tom_tat: 'Công ty cổ phần CNTT, vốn 20 tỷ; HĐ dịch vụ cloud đang tự gia hạn.', diem_nong: 'Báo cáo năm giấy phép chưa ghi nhận.', ls_chinh: 'LS. Nguyễn A' },
+      cot: {
+        '1_DKKD': [
+          { key: 'ma_kh', nhan: 'Mã KH', co: 'Có' },
+          { key: 'ten_vn', nhan: 'Tên công ty tiếng Việt', co: 'Có' },
+          { key: 'von_dieu_le', nhan: 'Vốn điều lệ (VNĐ)', co: 'Có' },
+          { key: 'phien_ban', nhan: 'Phiên bản', co: 'Có' },
+        ],
+        '6_Hop_Dong': [
+          { key: 'so_hd', nhan: 'Số hợp đồng', co: 'Có' },
+          { key: 'doi_tac', nhan: 'Đối tác', co: 'Có' },
+          { key: 'ngay_het_han', nhan: 'Ngày hết hạn', co: 'Có' },
+          { key: 'phat', nhan: 'Phạt vi phạm', co: 'Có' },
+        ],
+      },
+      tabs: {
+        '1_DKKD': [
+          { ma_dong: 'KH-0100000001-v1', ma_kh: 'KH-0100000001', ten_vn: 'CÔNG TY CỔ PHẦN ABC', von_dieu_le: 10000000000, phien_ban: 1, trang_thai: 'Đã thay thế' },
+          { ma_dong: 'KH-0100000001-v2', ma_kh: 'KH-0100000001', ten_vn: 'CÔNG TY CỔ PHẦN ABC', von_dieu_le: 20000000000, phien_ban: 2, trang_thai: 'Đang hiệu lực' },
+        ],
+        '6_Hop_Dong': [
+          { ma_dong: 'HD-1', so_hd: '18/2023/HĐDV-ABC/XYZ', doi_tac: 'Công ty XYZ', ngay_het_han: '2025-08-31', phat: 0.08, han_ke_tiep: '2027-08-31', han_tu_choi: '2027-07-02', con_ngay: 270, trang_thai: 'Đang hiệu lực' },
+          { ma_dong: 'HD-2', so_hd: '05/2024/HĐMB', doi_tac: 'Công ty DEF', ngay_het_han: '2027-01-15', han_ke_tiep: '2027-01-15', con_ngay: 42, trang_thai: 'Sắp hết hạn' },
+        ],
+      },
+      nhan_tu_tinh: { trang_thai: 'Trạng thái hiệu lực (tính hôm nay)', han_ke_tiep: 'Hạn kế tiếp', han_tu_choi: 'Hạn gửi văn bản từ chối gia hạn', con_ngay: 'Còn (ngày)' },
+    };
+  }
+  if (endpoint.startsWith('/master-khach/han')) {
+    const c = mockState.clients[0] || { id: 1, name: 'Công ty ABC', code: '9' };
+    return [
+      { client_id: c.id, client_name: c.name, client_code: c.code, tab: '7_Vu_Viec', ma_dong: 'VV-1', mo_ta: 'Phản hồi công văn thuế', loai: 'Hạn xử lý', han: '2026-12-01', con_ngay: -3, trang_thai: null },
+      { client_id: c.id, client_name: c.name, client_code: c.code, tab: '10_Nghia_Vu_Dinh_Ky', ma_dong: 'NV-1', mo_ta: 'Báo cáo năm giấy phép ATTT', loai: 'Nghĩa vụ định kỳ', han: '2026-12-20', con_ngay: 16, trang_thai: null },
+      { client_id: c.id, client_name: c.name, client_code: c.code, tab: '6_Hop_Dong', ma_dong: 'HD-2', mo_ta: 'Hợp đồng mua bán DEF', loai: 'Hết hạn', han: '2027-01-15', con_ngay: 42, trang_thai: 'Sắp hết hạn' },
+    ];
+  }
+
   if (/^\/clients\/[^/]+\/360$/.test(endpoint)) {
     const cid = endpoint.split('/')[2];
     const client = mockState.clients.find((c) => String(c.id) === String(cid)) || mockState.clients[0];
@@ -1392,6 +1439,8 @@ Với câu hỏi "${question}":
         { ma: 'documents:purge', ten: 'Xoá vĩnh viễn tài liệu', mo_ta: 'Không khôi phục được. Chỉ cấp khi cần.' },
         { ma: 'chat:staff', ten: 'Nhân viên hỏi AI qua HDS Work', mo_ta: 'Hỏi theo Username; kho tính vụ được dùng từ thành viên đã đồng bộ.' },
         { ma: 'chat:customer', ten: 'Khách hỏi AI trên cổng HDS Work', mo_ta: 'Chỉ dùng tài liệu được chia sẻ còn hạn của đúng khách đó và văn bản pháp luật.' },
+        { ma: 'mcp', ten: 'Kết nối MCP — chỉ đọc tài liệu nội bộ dùng chung', mo_ta: 'Hỏi đáp luật, tìm và đọc luật, bản án, án lệ, mẫu, quy trình không gắn khách. Không thấy hồ sơ khách, nhân sự, công nợ. Nội dung đọc được sẽ tới model của ứng dụng gọi.' },
+        { ma: 'mcp:full', ten: 'Kết nối MCP — TOÀN QUYỀN ĐỌC (như Ban QT, trừ công nợ)', mo_ta: 'Đọc mọi tài liệu: hồ sơ khách, hợp đồng, hồ sơ nhân sự. Máy chủ KHÔNG lọc theo người dùng — ứng dụng gọi chịu trách nhiệm. Bắt buộc giới hạn IP. Nội dung tới model của ứng dụng gọi.' },
       ],
       bo_mau: [
         { ma: 'crm', ten: 'CRM — hồ sơ khách, hợp đồng, nhân viên', quyen: ['clients:read', 'clients:write', 'employees:read', 'employees:write', 'documents:read', 'documents:write', 'documents:delete'] },
@@ -1399,6 +1448,8 @@ Với câu hỏi "${question}":
         { ma: 'doi_soat', ten: 'Chỉ đọc — đối soát', quyen: ['clients:read', 'documents:read'] },
         { ma: 'hds_work', ten: 'HDS Work — tài liệu, vụ việc, nhân viên', quyen: ['clients:read', 'clients:write', 'employees:read', 'employees:write', 'documents:read', 'documents:write', 'documents:delete', 'cases:read', 'cases:write'] },
         { ma: 'hds_work_hoi', ten: 'HDS Work — hỏi đáp (khoá riêng)', quyen: ['chat:staff', 'chat:customer'] },
+        { ma: 'mcp', ten: 'Trợ lý AI ngoài qua MCP (Javis…) — chỉ đọc', quyen: ['mcp'] },
+        { ma: 'mcp_full', ten: 'Trợ lý AI ngoài qua MCP — toàn quyền đọc (bắt buộc giới hạn IP)', quyen: ['mcp:full'] },
       ],
     };
   }

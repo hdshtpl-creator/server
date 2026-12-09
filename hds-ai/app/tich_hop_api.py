@@ -28,11 +28,11 @@ import os
 import time
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Body, Depends, File, Form, Header, HTTPException, Request, Response, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-from app import kho, tich_hop, tich_hop_hoi, tich_hop_su_kien, tich_hop_vu_viec, xem_truoc
+from app import kho, mcp_hds, tich_hop, tich_hop_hoi, tich_hop_su_kien, tich_hop_vu_viec, xem_truoc
 
 TIEN_TO = "/integration/v1"
 # Mức trần mặc định; chỉnh trong .env theo lưu lượng thực tế (0 = tắt).
@@ -953,5 +953,43 @@ def build_router(current_user, require, get_user, tra_loi_khach, max_upload_mb: 
                        portal_user=portal_user or None)
         ai = {"username": d["nguoi"]} if d["kenh"] == "work" else {"portal_user": d["nguoi"]}
         return {"conversation_id": d["conversation_id"], **ai, "messages": d["messages"]}
+
+    # ---- MCP: trợ lý AI bên ngoài (Javis OS, Claude Desktop…), chỉ đọc ----
+    # Một đường POST nhận tin JSON-RPC; xem app/mcp_hds.py. Khoá, IP, tần suất
+    # chung đi qua khoa_hien_tai như mọi đường khác.
+    def khoa_mcp(khoa: dict = Depends(khoa_hien_tai)) -> dict:
+        if mcp_hds.toan_quyen(khoa):
+            # Toàn quyền đọc mà không khoanh IP thì lộ khoá là lộ cả kho — chặn
+            # cứng, không để admin quên (09/12/2026).
+            if not khoa.get("ip_cho_phep"):
+                raise HTTPException(403, "Khoá 'mcp:full' bắt buộc có danh sách IP được phép — admin sửa khoá")
+            return khoa
+        if not tich_hop.co_quyen(khoa, "mcp"):
+            raise HTTPException(403, "Khoá này không có quyền 'mcp' hoặc 'mcp:full' (Kết nối MCP)")
+        return khoa
+
+    @router.post(f"{TIEN_TO}/mcp", tags=T)
+    def mcp_post(goi: dict | list = Body(...), khoa: dict = Depends(khoa_mcp)):
+        """MCP Streamable HTTP endpoint (stateless, JSON responses only)."""
+        def kiem_hoi():
+            try:
+                _GIOI_HAN_CAU_HOI.kiem(khoa["id"], CAU_HOI_MOI_PHUT)
+            except tich_hop.LoiTanSuat as e:
+                raise tich_hop.LoiTichHop(f"{e} — thử lại sau {e.sau_giay} giây", 429) from None
+        tra = mcp_hds.xu_ly(goi, mcp_hds.tao_goi_cong_cu(khoa, kiem_hoi),
+                            mcp_hds.danh_sach_cong_cu(mcp_hds.toan_quyen(khoa)))
+        if tra is None:
+            return Response(status_code=202)
+        return JSONResponse(tra, headers=KHONG_LUU)
+
+    @router.get(f"{TIEN_TO}/mcp", tags=T)
+    def mcp_get():
+        # Chuẩn MCP: máy chủ không mở luồng SSE thì trả 405 cho GET.
+        return Response(status_code=405, headers={"Allow": "POST"})
+
+    @router.delete(f"{TIEN_TO}/mcp", tags=T)
+    def mcp_delete():
+        # Không có phiên để huỷ (máy chủ không phiên).
+        return Response(status_code=405, headers={"Allow": "POST"})
 
     return router

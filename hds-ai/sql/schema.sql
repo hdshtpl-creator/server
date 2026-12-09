@@ -1390,3 +1390,41 @@ CREATE TABLE IF NOT EXISTS kho_phien_ban (
 );
 GRANT SELECT, INSERT, DELETE ON kho_phien_ban TO hds_app;
 GRANT USAGE, SELECT ON SEQUENCE kho_phien_ban_id_seq TO hds_app;
+
+-- ============================================================
+-- MASTER DATA KHÁCH HÀNG (04/12/2026) — app/master_khach.py
+-- ------------------------------------------------------------
+-- Bản ĐỌC VÀO từ tệp Excel "Master Data" trong thư mục khách (nguồn gốc vẫn là
+-- tệp đó). Mỗi lần nhập ghi một dòng mdk_nhap và THAY toàn bộ mdk_dong của
+-- khách. Cột "Mật" (CCCD, lương…) nằm riêng ở du_lieu_mat, không vào prompt.
+-- Không RLS (như clients): mã gọi tự lọc khách theo phòng người hỏi.
+CREATE TABLE IF NOT EXISTS mdk_nhap (
+  id          SERIAL PRIMARY KEY,
+  client_id   INT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  ten_tep     TEXT,
+  khoa_kho    TEXT,
+  checksum    TEXT,
+  kich_thuoc  BIGINT,
+  mtime       DOUBLE PRECISION,
+  so_dong     INT,
+  canh_bao    JSONB,
+  cot         JSONB,
+  tom_tat     JSONB,
+  user_id     INT REFERENCES users(id),
+  created_at  TIMESTAMPTZ DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_mdk_nhap_client ON mdk_nhap(client_id, id DESC);
+CREATE TABLE IF NOT EXISTS mdk_dong (
+  id           BIGSERIAL PRIMARY KEY,
+  client_id    INT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  tab          TEXT NOT NULL,
+  ma_dong      TEXT NOT NULL,
+  du_lieu      JSONB NOT NULL,
+  du_lieu_mat  JSONB,
+  nhap_id      INT REFERENCES mdk_nhap(id) ON DELETE SET NULL,
+  UNIQUE (client_id, tab, ma_dong)
+);
+GRANT SELECT, INSERT, UPDATE ON mdk_nhap TO hds_app;
+GRANT USAGE, SELECT ON SEQUENCE mdk_nhap_id_seq TO hds_app;
+GRANT SELECT, INSERT, DELETE ON mdk_dong TO hds_app;
+GRANT USAGE, SELECT ON SEQUENCE mdk_dong_id_seq TO hds_app;

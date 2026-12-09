@@ -133,6 +133,18 @@ QUYEN = {
         "ten": "Khách hỏi AI trên cổng HDS Work",
         "mo_ta": "Chỉ dùng tài liệu được chia sẻ còn hạn của đúng khách đó và văn bản pháp luật.",
     },
+    # 08/12/2026: trợ lý AI bên ngoài (Javis OS, Claude Desktop…) nối qua MCP.
+    "mcp": {
+        "ten": "Kết nối MCP — chỉ đọc tài liệu nội bộ dùng chung",
+        "mo_ta": "Hỏi đáp luật, tìm và đọc luật, bản án, án lệ, mẫu, quy trình không gắn khách. "
+                 "Không thấy hồ sơ khách, nhân sự, công nợ. Nội dung đọc được sẽ tới model của ứng dụng gọi.",
+    },
+    # 09/12/2026, chủ dự án chốt: ứng dụng gọi (Javis) tự kiểm tài khoản và lọc.
+    "mcp:full": {
+        "ten": "Kết nối MCP — TOÀN QUYỀN ĐỌC (như Ban QT, trừ công nợ)",
+        "mo_ta": "Đọc mọi tài liệu: hồ sơ khách, hợp đồng, hồ sơ nhân sự. Máy chủ KHÔNG lọc theo người dùng — "
+                 "ứng dụng gọi chịu trách nhiệm. Bắt buộc giới hạn IP. Nội dung tới model của ứng dụng gọi.",
+    },
 }
 
 # Mã quyền tiếng Việt dùng tới 29/09/2026 → mã hiện hành. Khoá cấp trước ngày đó
@@ -166,6 +178,13 @@ BO_QUYEN_MAU = {
     "hds_work_hoi": {
         "ten": "HDS Work — hỏi đáp (khoá riêng)",
         "quyen": ["chat:staff", "chat:customer"],
+    },
+    "mcp": {
+        "ten": "Trợ lý AI ngoài qua MCP (Javis…) — chỉ đọc",
+        "quyen": ["mcp"],
+    },    "mcp_full": {
+        "ten": "Trợ lý AI ngoài qua MCP — toàn quyền đọc (bắt buộc giới hạn IP)",
+        "quyen": ["mcp:full"],
     },
 }
 

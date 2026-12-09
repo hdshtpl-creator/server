@@ -4,6 +4,7 @@ import * as api from '../../api';
 import type { Client, Client360Data, Department } from '../../types';
 import { MATTER_STATUS_BADGES, DOC_TYPE_LABELS } from '../../constants';
 import { ThuMucKhachPanel } from './ThuMucKhachPanel';
+import { MasterDataPanel, MasterHanPanel } from './MasterDataPanel';
 import {
   Building2,
   History,
@@ -61,7 +62,7 @@ export const Client360Tab: React.FC = () => {
   );
   // 'ho_so': khách đã học (CSDL) · 'thu_muc': mọi thư mục khách trên đĩa, kể
   // cả trống — để thấy vì sao một khách chưa có trong hồ sơ 360°.
-  const [cheDo, setCheDo] = useState<'ho_so' | 'thu_muc'>('ho_so');
+  const [cheDo, setCheDo] = useState<'ho_so' | 'thu_muc' | 'han'>('ho_so');
   const [clients, setClients] = useState<Client[]>([]);
   const [selectedClientId, setSelectedClientId] = useState<string>('');
   const [data360, setData360] = useState<Client360Data | null>(null);
@@ -341,7 +342,9 @@ export const Client360Tab: React.FC = () => {
             <p className="text-sm text-slate-600 dark:text-slate-400 max-w-xl">
               {cheDo === 'ho_so'
                 ? 'Tổng hợp lịch sử tư vấn, vấn đề tồn đọng, cảnh báo thời hiệu và gợi ý phương án pháp lý'
-                : 'Mọi thư mục khách trong kho trên máy chủ, kể cả thư mục trống, và nhãn học của từng tệp'}
+                : cheDo === 'han'
+                  ? 'Mốc hạn của mọi khách bạn được xem, lấy từ bảng Master Data của từng khách'
+                  : 'Mọi thư mục khách trong kho trên máy chủ, kể cả thư mục trống, và nhãn học của từng tệp'}
             </p>
           </div>
           <div
@@ -378,6 +381,20 @@ export const Client360Tab: React.FC = () => {
             >
               <HardDrive className="w-3.5 h-3.5" />
               Thư mục trong kho
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={cheDo === 'han'}
+              onClick={() => setCheDo('han')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors ${
+                cheDo === 'han'
+                  ? 'bg-white dark:bg-slate-900 text-hds-navy dark:text-blue-300 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              <CalendarClock className="w-3.5 h-3.5" />
+              Hạn sắp tới
             </button>
           </div>
         </div>
@@ -458,7 +475,14 @@ export const Client360Tab: React.FC = () => {
         )}
       </div>
 
-      {cheDo === 'thu_muc' ? (
+      {cheDo === 'han' ? (
+        <MasterHanPanel
+          onMoHoSo={(id) => {
+            setSelectedClientId(String(id));
+            setCheDo('ho_so');
+          }}
+        />
+      ) : cheDo === 'thu_muc' ? (
         <ThuMucKhachPanel
           onMoHoSo={(id) => {
             setSelectedClientId(String(id));
@@ -597,6 +621,9 @@ export const Client360Tab: React.FC = () => {
               );
             })}
           </div>
+
+          {/* Master Data khách (04/12/2026) */}
+          <MasterDataPanel clientId={data360.client.id} />
 
           {/* Danh sách vụ việc */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">

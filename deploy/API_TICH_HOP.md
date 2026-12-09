@@ -1,7 +1,7 @@
 # HDS INTEGRATION API v1 — CRM VÀ HỆ THỐNG NGOÀI
 
-Tài liệu tham chiếu trong mã nguồn (cập nhật 11/11/2026). Hiện có **44 đường** dưới `/integration/v1`:
-31 đường v1 (mục 2) + 13 đường v2 cho HDS Work (mục 2b). Bản Word gửi đội CRM `HDS_Integration_API_v1.docx`
+Tài liệu tham chiếu trong mã nguồn (cập nhật 08/12/2026). Hiện có **47 đường** dưới `/integration/v1`:
+31 đường v1 (mục 2) + 13 đường v2 cho HDS Work (mục 2b) + 3 đường MCP (mục 7). Bản Word gửi đội CRM `HDS_Integration_API_v1.docx`
 là bản 29/09 — chưa có các đường xem thẳng (01/10) và v2 (04/11).
 
 > 04/11/2026: thêm API v2 cho HDS Work — bảng đầy đủ ở mục 2b (đường dẫn vẫn `/integration/v1`, 31 đường
@@ -298,6 +298,63 @@ Khách thử `0999` ("KHÁCH THỬ NGHIỆM API (xoá được)"), gửi 1 DOCX 
 chữ trong một lời gọi: nhận trong 0,9 giây, học xong sau 10–14 giây, tự duyệt
 (rác 1% / 1,9%), loại `contract` theo thư mục, 3/3 câu hỏi thử tìm ra đúng tài
 liệu ở vị trí số 1 trên kho ~106.000 tài liệu.
+
+## 7. MCP — trợ lý AI bên ngoài (Javis OS, Claude Desktop…), 08/12/2026
+
+MCP (Model Context Protocol) là chuẩn để một ứng dụng chat có AI gọi "công cụ"
+của hệ thống khác. Cổng `POST /integration/v1/mcp` cho ứng dụng đó **3 công cụ chỉ đọc**:
+
+| Công cụ | Việc | Ai sinh chữ |
+|---|---|---|
+| `hoi_dap_luat` `{question}` | Hỏi đáp có trích nguồn | Qwen trên máy chủ HDS |
+| `tim_tai_lieu` `{query, doc_type?, limit?}` | Tìm tài liệu, trả `document_id`, tên, số hiệu, trích đoạn | Tìm kiếm của kho |
+| `doc_tai_lieu` `{document_id, offset?, max_chars?}` | Đọc nội dung chữ, từng phần ≤ 30.000 ký tự | Nguyên văn |
+
+**Phạm vi (chủ dự án chốt 08/12/2026): tài liệu nội bộ dùng chung** — luật, bản án,
+án lệ, mẫu HĐ, thư mẫu, quy trình nội bộ, chỉ khi KHÔNG gắn khách. Không bao giờ
+thấy hồ sơ khách, hợp đồng/hồ sơ vụ, hồ sơ nhân sự, công nợ. Ba lớp chặn: RLS mức
+`work`, kiểm phạm vi trong `app/mcp_hds.py`, ma trận `access_rules` của vai
+`MCP_VAI` (mặc định `chuyen_vien`, `.env` đổi được; `MCP_PHONG` = mã phòng, cách
+nhau dấu phẩy). **Lưu ý:** ứng dụng gọi thường dùng model đám mây — mọi chữ công cụ
+trả ra đều tới model đó.
+
+- Quyền khoá: `mcp` (bộ mẫu "Trợ lý AI ngoài qua MCP"). Khoá chỉ có `mcp`, không kèm quyền khác.
+
+**Toàn quyền đọc — quyền `mcp:full`** (chủ dự án chốt 09/12/2026 sau khi được nêu rủi ro;
+Javis tự kiểm tài khoản nhân viên và lọc): đọc như Ban QT trên kênh nội bộ — mọi phòng,
+hồ sơ khách, hợp đồng, hồ sơ nhân sự — **trừ công nợ** (RLS + `can_open_doc`).
+Máy chủ KHÔNG biết ai ở đầu bên kia: giới hạn theo nhân viên là việc của Javis.
+- **Bắt buộc giới hạn IP**: khoá `mcp:full` không có danh sách IP → mọi lời gọi `403`.
+  Cấp khoá xong bấm **Sửa quyền** điền IP máy chạy Javis.
+- Lộ khoá = lộ cả kho trừ công nợ: thu hồi ngay trên trang Khoá API.
+- `hoi_dap_luat` chạy kênh `internal`, không gắn tài khoản nên không tạo file / soạn nháp.
+- Nhật ký `mcp_tim` / `mcp_doc` / `mcp_hoi` có `"toan_quyen": true` và id tài liệu.
+- Giao thức: Streamable HTTP, không phiên, trả JSON (bản 2025-06-18 / 2025-03-26 / 2024-11-05).
+  `GET`/`DELETE` → 405. Notification → 202.
+- Tần suất: chung `TICH_HOP_API_MOI_PHUT`; `hoi_dap_luat` thêm `TICH_HOP_CAU_HOI_MOI_PHUT`.
+  Vượt trần thì công cụ trả lỗi đọc được (`isError`), không phải HTTP 429.
+- Nhật ký: `audit_log` hành động `mcp_hoi` / `mcp_tim` / `mcp_doc`. Câu hỏi lưu ở
+  `conversations` kênh `work`, `nguoi_ngoai = 'mcp'`.
+
+### Nối Javis OS
+
+1. Web HDS: **Quản trị → Khoá API & tích hợp → Cấp khoá mới**, nguồn `javis`, bộ quyền
+   *Trợ lý AI ngoài qua MCP* (chỉ dùng chung) hoặc *… toàn quyền đọc*. Chép khoá `hdsi_…`
+   (chỉ hiện một lần). Điền IP máy chạy Javis vào giới hạn IP (toàn quyền: bắt buộc).
+2. Javis: **Kết nối → Tự thêm (nâng cao)** → kiểu **HTTP**:
+   - URL: `https://<tên-miền>/api/integration/v1/mcp`
+   - Header: `Authorization: Bearer hdsi_…` (hoặc `X-API-Key: hdsi_…`)
+3. Bấm kết nối: Javis phải liệt kê đủ 3 công cụ. Thử: "Tìm điều luật về thời hiệu khởi kiện hợp đồng".
+4. Nên thêm vào hướng dẫn của bot Javis: *câu hỏi pháp lý dùng hoi_dap_luat; giữ
+   nguyên số hiệu và trích dẫn, không tự bổ sung từ trí nhớ.*
+
+Thử tay bằng curl (đặt khoá vào biến môi trường trước):
+
+```bash
+curl -s https://<tên-miền>/api/integration/v1/mcp -H "Authorization: Bearer $HDS_MCP_KEY"   -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+Mã: `hds-ai/app/mcp_hds.py`; test `hds-ai/tests/test_mcp_hds.py`.
 
 ---
 

@@ -860,6 +860,24 @@ def _alerts_block(cur, dept_ids, is_banqt, limit=15):
     return out
 
 
+def _master_alerts_block(cur, dept_ids, is_banqt) -> list:
+    """Hạn từ Master Data khách (hợp đồng, giấy phép, nghĩa vụ định kỳ…) trong
+    phạm vi khách người hỏi được thấy — cùng luật phòng với _visible_clients.
+    Lỗi (vd bảng chưa có trên CSDL cũ) thì bỏ khối trong SAVEPOINT, không chặn
+    câu trả lời."""
+    from app import master_khach
+
+    def _khoi(c):
+        ids = [r[0] for r in _visible_clients(c, dept_ids, is_banqt)]
+        return master_khach.khoi_han_ai(c, ids)
+
+    try:
+        return master_khach.chay_an_toan(cur, _khoi, mac_dinh=[])
+    except Exception as exc:            # noqa: BLE001 — không mở được cả SAVEPOINT
+        log.warning("Bỏ khối hạn Master Data: %s", exc)
+        return []
+
+
 # ---------------------------------------------------------------
 # Dựng khối dữ liệu cho một khách
 # ---------------------------------------------------------------
@@ -935,6 +953,19 @@ def _client_lines(cur, cid, name, code, internal, can_finance=False, share=1,
                                ("Cảnh báo thời hiệu", p[2]), ("Gợi ý chiến lược", p[3])):
                 if val and val.strip():
                     lines.append(f"  · {label}: {_cut(val)}")
+
+        # Master Data khách (04/12/2026): thẻ tổng quan đã lọc — chỉ cột cờ
+        # 'Có', không cột Mật, trạng thái/hạn tính theo hôm nay. Chỉ kênh nội
+        # bộ: thẻ có rủi ro, dịch vụ, nhận định của HDS. Lỗi thì bỏ thẻ, không
+        # làm hỏng câu trả lời.
+        from app import master_khach
+        master_khach.lam_moi_an_toan(cid, code)
+        try:
+            lines += master_khach.chay_an_toan(
+                cur, master_khach.the_ai, cid,
+                budget=master_khach.MAX_THE_AI // max(1, share), mac_dinh=[])
+        except Exception as exc:        # noqa: BLE001 — không mở được cả SAVEPOINT
+            log.warning("Bỏ thẻ Master Data khách %s: %s", cid, exc)
 
     # Đếm TỔNG trước khi cắt danh sách: block chỉ liệt kê MAX_MATTERS vụ gần
     # hạn nhất, nhưng câu "khách X có bao nhiêu vụ" phải đọc được TỔNG THẬT —
@@ -1807,6 +1838,7 @@ def structured_answer(question, channel, client_id=None, dept_ids=None,
                         can_finance=can_finance) as conn:
             with conn.cursor() as cur:
                 lines = _alerts_block(cur, dept_ids, is_banqt)
+                lines += _master_alerts_block(cur, dept_ids, is_banqt)
         return {
             "answer": "\n".join(lines), "answer_mode": "structured",
             "grounding_status": "verified",
@@ -2097,6 +2129,9 @@ def build(question, channel, client_id=None, dept_ids=None, is_banqt=False,
                                                dept_codes=dept_codes))
                 if _alert_intent(q_folded) and not cau_luat:
                     blocks.append(_alerts_block(cur, dept_ids, is_banqt))
+                    mdk = _master_alerts_block(cur, dept_ids, is_banqt)
+                    if mdk:
+                        blocks.append(mdk)
                 # Câu hỏi nhắc tới file đang LỖI trích xuất trong kho: nói rõ
                 # "có file nhưng chưa đọc được" — dùng CÂU GỐC vì tên riêng
                 # trong câu chính là chìa khớp với thư mục/tên file.

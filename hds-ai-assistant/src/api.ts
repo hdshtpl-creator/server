@@ -15,6 +15,8 @@ import type {
   BrowseDocument,
   Client,
   Client360Data,
+  MasterKhachData,
+  MasterHanItem,
   Department,
   AppSettings,
   FeedbackItem,
@@ -557,6 +559,14 @@ export const updateDocumentVanBan = ApiJs.updateDocumentVanBan as (
 export const getClients = ApiJs.getClients as () => Promise<Client[]>;
 
 export const getClient360 = ApiJs.getClient360 as (clientId: number) => Promise<Client360Data>;
+
+export const getClientMaster = ApiJs.getClientMaster as (clientId: number) => Promise<MasterKhachData>;
+export const nhapLaiClientMaster = ApiJs.nhapLaiClientMaster as (
+  clientId: number
+) => Promise<{ bo_qua: boolean; so_dong?: number; canh_bao?: string[] }>;
+export const xuatClientMaster = ApiJs.xuatClientMaster as (clientId: number) => Promise<void>;
+export const taiMauMaster = ApiJs.taiMauMaster as (viDu?: boolean) => Promise<void>;
+export const getMasterHan = ApiJs.getMasterHan as (ngay?: number) => Promise<MasterHanItem[]>;
 
 export const updateClientProfile = ApiJs.updateClientProfile as (
   clientId: number,

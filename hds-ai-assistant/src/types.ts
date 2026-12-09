@@ -1586,3 +1586,38 @@ export interface LichChay {
   lan_cuoi?: string | null;
   ket_qua_cuoi?: string | null;
 }
+
+// ---- Master Data khách (04/12/2026) ----
+export type MasterCo = 'Có' | 'Không' | 'Mật';
+
+export interface MasterCot {
+  key: string;
+  nhan: string;
+  co: MasterCo;
+}
+
+export type MasterDong = Record<string, string | number | null> & { ma_dong: string };
+
+export interface MasterKhachData {
+  co_du_lieu: boolean;
+  xem_mat: boolean;
+  nhap?: { id: number; ten_tep: string; khoa_kho: string | null; so_dong: number; luc: string | null };
+  canh_bao?: string[];
+  tom_tat?: Partial<Record<'ls_chinh' | 'tom_tat' | 'diem_nong' | 'viec_90' | 'ngay_tom_tat', string>>;
+  cot?: Record<string, MasterCot[]>;
+  tabs?: Record<string, MasterDong[]>;
+  nhan_tu_tinh?: Record<string, string>;
+}
+
+export interface MasterHanItem {
+  client_id: number;
+  client_name: string;
+  client_code: string | null;
+  tab: string;
+  ma_dong: string;
+  mo_ta: string;
+  loai: string;
+  han: string | null;
+  con_ngay: number | null;
+  trang_thai: string | null;
+}

@@ -1052,6 +1052,27 @@ export async function getClient360(clientId) {
   return request(`/clients/${clientId}/360`, { method: 'GET' });
 }
 
+// --- Master Data khách (04/12/2026): bảng Excel tổng hợp trong thư mục khách ---
+export async function getClientMaster(clientId) {
+  return request(`/clients/${toIntOrNull(clientId)}/master`, { method: 'GET' });
+}
+
+export async function nhapLaiClientMaster(clientId) {
+  return request(`/clients/${toIntOrNull(clientId)}/master/nhap-lai`, { method: 'POST' });
+}
+
+export async function xuatClientMaster(clientId) {
+  return downloadGet(`/clients/${toIntOrNull(clientId)}/master/xuat`, 'Master_Data.xlsx');
+}
+
+export async function taiMauMaster(viDu = true) {
+  return downloadGet(`/master-khach/mau?vi_du=${viDu ? 'true' : 'false'}`, 'Master_Data_mau.xlsx');
+}
+
+export async function getMasterHan(ngay = 90) {
+  return request(`/master-khach/han?ngay=${toIntOrNull(ngay) || 90}`, { method: 'GET' });
+}
+
 export async function updateClientProfile(
   clientId,
   { history_note, issues_note, warnings, suggestions }

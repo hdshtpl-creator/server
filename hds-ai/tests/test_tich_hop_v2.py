@@ -1116,7 +1116,8 @@ class ApiV2(unittest.TestCase):
                   ("DELETE", "/documents/{external_id}")):
             with self.subTest(x=x):
                 self.assertIn((x[0], p + x[1]), duong)
-        self.assertEqual(len(duong), 31 + 13)
+        self.assertIn(("POST", p + "/mcp"), duong)
+        self.assertEqual(len(duong), 31 + 13 + 3)   # + MCP: POST, GET (405), DELETE (405)
 
 
 if __name__ == "__main__":
